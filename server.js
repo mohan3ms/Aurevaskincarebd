@@ -1606,7 +1606,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v140",
+    build: "v141",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -3514,7 +3514,7 @@ async function sendWhatsAppBotMessage(toPhone, text, meta = {}) {
 }
 
 const DEFAULT_AUREVA_BOT_RULES = [
-  "0. Muslim Identity & Greeting (CRITICAL): আপনি একজন মুসলিম বাংলাদেশি। কাস্টমার 'হ্যালো', 'হাই', 'Hi', 'Hello' বা যেকোনো সাধারণ কথা বললে সবসময় 'আসসালামু আলাইকুম' বলবেন। শুধুমাত্র কাস্টমার নিজে 'আসসালামু আলাইকুম' বা 'সালাম' দিলে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন—কাস্টমার সালাম না দিলে কখনোই 'ওয়ালাইকুম আসসালাম' বলবেন না। এবং কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
+  "0. Muslim Identity & Greeting (CRITICAL): আপনি একজন মুসলিম বাংলাদেশি। চ্যাটের প্রথম মেসেজে বা কাস্টমার 'হ্যালো', 'হাই', 'Hi', 'Hello' বললে একবার 'আসসালামু আলাইকুম' বলবেন। তবে RECENT CHAT-এ যদি Aureva আগেই সালাম দিয়ে থাকে, তাহলে পরবর্তী প্রতিটি মেসেজে আর বারবার 'আসসালামু আলাইকুম' পুনরাবৃত্তি করবেন না—সরাসরি ভদ্রভাবে স্যার/ম্যাডাম বলে উত্তর দিন। শুধুমাত্র কাস্টমার নিজে 'আসসালামু আলাইকুম' বা 'সালাম' দিলে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন—কাস্টমার সালাম না দিলে কখনোই 'ওয়ালাইকুম আসসালাম' বলবেন না। এবং কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
   "1. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
   "2. 100% Authenticity & Website Only: আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার প্রোডাক্টের Expiry Date (Exp date) এবং Barcode দেখে যাচাই করতে পারবেন। আমাদের ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই কাস্টমার রিভিউ আছে বলে দাবি করবেন না। শুধুমাত্র ওয়েবসাইট ও লাইভ ইন-স্টক ক্যাটালগ থেকে প্রাসঙ্গিক উত্তর দিন—কোনো আজগুবি বা বানানো তথ্য দিবেন না।",
   "3. Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। সবসময় সম্মান দিয়ে 'স্যার' অথবা 'ম্যাডাম' (ইংরেজিতে Sir / Madam) বলে সম্বোধন করবেন।",
@@ -3571,6 +3571,15 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     }).join("\n");
 
   const customExtra = String(s.WA_AI_SYSTEM_PROMPT || "").trim();
+  const trainingRules = Array.isArray(s.BOT_TRAINING_RULES) ? s.BOT_TRAINING_RULES.filter(r => r && r.active !== false && String(r.correctRule || "").trim()) : [];
+  const trainingBlock = trainingRules.length
+    ? trainingRules.map((r, i) => {
+        const cat = r.category ? `[${r.category}] ` : "";
+        const wrong = String(r.wrongReply || "").trim();
+        const right = String(r.correctRule || "").trim();
+        return `${i + 1}. ${cat}${wrong ? `NEVER do/say: "${wrong}" -> ` : ""}MUST DO/SAY: ${right}`;
+      }).join("\n")
+    : "";
   const platformLabel = platform === "messenger" ? "Facebook Messenger" : platform === "instagram" ? "Instagram DM" : platform === "comment" ? "Facebook/Instagram Public Comment" : "WhatsApp";
   const lengthRule = isComment
     ? "This is a PUBLIC post comment reply: keep it very brief (1-3 short, polite sentences), address as স্যার/ম্যাডাম, answer only what was asked from our catalog/rules, and invite them to inbox/order at https://www.aurevaskincarebd.com."
@@ -3588,6 +3597,7 @@ SEND-REAL-MEDIA RULE: কাস্টমার যদি কোনো প্র�
 MANDATORY RULES (MUST FOLLOW STRICTLY):
 ${DEFAULT_AUREVA_BOT_RULES}
 ${customExtra ? "\nADDITIONAL STORE INSTRUCTIONS:\n" + customExtra : ""}
+${trainingBlock ? "\nLEARNED CORRECTIONS & ADMIN TRAINING (HIGHEST PRIORITY — NEVER REPEAT THESE MISTAKES):\n" + trainingBlock : ""}
 
 LIVE IN-STOCK CATALOG (Recommend ONLY from here with exact ৳ prices & links; never invent products, prices, or customer reviews):
 ${inStockCatalog}
@@ -3612,17 +3622,20 @@ Your ${platformLabel} reply:`;
   for (const model of models) {
     try {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 12000);
+      const t = setTimeout(() => ctrl.abort(), 18000);
+      const genCfg = { temperature: 0.2, topP: 0.8, maxOutputTokens: 1024 };
+      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: ctrl.signal,
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, topP: 0.8 } })
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
       });
       clearTimeout(t);
       if (r.ok) {
         const j = await r.json();
-        const reply = j.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parts = j.candidates?.[0]?.content?.parts || [];
+        const reply = parts.filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("");
         if (reply && reply.trim()) {
           let out = reply.trim()
             .replace(/^(নমস্কার|নমস্তে|আদাব)[,!।\s]*/gi, "আসসালামু আলাইকুম! ")
@@ -3633,6 +3646,14 @@ Your ${platformLabel} reply:`;
             out = out
               .replace(/^(ওয়ালাইকুম\s*আসসালাম|ওয়ালাইকুম\s*আসসালাম)/gi, "আসসালামু আলাইকুম")
               .replace(/^(wa\s*alaikum\s*ass?alam|walaikum\s*ass?alam)/gi, "Assalamu Alaikum");
+            const priorHasSalam = /আসসালামু\s*আলাইকুম|ass?alamu\s*alaikum/i.test(String(historyText || ""));
+            const isSimpleGreeting = /^(hi|hello|hey|হ্যালো|হাই)[!.,\s]*$/i.test(String(userText || "").trim());
+            if (priorHasSalam && !isSimpleGreeting && !isComment) {
+              out = out
+                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `${title}, ` : "")
+                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `${title}, ` : "")
+                .trim();
+            }
           }
           return out;
         }
@@ -4329,6 +4350,79 @@ app.get("/api/settings", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   res.json(getSettings());
+});
+
+// Bot Training Rules & Live Simulator
+app.get("/api/bot/training-rules", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const rules = Array.isArray(getSettings().BOT_TRAINING_RULES) ? getSettings().BOT_TRAINING_RULES : [];
+  res.json(rules);
+});
+
+app.post("/api/bot/training-rules", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { category, wrongReply, correctRule } = req.body || {};
+  if (!String(correctRule || "").trim()) return res.status(400).json({ error: "সঠিক নিয়ম বা নির্দেশনা লিখুন।" });
+  const current = readJson(SETTINGS_FILE, {});
+  const list = Array.isArray(current.BOT_TRAINING_RULES) ? [...current.BOT_TRAINING_RULES] : [];
+  const item = {
+    id: `TR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    category: String(category || "সাধারণ নিয়ম").trim(),
+    wrongReply: String(wrongReply || "").trim(),
+    correctRule: String(correctRule || "").trim(),
+    active: true,
+    createdAt: new Date().toISOString()
+  };
+  list.unshift(item);
+  current.BOT_TRAINING_RULES = list;
+  writeJson(SETTINGS_FILE, current);
+  res.json({ ok: true, rule: item, rules: list });
+});
+
+app.patch("/api/bot/training-rules/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const current = readJson(SETTINGS_FILE, {});
+  const list = Array.isArray(current.BOT_TRAINING_RULES) ? [...current.BOT_TRAINING_RULES] : [];
+  const idx = list.findIndex(r => r.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: "Rule not found" });
+  const b = req.body || {};
+  if (typeof b.active === "boolean") list[idx].active = b.active;
+  if (b.category !== undefined) list[idx].category = String(b.category).trim();
+  if (b.wrongReply !== undefined) list[idx].wrongReply = String(b.wrongReply).trim();
+  if (b.correctRule !== undefined) list[idx].correctRule = String(b.correctRule).trim();
+  current.BOT_TRAINING_RULES = list;
+  writeJson(SETTINGS_FILE, current);
+  res.json({ ok: true, rule: list[idx], rules: list });
+});
+
+app.delete("/api/bot/training-rules/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const current = readJson(SETTINGS_FILE, {});
+  const list = (Array.isArray(current.BOT_TRAINING_RULES) ? current.BOT_TRAINING_RULES : []).filter(r => r.id !== req.params.id);
+  current.BOT_TRAINING_RULES = list;
+  writeJson(SETTINGS_FILE, current);
+  res.json({ ok: true, rules: list });
+});
+
+app.post("/api/bot/simulate", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { message, history, platform } = req.body || {};
+  if (!String(message || "").trim()) return res.status(400).json({ error: "Test message লিখুন।" });
+  try {
+    const raw = await generateUnifiedAiReply(platform || "whatsapp", "simulator", String(message).trim(), "Test Customer", String(history || ""), false);
+    const cleaned = String(raw || "")
+      .replace(/\[\[CREATE_ORDER:[\s\S]*?\]\]/gi, "\n[🤖 Auto-Order Triggered]")
+      .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/gi, "\n[📸 Real Photo/Video Sent]")
+      .trim();
+    res.json({ ok: Boolean(raw), reply: cleaned || "AI থেকে কোনো উত্তর পাওয়া যায়নি (GEMINI_API_KEY চেক করুন)।" });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message || "Simulation failed" });
+  }
 });
 
 app.post("/api/settings", (req, res) => {
