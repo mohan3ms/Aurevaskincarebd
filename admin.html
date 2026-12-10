@@ -2010,6 +2010,57 @@
           </form>
         </div>
 
+        <!-- Bot Training & Mistake Correction + Live Simulator -->
+        <div class="grid lg:grid-cols-2 gap-4">
+          <div class="p-5 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-sm text-[#92400E]">🎓 বট ট্রেনিং ও ভুল সংশোধন (Bot Training Rules)</h3>
+                <p class="text-[11px] text-[#78350F]">বট কখনো ভুল উত্তর বা ভুল গাইডলাইন দিলে এখানে লিখে দিন—পরবর্তী সব চ্যাটে বট এই নিয়ম মেনে চলবে।</p>
+              </div>
+              <span id="botRulesCountBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">0 rules</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <select id="trCategory" class="w-full px-3 py-2 rounded-xl border border-[#FCD34D] bg-white">
+                <option value="সাধারণ আচরণ ও কথা">সাধারণ আচরণ ও কথা (Tone / Greeting)</option>
+                <option value="প্রোডাক্ট ও স্কিনকেয়ার পরামর্শ">প্রোডাক্ট ও স্কিনকেয়ার পরামর্শ (Skincare Advice)</option>
+                <option value="অথেনটিসিটি ও রিভিউ">অথেনটিসিটি ও রিভিউ (Authenticity / Reviews)</option>
+                <option value="ডেলিভারি ও পেমেন্ট">ডেলিভারি ও পেমেন্ট (Delivery / COD)</option>
+                <option value="অন্যান্য">অন্যান্য (Other)</option>
+              </select>
+              <input id="trWrongReply" type="text" placeholder="❌ বট আগে কী ভুল বলেছে বা কী করা যাবে না (ঐচ্ছিক, যেমন: বারবার সালাম দিবে না)" class="w-full px-3 py-2 rounded-xl border border-[#FCD34D] bg-white" />
+              <textarea id="trCorrectRule" rows="2" placeholder="✅ এখন থেকে বট কী বলবে / সঠিক গাইডলাইন কী (যেমন: কোনো ক্রিম ব্যবহারে জ্বালাপোড়া হলে নতুন প্রোডাক্ট সাজেস্ট না করে আগে ব্যবহার বন্ধ করে ঠান্ডা পানি দিতে বলবে)" class="w-full px-3 py-2 rounded-xl border border-[#FCD34D] bg-white"></textarea>
+              <button id="addTrainingRuleBtn" type="button" class="px-4 py-2 rounded-full bg-[#B45309] text-white font-semibold hover:bg-[#92400E]">+ Add Training Rule (অটো সেভ হবে)</button>
+            </div>
+            <div id="botTrainingRulesList" class="space-y-2 max-h-72 overflow-y-auto pt-1">
+              <div class="text-xs text-[#78350F]/70 py-2">কোনো ট্রেনিং রুল এখনো যোগ করা হয়নি।</div>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] space-y-3">
+            <div>
+              <h3 class="font-semibold text-sm text-[#166534]">🧪 লাইভ বট টেস্ট সিমুলেটর (Test Bot Here)</h3>
+              <p class="text-[11px] text-[#15803D]">WhatsApp-এ মেসেজ না দিয়েই এখান থেকে কাস্টমার সেজে বটকে টেস্ট করুন ও ট্রেনিং কাজ করছে কি না দেখুন।</p>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex flex-wrap gap-2">
+                <select id="simPlatform" class="px-3 py-2 rounded-xl border border-[#86EFAC] bg-white">
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="messenger">Messenger</option>
+                  <option value="instagram">Instagram DM</option>
+                </select>
+                <input id="simCustomerMsg" type="text" placeholder="কাস্টমারের মেসেজ লিখুন (যেমন: Simple এর প্রোডাক্ট আছে?)" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-[#86EFAC] bg-white" />
+              </div>
+              <button id="runBotSimBtn" type="button" class="px-4 py-2 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Test Bot Reply</button>
+            </div>
+            <div id="simReplyBox" class="hidden p-3 rounded-xl bg-white border border-[#BBF7D0] space-y-2 text-xs">
+              <div class="font-semibold text-[#166534]">🤖 বটের উত্তর:</div>
+              <div id="simReplyText" class="whitespace-pre-wrap text-[#1F1D1A] leading-relaxed"></div>
+              <button id="simFixMistakeBtn" type="button" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-semibold text-[11px] hover:bg-amber-200">⚠️ উত্তর পছন্দ হয়নি? ট্রেনিং বক্সে ঠিক করুন</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Live WhatsApp AI Chat Inbox -->
         <div class="bg-white rounded-2xl border border-[#E6DEC8] overflow-hidden">
           <div class="px-5 py-4 border-b border-[#E6DEC8] flex items-center justify-between">
@@ -4960,7 +5011,113 @@ ${typed}`)
       const svt = document.getElementById("socialVerifyTokenPreview");
       if (svt) svt.textContent = settings.META_SOCIAL_VERIFY_TOKEN || settings.WA_META_VERIFY_TOKEN || "aureva-wa-verify-2026";
       syncWaProviderFields();
+      if (typeof loadBotTrainingRules === "function") loadBotTrainingRules();
     }
+
+    let botTrainingRulesData = [];
+    async function loadBotTrainingRules() {
+      if (!adminKey) return;
+      try {
+        const r = await fetch(`/api/bot/training-rules?key=${encodeURIComponent(adminKey)}`);
+        if (!r.ok) return;
+        botTrainingRulesData = await r.json();
+        renderBotTrainingRules();
+      } catch {}
+    }
+
+    function renderBotTrainingRules() {
+      const box = document.getElementById("botTrainingRulesList");
+      const badge = document.getElementById("botRulesCountBadge");
+      const activeCount = botTrainingRulesData.filter(r => r && r.active !== false).length;
+      if (badge) badge.textContent = `${activeCount}/${botTrainingRulesData.length} active`;
+      if (!box) return;
+      if (!botTrainingRulesData.length) {
+        box.innerHTML = '<div class="text-xs text-[#78350F]/70 py-2">কোনো ট্রেনিং রুল এখনো যোগ করা হয়নি।</div>';
+        return;
+      }
+      box.innerHTML = botTrainingRulesData.map(r => `
+        <div class="p-2.5 rounded-xl bg-white border ${r.active !== false ? 'border-[#FCD34D]' : 'border-gray-200 opacity-60'} text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold text-[10px]">${escapeHtml(r.category || 'Rule')}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="toggleBotTrainingRule('${r.id}', ${r.active !== false ? 'false' : 'true'})" class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}">${r.active !== false ? 'Active' : 'Paused'}</button>
+              <button type="button" onclick="deleteBotTrainingRule('${r.id}')" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-semibold">Delete</button>
+            </div>
+          </div>
+          ${r.wrongReply ? `<div class="text-[11px] text-rose-700">❌ <strong>ভুল/নিষেধ:</strong> ${escapeHtml(r.wrongReply)}</div>` : ''}
+          <div class="text-[11px] text-emerald-900">✅ <strong>সঠিক নিয়ম:</strong> ${escapeHtml(r.correctRule)}</div>
+        </div>
+      `).join("");
+    }
+
+    window.toggleBotTrainingRule = async (id, nextActive) => {
+      const r = await fetch(`/api/bot/training-rules/${encodeURIComponent(id)}?key=${encodeURIComponent(adminKey)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive })
+      });
+      if (r.ok) { const d = await r.json(); botTrainingRulesData = d.rules || []; renderBotTrainingRules(); showToast(nextActive ? "Rule activated!" : "Rule paused!"); }
+    };
+
+    window.deleteBotTrainingRule = async (id) => {
+      const r = await fetch(`/api/bot/training-rules/${encodeURIComponent(id)}?key=${encodeURIComponent(adminKey)}`, { method: "DELETE" });
+      if (r.ok) { const d = await r.json(); botTrainingRulesData = d.rules || []; renderBotTrainingRules(); showToast("Training rule deleted!"); }
+    };
+
+    document.getElementById("addTrainingRuleBtn")?.addEventListener("click", async () => {
+      const category = document.getElementById("trCategory")?.value || "সাধারণ নিয়ম";
+      const wrongReply = document.getElementById("trWrongReply")?.value.trim() || "";
+      const correctRule = document.getElementById("trCorrectRule")?.value.trim() || "";
+      if (!correctRule) return showToast("সঠিক নিয়ম বা নির্দেশনা লিখুন!");
+      const r = await fetch(`/api/bot/training-rules?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, wrongReply, correctRule })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        botTrainingRulesData = d.rules || [];
+        renderBotTrainingRules();
+        document.getElementById("trWrongReply").value = "";
+        document.getElementById("trCorrectRule").value = "";
+        showToast("Bot training rule saved! ✅");
+      } else {
+        showToast(d.error || "Failed to save training rule");
+      }
+    });
+
+    document.getElementById("runBotSimBtn")?.addEventListener("click", async () => {
+      const message = document.getElementById("simCustomerMsg")?.value.trim();
+      const platform = document.getElementById("simPlatform")?.value || "whatsapp";
+      if (!message) return showToast("টেস্ট মেসেজ লিখুন!");
+      const btn = document.getElementById("runBotSimBtn");
+      const box = document.getElementById("simReplyBox");
+      const txt = document.getElementById("simReplyText");
+      if (btn) { btn.disabled = true; btn.textContent = "Thinking..."; }
+      try {
+        const r = await fetch(`/api/bot/simulate?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, platform })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (box && txt) {
+          box.classList.remove("hidden");
+          txt.textContent = d.reply || d.error || "No reply";
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Test Bot Reply"; }
+      }
+    });
+
+    document.getElementById("simFixMistakeBtn")?.addEventListener("click", () => {
+      const reply = document.getElementById("simReplyText")?.textContent.trim() || "";
+      const wrongEl = document.getElementById("trWrongReply");
+      const rightEl = document.getElementById("trCorrectRule");
+      if (wrongEl && reply) wrongEl.value = reply.slice(0, 140);
+      rightEl?.focus();
+      showToast("বটের ভুল উত্তরটি বক্সে বসানো হয়েছে—এবার সঠিক নিয়ম লিখুন!");
+    });
 
     document.getElementById("waBotForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
