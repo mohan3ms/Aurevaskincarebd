@@ -1606,7 +1606,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v141",
+    build: "v142",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1639,6 +1639,9 @@ app.delete("/api/site-config", (req, res) => {
 
 // Public Products API
 app.get("/api/products", (req, res) => {
+  if (req.query.full === "1") {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  }
   const list = getProducts();
   res.json(req.query.full === "1" ? list : slimProductsForStorefront(list));
 });
@@ -1924,7 +1927,7 @@ app.post("/api/products", (req, res) => {
   res.json({ status: "success", product: newProduct });
 });
 
-app.put("/api/products/:id", (req, res) => {
+app.put("/api/products/:id", async (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const products = getProducts();
@@ -1958,6 +1961,14 @@ app.put("/api/products/:id", (req, res) => {
     botRealImages: b.botRealImages !== undefined ? (Array.isArray(b.botRealImages) ? b.botRealImages.map(x => String(x || "").trim()).filter(Boolean) : String(b.botRealImages || "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean)) : (Array.isArray(cur.botRealImages) ? cur.botRealImages : []),
     botRealVideoUrl: b.botRealVideoUrl !== undefined ? String(b.botRealVideoUrl).trim() : (cur.botRealVideoUrl || "")
   };
+  if (b.imageUrl !== undefined && String(b.imageUrl).trim()) {
+    const resolvedMain = await resolveDirectImageUrl(String(b.imageUrl).trim());
+    products[idx].imageUrl = resolvedMain;
+    const prevImgs = Array.isArray(cur.images) ? cur.images.slice() : [];
+    if (prevImgs.length) prevImgs[0] = resolvedMain;
+    else prevImgs.push(resolvedMain);
+    products[idx].images = prevImgs;
+  }
   writeJson(PRODUCTS_FILE, products);
   pushToGoogleSheet("PRODUCT_PRICE_UPDATE", { products: [products[idx]] });
   res.json({ status: "success", product: products[idx] });
@@ -3586,7 +3597,9 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     : "Keep replies concise, soft, warm, and to-the-point (max 4-6 lines).";
 
   const prompt = `You are Aureva Skincare's polite, professional Skincare Advisor on ${platformLabel}.
-Reply in the SAME language the customer used (Bengali, Banglish, or English).
+LANGUAGE RULE (CRITICAL — FOLLOW STRICTLY):
+- If the customer writes in Bangla (বাংলা) OR Banglish (Bengali words written in English letters, e.g. "amar oily skin", "dam koto", "ki product ache", "valo hobe?"), you MUST reply in clean, natural Bengali script (বাংলা).
+- If the customer writes in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (using "Sir/Madam", and never switching to Bengali).
 ${lengthRule}
 ${!isComment ? `CHAT-TO-ORDER RULE: কাস্টমার যদি চ্যাটেই অর্ডার করতে চান, বিনয়ের সাথে তাঁর (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা এবং (৪) প্রোডাক্টের নাম ও পরিমাণ জেনে নিন। এই ৪টি তথ্যই পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে আপনার উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
 [[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
