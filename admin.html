@@ -16,7 +16,7 @@
     function proxyImgUrl(url) {
       const s = String(url || "").trim();
       if ((window.location.protocol === "http:" || window.location.protocol === "https:") &&
-          /^https?:\/\/(?:i\.)?(?:ibb\.co(?:\.com)?|postimg\.cc|imgur\.com)\//i.test(s)) {
+          /^https?:\/\/(?:www\.)?(?:ibb\.co|postimg\.cc)\/[a-zA-Z0-9_-]+\/?$/i.test(s)) {
         return `/api/img-proxy?url=${encodeURIComponent(s)}`;
       }
       return s;
@@ -158,7 +158,7 @@
           </div>
         </div>
         <div class="px-5 py-2.5 bg-white border-b border-[#E6DEC8] flex flex-wrap items-center gap-2 text-xs">
-          <input id="adminOrderSearch" type="text" placeholder="Search Order Ref, Customer, Phone, Coupon Code..." class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-[#DFD5C3]" />
+          <input id="adminOrderSearch" type="search" name="aureva_order_search_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search Order Ref, Customer, Phone, Coupon Code..." class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-[#DFD5C3]" />
           <select id="adminOrderStatusFilter" class="px-3 py-1.5 rounded-xl border border-[#DFD5C3] bg-white">
             <option value="all">All Orders</option>
             <option value="pending">Pending / In-Transit</option>
@@ -333,7 +333,7 @@
         <div class="bg-white rounded-2xl border border-[#E6DEC8] overflow-hidden">
           <div class="px-5 py-4 border-b border-[#E6DEC8] flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-sm">All Store Products</h2>
-            <input id="adminProdSearch" type="text" placeholder="Search SKU, Name, Brand..." class="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-[#DFD5C3] text-xs" />
+            <input id="adminProdSearch" type="search" name="aureva_prod_search_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search SKU, Name, Brand..." class="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-[#DFD5C3] text-xs" />
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -472,7 +472,7 @@
         <!-- SUBTAB 1: MASTER INVENTORY -->
         <div id="invSubMaster" class="inv-subpanel bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
           <div class="flex flex-wrap items-center gap-2">
-            <input id="invSearchInput" type="text" placeholder="Search Name, Brand, SKU, Shelf or Supplier..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
+            <input id="invSearchInput" type="search" name="aureva_inv_search_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search Name, Brand, SKU, Shelf or Supplier..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
             <select id="invCategoryFilter" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs">
               <option value="ALL">All Categories</option>
               <option value="Cleanser">Cleanser</option>
@@ -2225,6 +2225,10 @@
           <label class="block text-[#645E56] mb-1">Product Name</label>
           <input name="name" type="text" required class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
         </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[#645E56] mb-1">Main Image URL (লিংক দিয়ে ছবি বদলাতে চাইলে এখানে দিন)</label>
+          <input id="epImageUrlInput" name="imageUrl" type="url" placeholder="https://... (খালি রাখলে আগের ছবিই থাকবে)" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] font-mono text-[11px]" />
+        </div>
         <div>
           <label class="block text-[#645E56] mb-1">Brand</label>
           <input name="brand" type="text" required class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
@@ -2377,6 +2381,10 @@
           <input id="pimUrlInput" type="url" placeholder="Or paste Image URL..." class="flex-1 px-3 py-2 rounded-xl border border-[#DFD5C3] text-xs" />
           <button id="pimAddUrlBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#2E2A25] text-white text-xs font-semibold hover:bg-[#1F1D1A]">+ Add URL</button>
         </div>
+        <label class="flex items-center gap-2 text-[11px] text-[#645E56] cursor-pointer pt-1">
+          <input id="pimAsMainChk" type="checkbox" checked class="accent-[#1F1D1A]" />
+          <span>নতুন URL দিলে সেটিকে প্রথম/মেইন ছবি হিসেবে সেট করুন (আগের ছবির জায়গায় দেখাবে)</span>
+        </label>
       </div>
       <div id="pimPreviewGrid" class="flex flex-wrap gap-2.5 max-h-56 overflow-y-auto p-2 rounded-xl bg-[#FAF7F2] border border-[#E6DEC8]"></div>
       <div class="flex items-center justify-end gap-2 pt-2">
@@ -2406,7 +2414,7 @@
           fetch(`/api/orders?key=${encodeURIComponent(adminKey)}`),
           fetch(`/api/consultations?key=${encodeURIComponent(adminKey)}`),
           fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`),
-          fetch("/api/products?full=1"),
+          fetch(`/api/products?full=1&_t=${Date.now()}`, { cache: "no-store" }),
           fetch("/api/site-config"),
           fetch(`/api/reports/summary?key=${encodeURIComponent(adminKey)}`),
           fetch(`/api/coupons?key=${encodeURIComponent(adminKey)}`),
@@ -4381,6 +4389,7 @@ ${typed}`)
       document.getElementById("epProductIdLabel").textContent = `SKU: ${prod.sku || prod.id}`;
       const f = document.getElementById("editProductForm");
       f.elements.namedItem("name").value = prod.name || "";
+      if (f.elements.namedItem("imageUrl")) f.elements.namedItem("imageUrl").value = (prod.imageUrl && !String(prod.imageUrl).startsWith("data:")) ? prod.imageUrl : "";
       f.elements.namedItem("brand").value = prod.brand || "";
       f.elements.namedItem("category").value = prod.category || "Serum";
       f.elements.namedItem("size").value = prod.size || "";
@@ -4469,15 +4478,24 @@ ${typed}`)
         return;
       }
       box.innerHTML = editingProdImages.map((src, i) => `
-        <div class="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white border border-[#DFD5C3]">
-          <img src="${(/^https?:\/\/(?:i\.)?(?:ibb\.co(?:\.com)?|postimg\.cc|imgur\.com)\//i.test(String(src)) ? `/api/img-proxy?url=${encodeURIComponent(String(src))}` : String(src)).replace(/"/g, '&quot;')}" onerror="this.src='/assets/hero.jpg'" class="w-12 h-12 rounded-lg object-cover border border-[#E6DEC8] shrink-0 bg-[#FAF7F2]" />
+        <div class="w-full flex items-center gap-2 p-2 rounded-xl bg-white border ${i === 0 ? 'border-emerald-400' : 'border-[#DFD5C3]'}">
+          <img src="${(/^https?:\/\/(?:www\.)?(?:ibb\.co|postimg\.cc)\/[a-zA-Z0-9_-]+\/?$/i.test(String(src)) ? `/api/img-proxy?url=${encodeURIComponent(String(src))}` : String(src)).replace(/"/g, '&quot;')}" onerror="this.src='/assets/hero.jpg'" class="w-12 h-12 rounded-lg object-cover border border-[#E6DEC8] shrink-0 bg-[#FAF7F2]" />
           <input type="text" data-pim-url-idx="${i}" value="${String(src).startsWith("data:") ? "[Uploaded Photo]" : String(src).replace(/"/g, '&quot;')}" ${String(src).startsWith("data:") ? "readonly" : ""} class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-[#FAF7F2] text-[11px] font-mono" />
+          ${i > 0 ? `<button type="button" data-pim-top="${i}" title="মেইন ছবি করুন" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-bold hover:bg-emerald-200">↑ Main</button>` : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">Main</span>'}
           <button type="button" data-pim-del="${i}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold hover:bg-rose-200">×</button>
         </div>`).join("");
       box.querySelectorAll("[data-pim-url-idx]").forEach(inp => {
         if (inp.readOnly) return;
         inp.addEventListener("input", () => {
           editingProdImages[Number(inp.dataset.pimUrlIdx)] = inp.value.trim();
+        });
+      });
+      box.querySelectorAll("[data-pim-top]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.pimTop);
+          const [picked] = editingProdImages.splice(idx, 1);
+          if (picked) editingProdImages.unshift(picked);
+          renderPimGrid();
         });
       });
       box.querySelectorAll("[data-pim-del]").forEach(btn => {
@@ -4516,15 +4534,20 @@ ${typed}`)
       const inp = document.getElementById("pimUrlInput");
       const val = (inp?.value || "").trim();
       if (!val) return;
-      editingProdImages.push(val);
+      if (document.getElementById("pimAsMainChk")?.checked) editingProdImages.unshift(val);
+      else editingProdImages.push(val);
       inp.value = "";
       renderPimGrid();
     });
     document.getElementById("pimSaveBtn")?.addEventListener("click", async () => {
       if (!editingProdId) return;
+      document.querySelectorAll("#pimPreviewGrid [data-pim-url-idx]").forEach(inp => {
+        if (!inp.readOnly) editingProdImages[Number(inp.dataset.pimUrlIdx)] = inp.value.trim();
+      });
       const pendingUrl = (document.getElementById("pimUrlInput")?.value || "").trim();
       if (pendingUrl) {
-        editingProdImages.push(pendingUrl);
+        if (document.getElementById("pimAsMainChk")?.checked) editingProdImages.unshift(pendingUrl);
+        else editingProdImages.push(pendingUrl);
         document.getElementById("pimUrlInput").value = "";
       }
       const res = await fetch(`/api/products/${encodeURIComponent(editingProdId)}/images?key=${encodeURIComponent(adminKey)}`, {

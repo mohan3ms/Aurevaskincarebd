@@ -884,7 +884,7 @@
     function proxyImgUrl(url) {
       const s = String(url || "").trim();
       if ((window.location.protocol === "http:" || window.location.protocol === "https:") &&
-          /^https?:\/\/(?:i\.)?(?:ibb\.co(?:\.com)?|postimg\.cc|imgur\.com)\//i.test(s)) {
+          /^https?:\/\/(?:www\.)?(?:ibb\.co|postimg\.cc)\/[a-zA-Z0-9_-]+\/?$/i.test(s)) {
         return `/api/img-proxy?url=${encodeURIComponent(s)}`;
       }
       return s;
@@ -2696,7 +2696,7 @@
         const email = document.getElementById("orderEmail").value.trim();
         const address = document.getElementById("orderAddress").value.trim();
         const selectedMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || "sslcommerz";
-        const orderRef = "ORD-" + Math.floor(1000 + Math.random() * 9000);
+        let orderRef = "";
 
         const items = Object.entries(state.cart).map(([id, qty]) => {
           const p = PRODUCTS.find(item => item.id === id);
@@ -2740,7 +2740,10 @@
               });
               if (!res.ok) throw new Error("Server error saving COD order.");
               const data = await res.json();
+              if (data.orderRef) orderRef = data.orderRef;
               trackingCode = data.trackingCode || "";
+            } else {
+              orderRef = "ORD-LOCAL";
             }
             state.cart = {};
             renderCart();
