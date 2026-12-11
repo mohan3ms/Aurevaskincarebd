@@ -2269,7 +2269,7 @@
       if (window.location.protocol === "http:" || window.location.protocol === "https:") {
         try {
           const [pRes, cfgRes] = await Promise.all([
-            fetch("/api/products"),
+            fetch(`/api/products?_t=${Date.now()}`, { cache: "no-store" }),
             fetch("/api/site-config")
           ]);
           if (pRes.ok) {

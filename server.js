@@ -1153,6 +1153,29 @@ function applySheetImportData(payload, opts = {}) {
     const inSzTok = getSzTok(inSize || name);
     const inFull = normTxt(inSize && !name.toLowerCase().includes(inSize.toLowerCase()) ? `${name} ${inSize}` : name);
     const inNorm = normTxt(name);
+    const normSheetMedia = (u) => {
+      const s = String(u || "").trim();
+      if (!s || !/^https?:\/\//i.test(s)) return "";
+      const dm1 = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const dm2 = s.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([a-zA-Z0-9_-]+)/);
+      const did = (dm1 && dm1[1]) || (dm2 && dm2[1]);
+      return did ? `https://lh3.googleusercontent.com/d/${did}` : s;
+    };
+    const inImgs = []
+      .concat(Array.isArray(item.images) ? item.images : [])
+      .concat(item.imageUrl ? [item.imageUrl] : [])
+      .concat(item.image ? [item.image] : [])
+      .map(normSheetMedia)
+      .filter((v, i, a) => v && a.indexOf(v) === i);
+    const inBotImgs = []
+      .concat(Array.isArray(item.botRealImages) ? item.botRealImages : [])
+      .concat(Array.isArray(item.botImages) ? item.botImages : [])
+      .map(normSheetMedia)
+      .filter((v, i, a) => v && a.indexOf(v) === i);
+    const inBotVid = normSheetMedia(item.botRealVideoUrl || item.botVideo || "");
+    const stripSizeWords = (s) => String(s || "").toLowerCase().replace(/\b\d+(?:\.\d+)?\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab)\b/gi, "").replace(/[^a-z0-9\s]/g, " ").trim().split(/\s+/).filter(w => w.length >= 2);
+    const inWords = stripSizeWords(name);
+
     const idx = products.findIndex(p => {
       const pSzTok = getSzTok(p.size || p.name);
       if (inSzTok && pSzTok && inSzTok !== pSzTok) return false;
@@ -1161,6 +1184,13 @@ function applySheetImportData(payload, opts = {}) {
       const pBase = normTxt(p.name);
       const pFull = normTxt(`${p.name || ""} ${p.size || ""}`);
       if (inFull && pFull && inFull === pFull) return true;
+      const pWords = stripSizeWords(p.name);
+      if (inWords.length >= 3 && pWords.length >= 3) {
+        const pSet = new Set(pWords);
+        const common = inWords.filter(w => pSet.has(w)).length;
+        const minLen = Math.min(inWords.length, pWords.length);
+        if (common >= minLen && Math.abs(inWords.length - pWords.length) <= 2) return true;
+      }
       if (!inSzTok && !pSzTok && inNorm && pBase && (inNorm === pBase || (pBase.length >= 10 && inNorm.includes(pBase)) || (inNorm.length >= 10 && pBase.includes(inNorm)))) return true;
       return false;
     });
@@ -1174,6 +1204,14 @@ function applySheetImportData(payload, opts = {}) {
       if (item.expiryDate) p.expiryDate = String(item.expiryDate).trim();
       if (item.storageLocation) p.storageLocation = String(item.storageLocation).trim();
       if (sku) p.sku = sku;
+      if (item.brand && String(item.brand).trim()) p.brand = String(item.brand).trim();
+      if (item.category && String(item.category).trim() && String(item.category).trim() !== "Other") p.category = String(item.category).trim();
+      if (inImgs.length > 0) {
+        p.images = inImgs;
+        p.imageUrl = inImgs[0];
+      }
+      if (inBotImgs.length > 0) p.botRealImages = inBotImgs;
+      if (inBotVid) p.botRealVideoUrl = inBotVid;
       matchedIds.add(p.id);
       updated += 1;
     } else if (name) {
@@ -1224,6 +1262,10 @@ function applySheetImportData(payload, opts = {}) {
         supplier: String(item.supplier || "").trim(),
         expiryDate: String(item.expiryDate || "").trim(),
         storageLocation: String(item.storageLocation || "").trim(),
+        imageUrl: inImgs[0] || "",
+        images: inImgs,
+        botRealImages: inBotImgs,
+        botRealVideoUrl: inBotVid,
         desc: "", ingredients: "", howToUse: "", skinType: ""
       });
       matchedIds.add(newId);
@@ -1233,7 +1275,7 @@ function applySheetImportData(payload, opts = {}) {
   let finalProducts = products;
   if (opts.pruneToSheet && incomingProds.length > 0 && matchedIds.size > 0) {
     const beforeLen = products.length;
-    finalProducts = products.filter(p => matchedIds.has(p.id) && !isSummaryRow(p.name));
+    finalProducts = products.filter(p => (matchedIds.has(p.id) || p.excludeFromInventory) && !isSummaryRow(p.name));
     pruned = beforeLen - finalProducts.length;
   }
   if (incomingProds.length) writeJson(PRODUCTS_FILE, finalProducts);
@@ -1352,7 +1394,8 @@ function applySheetImportData(payload, opts = {}) {
 app.post("/api/inventory/sheet-webhook", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const result = applySheetImportData(req.body || {});
+  const prune = req.body?.source === "google_sheet" && Array.isArray(req.body?.products) && req.body.products.length > 0;
+  const result = applySheetImportData(req.body || {}, { pruneToSheet: prune });
   res.json(result);
 });
 
@@ -1637,7 +1680,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v149",
+    build: "v150",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
