@@ -163,6 +163,21 @@ function getProducts() {
   return defaults;
 }
 
+function getNextSequentialOrderRef(prefix = "ORD") {
+  const s = readJson(SETTINGS_FILE, {});
+  let cur = Number(s.ORDER_SEQ_COUNTER || 0);
+  if (!Number.isFinite(cur) || cur < 0) cur = 0;
+  if (cur === 0) {
+    const existingOrders = readJson(ORDERS_FILE, []);
+    cur = Array.isArray(existingOrders) ? existingOrders.length : 0;
+  }
+  const next = cur + 1;
+  s.ORDER_SEQ_COUNTER = next;
+  writeJson(SETTINGS_FILE, s);
+  const salt = Math.floor(10 + Math.random() * 90);
+  return `${prefix}-${salt}${String(next).padStart(3, "0")}`;
+}
+
 function getSettings() {
   const saved = readJson(SETTINGS_FILE, {});
   return {
@@ -458,7 +473,7 @@ app.get("/api/img-proxy", async (req, res) => {
 
   try {
     let targetUrl = raw;
-    if (/^(?:www\.)?ibb\.co$/i.test(parsed.hostname)) {
+    if (/^(?:www\.)?(?:ibb\.co|postimg\.cc)$/i.test(parsed.hostname)) {
       targetUrl = await resolveDirectImageUrl(raw);
     }
     const candidates = [targetUrl];
@@ -479,7 +494,7 @@ app.get("/api/img-proxy", async (req, res) => {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
             "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-            "Referer": "https://ibb.co/"
+            ...( /postimg\.cc/i.test(cand) ? { "Referer": "https://postimg.cc/" } : /ibb\.co/i.test(cand) ? { "Referer": "https://ibb.co/" } : {} )
           }
         });
         clearTimeout(timer);
@@ -1395,7 +1410,7 @@ app.post("/api/orders/manual", async (req, res) => {
   const rawItems = Array.isArray(items) ? items : [];
   if (!name || !rawItems.length) return res.status(400).json({ error: "Customer name and at least 1 product are required." });
 
-  const orderRef = "SOC-" + Math.floor(1000 + Math.random() * 9000);
+  const orderRef = getNextSequentialOrderRef("SOC");
   const enrichedItems = enrichOrderItems(rawItems, orderRef);
   const subtotal = enrichedItems.reduce((s, it) => s + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
   const deliv = Math.max(0, Number(deliveryCharge) || 0);
@@ -1606,7 +1621,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v142",
+    build: "v145",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1978,7 +1993,7 @@ app.put("/api/products/:id", async (req, res) => {
 async function resolveDirectImageUrl(rawUrl) {
   const u = String(rawUrl || "").trim();
   if (!u || u.startsWith("data:")) return u;
-  if (/^https?:\/\/(?:www\.)?ibb\.co\/[a-zA-Z0-9]+\/?$/i.test(u)) {
+  if (/^https?:\/\/(?:www\.)?(?:ibb\.co|postimg\.cc)\/[a-zA-Z0-9_-]+\/?$/i.test(u)) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 5000);
@@ -3135,7 +3150,7 @@ app.post("/api/orders/cod", async (req, res) => {
     return res.status(400).json({ status: "error", message: "Missing required order fields." });
   }
 
-  const finalRef = orderRef || "ORD-" + Math.floor(1000 + Math.random() * 9000);
+  const finalRef = getNextSequentialOrderRef("ORD");
   const enrichedItems = enrichOrderItems(items, finalRef);
   const orders = readJson(ORDERS_FILE, []);
   const record = {
@@ -3212,7 +3227,7 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
     }
 
     const tranId = `AUR-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const safeOrderRef = orderRef || "ORD-" + Math.floor(1000 + Math.random() * 9000);
+    const safeOrderRef = getNextSequentialOrderRef("ORD");
 
     const payload = new URLSearchParams({
       store_id: s.SSLCOMMERZ_STORE_ID,
@@ -3719,7 +3734,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const isDhaka = /dhaka|ঢাকা|mirpur|uttara|dhanmondi|gulshan|banani|mohammadpur|bashundhara|badda|rampura|motijheel|khilgaon|jatrabari|wari|tejgaon|farmgate|shyamoli|mugda|malibagh/i.test(address);
     const deliveryCharge = isDhaka ? 70 : 130;
     const total = subtotal + deliveryCharge;
-    const finalRef = "BOT-" + Math.floor(1000 + Math.random() * 9000);
+    const finalRef = getNextSequentialOrderRef("BOT");
     const itemsSummary = matched.map(i => `${i.name} x${i.qty}`).join(", ");
     const sourceLabel = platform === "messenger" ? "🤖 Messenger Bot" : platform === "instagram" ? "🤖 Instagram Bot" : "🤖 WhatsApp Bot";
 
