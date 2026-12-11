@@ -264,6 +264,12 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+  res.set("Expires", "0");
+  next();
+});
 app.use((req, res, next) => {
   if (req.path === "/" || req.path === "/index.html" || req.path === "/admin") {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -442,7 +448,15 @@ app.get("/sitemap.xml", (req, res) => {
   res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`);
 });
 
-app.use(express.static(path.join(__dirname, "public"), { maxAge: "7d", etag: true }));
+app.use(express.static(path.join(__dirname, "public"), {
+  maxAge: "7d",
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (String(filePath).endsWith(".html")) {
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    }
+  }
+}));
 
 // Root-folder fallbacks when files are uploaded to repo root without public/ or assets/ folders
 app.get("/assets/:filename", (req, res, next) => {
@@ -1244,6 +1258,8 @@ function applySheetImportData(payload, opts = {}) {
       });
     }
     Object.entries(grouped).forEach(([ref, rows]) => {
+      const delAt = RECENTLY_DELETED_ORDER_REFS.get(ref.toUpperCase());
+      if (delAt && Date.now() - delAt < 10 * 60 * 1000) return;
       const existingIdx = orders.findIndex(o => String(o.orderRef || "").toUpperCase() === ref.toUpperCase());
       if (existingIdx !== -1) {
         // Update status/total if it's a sheet-imported order
@@ -2078,22 +2094,33 @@ function skuNumOf(id) {
   return m ? parseInt(m[1], 10) : 999999;
 }
 
+const RECENTLY_DELETED_ORDER_REFS = new Map(); // refUpper -> deletedAtMs (prevents race re-import)
+
 app.delete("/api/orders/:orderRef", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const orders = readJson(ORDERS_FILE, []).filter(o => o.orderRef !== req.params.orderRef);
+  const targetRef = String(req.params.orderRef || "").trim();
+  const targetUpper = targetRef.toUpperCase();
+  RECENTLY_DELETED_ORDER_REFS.set(targetUpper, Date.now());
+  const before = readJson(ORDERS_FILE, []);
+  const orders = before.filter(o => String(o.orderRef || "").trim().toUpperCase() !== targetUpper);
   writeJson(ORDERS_FILE, orders);
-  pushToGoogleSheet("ORDER_DELETE", { orderRef: req.params.orderRef });
-  res.json({ status: "success" });
+  pushToGoogleSheet("ORDER_DELETE", { orderRef: targetRef });
+  res.json({ status: "success", deletedCount: before.length - orders.length });
 });
 
 app.post("/api/orders/bulk-delete", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const refs = new Set(Array.isArray(req.body?.orderRefs) ? req.body.orderRefs : []);
-  const orders = readJson(ORDERS_FILE, []).filter(o => !refs.has(o.orderRef));
+  const rawRefs = Array.isArray(req.body?.orderRefs) ? req.body.orderRefs : [];
+  const refsUpper = new Set(rawRefs.map(r => String(r || "").trim().toUpperCase()).filter(Boolean));
+  const nowMs = Date.now();
+  refsUpper.forEach(r => RECENTLY_DELETED_ORDER_REFS.set(r, nowMs));
+  const before = readJson(ORDERS_FILE, []);
+  const orders = before.filter(o => !refsUpper.has(String(o.orderRef || "").trim().toUpperCase()));
   writeJson(ORDERS_FILE, orders);
-  res.json({ status: "success", deleted: refs.size });
+  rawRefs.forEach(r => { if (String(r || "").trim()) pushToGoogleSheet("ORDER_DELETE", { orderRef: String(r).trim() }); });
+  res.json({ status: "success", deleted: before.length - orders.length });
 });
 
 app.put("/api/consultations/:idx", (req, res) => {
@@ -3018,7 +3045,15 @@ async function runCourierAutoSync(force = false) {
       }
     } catch {}
   }
-  if (dirty) writeJson(ORDERS_FILE, orders);
+  if (dirty) {
+    const latestOrders = readJson(ORDERS_FILE, []);
+    const updatedMap = new Map(orders.map(o => [String(o.orderRef || "").trim().toUpperCase(), o]));
+    const mergedOrders = latestOrders.map(lo => {
+      const u = updatedMap.get(String(lo.orderRef || "").trim().toUpperCase());
+      return u ? { ...lo, courier: u.courier, deliveryStatus: u.deliveryStatus, deliveredAt: u.deliveredAt, paymentStatus: u.paymentStatus, stockRestored: u.stockRestored } : lo;
+    });
+    writeJson(ORDERS_FILE, mergedOrders);
+  }
   return { checked, newlyDelivered, newlyCancelled };
 }
 
@@ -4571,7 +4606,14 @@ async function runAutoFollowupScheduler(forceManual = false) {
         report.cartsSent++;
       }
     }
-    if (abChanged) writeJson(ABANDONED_FILE, ab);
+    if (abChanged) {
+      const abMap = new Map(ab.map(x => [String(x.id || x.phone || x.email || ""), x]));
+      const latestAb = readJson(ABANDONED_FILE, []).map(x => {
+        const u = abMap.get(String(x.id || x.phone || x.email || ""));
+        return u && (u.autoFollowupSent || u.waFollowupSent) ? { ...x, autoFollowupSent: u.autoFollowupSent, waFollowupSent: u.waFollowupSent, autoFollowupAt: u.autoFollowupAt || x.autoFollowupAt } : x;
+      });
+      writeJson(ABANDONED_FILE, latestAb);
+    }
   } catch (e) { report.errors.push(`Carts: ${e.message}`); }
 
   // Only run post-purchase & social bot timers when unified AUTO_FOLLOWUP_ENABLED is true (or manual test)
@@ -4615,7 +4657,14 @@ async function runAutoFollowupScheduler(forceManual = false) {
             report.ordersSent++;
           }
         }
-        if (ordChanged) writeJson(ORDERS_FILE, ordersList);
+        if (ordChanged) {
+          const ordMap = new Map(ordersList.map(x => [String(x.orderRef || "").trim().toUpperCase(), x]));
+          const latestOrd = readJson(ORDERS_FILE, []).map(x => {
+            const u = ordMap.get(String(x.orderRef || "").trim().toUpperCase());
+            return u && u.autoOrderFollowupSent ? { ...x, autoOrderFollowupSent: true, remindedAt: u.remindedAt || x.remindedAt } : x;
+          });
+          writeJson(ORDERS_FILE, latestOrd);
+        }
       } catch (e) { report.errors.push(`Orders: ${e.message}`); }
     }
 
@@ -4661,7 +4710,14 @@ async function runAutoFollowupScheduler(forceManual = false) {
           report.errors.push(`WA (${thread.phone}): ${wr.error}`);
         }
       }
-      if (waChanged) writeJson(WA_CHATS_FILE, waChats);
+      if (waChanged) {
+        const waMap = new Map(waChats.map(x => [String(x.phone || ""), x]));
+        const latestWa = readJson(WA_CHATS_FILE, []).map(x => {
+          const u = waMap.get(String(x.phone || ""));
+          return u && u.autoFollowupSent ? { ...x, autoFollowupSent: true, autoFollowupAt: u.autoFollowupAt, autoFollowupType: u.autoFollowupType } : x;
+        });
+        writeJson(WA_CHATS_FILE, latestWa);
+      }
     } catch (e) { report.errors.push(`WA Chats: ${e.message}`); }
 
     // 4. Messenger & Instagram DM Customers (Ordered & Non-Ordered Leads within < 23.5h Meta window)
@@ -4705,7 +4761,14 @@ async function runAutoFollowupScheduler(forceManual = false) {
           report.errors.push(`${platLabel} (${thread.name || thread.senderId}): ${sr.error}`);
         }
       }
-      if (socChanged) writeJson(SOCIAL_CHATS_FILE, socialChats);
+      if (socChanged) {
+        const socMap = new Map(socialChats.map(x => [String(x.id || ""), x]));
+        const latestSoc = readJson(SOCIAL_CHATS_FILE, []).map(x => {
+          const u = socMap.get(String(x.id || ""));
+          return u && u.autoFollowupSent ? { ...x, autoFollowupSent: true, autoFollowupAt: u.autoFollowupAt, autoFollowupType: u.autoFollowupType } : x;
+        });
+        writeJson(SOCIAL_CHATS_FILE, latestSoc);
+      }
     } catch (e) { report.errors.push(`Social Chats: ${e.message}`); }
   }
 
@@ -4767,6 +4830,7 @@ app.post("/api/consultations", (req, res) => {
 app.get("/api/orders", async (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
   await runCourierAutoSync(false).catch(() => {});
   res.json(readJson(ORDERS_FILE, []));
 });
