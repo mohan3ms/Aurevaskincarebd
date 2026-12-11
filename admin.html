@@ -2467,7 +2467,7 @@
       try {
         const [healthRes, ordersRes, consultsRes, settingsRes, productsRes, siteCfgRes, reportsRes, couponsRes, customersRes, visitorsRes, abandonedRes] = await Promise.all([
           fetch("/api/health"),
-          fetch(`/api/orders?key=${encodeURIComponent(adminKey)}`),
+          fetch(`/api/orders?key=${encodeURIComponent(adminKey)}&_t=${Date.now()}`, { cache: "no-store" }),
           fetch(`/api/consultations?key=${encodeURIComponent(adminKey)}`),
           fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`),
           fetch(`/api/products?full=1&_t=${Date.now()}`, { cache: "no-store" }),
@@ -3391,7 +3391,13 @@ ${typed}`)
             });
           });
         }
-        if (r.ok) { showToast(`Order ${ref} deleted!`); loadDashboard(); }
+        if (r.ok) {
+          const refUpper = String(ref || "").trim().toUpperCase();
+          window.__adminAllOrders = (window.__adminAllOrders || []).filter(o => String(o.orderRef || "").trim().toUpperCase() !== refUpper);
+          delOrd.closest("tr")?.remove();
+          showToast(`Order ${ref} deleted!`);
+          loadDashboard();
+        }
         else showToast("Failed to delete order.");
         return;
       }
@@ -3415,7 +3421,13 @@ ${typed}`)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderRefs: refs })
       });
-      if (r.ok) { showToast(`${refs.length} order(s) deleted!`); loadDashboard(); }
+      if (r.ok) {
+        const refSet = new Set(refs.map(x => String(x || "").trim().toUpperCase()));
+        window.__adminAllOrders = (window.__adminAllOrders || []).filter(o => !refSet.has(String(o.orderRef || "").trim().toUpperCase()));
+        document.querySelectorAll(".order-select-cb:checked").forEach(cb => cb.closest("tr")?.remove());
+        showToast(`${refs.length} order(s) deleted!`);
+        loadDashboard();
+      }
       else showToast("Bulk delete failed.");
     });
 

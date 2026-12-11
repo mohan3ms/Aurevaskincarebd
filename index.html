@@ -2416,7 +2416,7 @@
         document.getElementById("mobileMenu")?.classList.toggle("hidden");
       });
       document.querySelectorAll(".mobile-nav-link").forEach(link => {
-        link.addEventListener("click", () => document.getElementById("mobileMenu").classList.add("hidden"));
+        link.addEventListener("click", () => document.getElementById("mobileMenu")?.classList.add("hidden"));
       });
 
       document.getElementById("categoryPills").addEventListener("click", (e) => {
