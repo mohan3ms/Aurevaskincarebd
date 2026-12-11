@@ -3457,8 +3457,13 @@ function logWaMessage(phone, name, msgObj) {
   }
   const thread = chats[idx];
   if (name && name !== waNum) thread.name = name;
-  thread.lastAt = new Date().toISOString();
-  thread.messages.push({ ...msgObj, at: new Date().toISOString() });
+  const nowIso = new Date().toISOString();
+  thread.lastAt = nowIso;
+  if (msgObj && msgObj.dir === "in") {
+    thread.lastCustomerAt = nowIso;
+    thread.autoFollowupSent = false;
+  }
+  thread.messages.push({ ...msgObj, at: nowIso });
   if (thread.messages.length > 50) thread.messages = thread.messages.slice(-50);
   chats.splice(idx, 1);
   chats.unshift(thread);
@@ -4045,8 +4050,13 @@ function logSocialMessage(platform, senderId, name, msgObj) {
   }
   const thread = chats[idx];
   if (name && name !== senderId) thread.name = name;
-  thread.lastAt = new Date().toISOString();
-  thread.messages.push({ ...msgObj, at: new Date().toISOString() });
+  const nowIso = new Date().toISOString();
+  thread.lastAt = nowIso;
+  if (msgObj && msgObj.dir === "in") {
+    thread.lastCustomerAt = nowIso;
+    thread.autoFollowupSent = false;
+  }
+  thread.messages.push({ ...msgObj, at: nowIso });
   if (thread.messages.length > 50) thread.messages = thread.messages.slice(-50);
   chats.splice(idx, 1);
   chats.unshift(thread);
@@ -4302,30 +4312,423 @@ app.post("/api/social/toggle-ai", (req, res) => {
   res.json({ ok: true, aiPaused: thread.aiPaused });
 });
 
-// Background 5-minute check for Follow-up / Abandoned Cart WhatsApp auto-reminders (after 20 mins)
-setInterval(async () => {
+// ============================================================
+// UNIFIED AUTO-SCHEDULE AI FOLLOW-UP & SOCIAL BOT TIMER SYSTEM
+// ============================================================
+let lastAutoFollowupReport = {
+  lastRunAt: null,
+  cartsSent: 0,
+  ordersSent: 0,
+  waLeadsSent: 0,
+  waBuyersSent: 0,
+  socialLeadsSent: 0,
+  socialBuyersSent: 0,
+  errors: []
+};
+
+async function generateAiFollowupMessage({ scenario, customerName, itemsText, totalPrice, platformLabel, chatSnippet, fallbackText }) {
+  const s = getSettings();
+  const useAi = String(s.AUTO_FOLLOWUP_USE_AI ?? "true").toLowerCase() !== "false";
+  const apiKey = String(s.GEMINI_API_KEY || "").trim();
+  if (!useAi || !apiKey) return fallbackText;
+
+  const firstName = String(customerName || "স্যার/ম্যাডাম").trim().split(/\s+/)[0] || "স্যার/ম্যাডাম";
+  const scenarioDesc = {
+    abandoned_cart: `Customer added skincare products to their Aureva website cart (${itemsText || "skincare items"}, total ৳${totalPrice || ""}) but did not complete checkout.`,
+    delivered_order: `Customer previously ordered (${itemsText || "skincare items"}) from Aureva Skincare and it has been delivered. Check in warmly on how their skin routine is going and gently offer a refill or free routine advice.`,
+    social_lead_no_order: `Customer messaged us on ${platformLabel || "Social"} earlier, asked questions, but has NOT placed an order yet. Follow up warmly based on their chat context and invite them to ask anything or confirm their order.`,
+    social_buyer_ordered: `Customer chatted on ${platformLabel || "Social"} and placed an order. Send a warm thank-you / delivery & routine check-in message.`
+  }[scenario] || "Send a warm skincare follow-up message.";
+
+  const prompt = `You are Aureva Skincare BD's friendly, respectful skincare advisor.
+Write ONE short, natural follow-up message (2-3 sentences max, friendly Bengali + English mix, starting with "Assalamu Alaikum ${firstName}!" or "আসসালামু আলাইকুম ${firstName}!").
+Never invent fake discounts or fake product names. Keep it warm, helpful, and concise. Include https://www.aurevaskincarebd.com only if helpful for ordering.
+
+SCENARIO: ${scenarioDesc}
+${chatSnippet ? "RECENT CHAT CONTEXT:\n" + chatSnippet : ""}
+
+Reply with ONLY the final message text (no quotes, no markdown labels):`;
+
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  for (const model of models) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 14000);
+      const genCfg = { temperature: 0.35, topP: 0.85, maxOutputTokens: 320 };
+      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
+      });
+      clearTimeout(t);
+      if (r.ok) {
+        const j = await r.json();
+        const parts = j.candidates?.[0]?.content?.parts || [];
+        const txt = parts.filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
+        if (txt) {
+          return txt
+            .replace(/^(নমস্কার|নমস্তে|আদাব)[,!।\s]*/gi, "আসসালামু আলাইকুম! ")
+            .replace(/^(nomoskar|namaskar|namaste|adaab|adab)[,!\s]*/gi, "Assalamu Alaikum! ");
+        }
+      }
+    } catch {}
+  }
+  return fallbackText;
+}
+
+async function sendAutoFollowupEmail(toEmail, subject, bodyText, orderRef) {
+  const s = getSettings();
+  const resendKey = String(s.RESEND_API_KEY || "").trim();
+  const fromEmail = String(s.FOLLOWUP_EMAIL || "").trim();
+  if (!resendKey || !toEmail) return { ok: false, skipped: true };
+  const sender = fromEmail ? `Aureva Skincare <${fromEmail}>` : "Aureva Skincare <onboarding@resend.dev>";
   try {
-    const s = getSettings();
-    if (String(s.WA_BOT_ENABLED || "").toLowerCase() !== "true") return;
-    if (String(s.WA_AUTO_CART_FOLLOWUP || "").toLowerCase() !== "true") return;
-    const ab = readJson(ABANDONED_FILE, []);
-    const orders = readJson(ORDERS_FILE, []);
-    const now = Date.now();
-    let changed = false;
-    for (const item of ab) {
-      if (item.waFollowupSent || !item.phone) continue;
-      const ageMs = now - new Date(item.updatedAt || item.createdAt || now).getTime();
-      if (ageMs < 20 * 60 * 1000) continue;
-      const orderedRecently = orders.some(o => formatBdWaPhone(o.phone) === formatBdWaPhone(item.phone) && new Date(o.createdAt).getTime() > new Date(item.createdAt || 0).getTime());
-      if (orderedRecently) { item.waFollowupSent = true; changed = true; continue; }
-      const tpl = String(s.WA_CART_TEMPLATE || "").trim() || "Assalamu Alaikum {name}! আপনার Aureva ব্যাগে {items} রাখা আছে। অর্ডারটি কনফার্ম করতে চাইলে আমাদের এখানে রিপ্লাই দিন বা সাইট থেকে অর্ডার সম্পন্ন করুন: https://www.aurevaskincarebd.com";
-      const itemsTxt = Array.isArray(item.items) ? item.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
-      const msg = tpl.replace(/\{name\}/g, item.name || "স্যার/ম্যাডাম").replace(/\{items\}/g, itemsTxt);
-      const res = await sendWhatsAppBotMessage(item.phone, msg, { name: item.name, by: "bot" });
-      if (res.ok) { item.waFollowupSent = true; changed = true; }
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: sender,
+        reply_to: fromEmail || undefined,
+        to: [toEmail],
+        subject: subject || "Aureva Skincare Update",
+        text: bodyText
+      })
+    });
+    if (resp.ok) {
+      if (orderRef) logOrderFollowup(orderRef, "Auto-Email");
+      return { ok: true };
     }
-    if (changed) writeJson(ABANDONED_FILE, ab);
-  } catch {}
+    const j = await resp.json().catch(() => ({}));
+    return { ok: false, error: j?.message || `HTTP ${resp.status}` };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+async function sendAutoFollowupWhatsApp(toPhone, text, name, templateName) {
+  const s = getSettings();
+  const waNum = formatBdWaPhone(toPhone);
+  if (!waNum) return { ok: false, skipped: true };
+  const provider = String(s.WA_BOT_PROVIDER || "meta").toLowerCase();
+  const webhookUrl = String(s.WHATSAPP_WEBHOOK_URL || "").trim();
+
+  if (provider === "greenapi" && String(s.WA_BOT_ENABLED || "").toLowerCase() === "true") {
+    return await sendWhatsAppBotMessage(waNum, text, { name, by: "bot" });
+  }
+  if (webhookUrl) {
+    try {
+      const r = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: waNum, phone: waNum, message: text, name: name || "" })
+      });
+      if (r.ok) {
+        logWaMessage(waNum, name || "", { dir: "out", by: "bot", text, ok: true });
+        return { ok: true };
+      }
+      return { ok: false, error: `Webhook HTTP ${r.status}` };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+
+  const phoneId = String(s.WA_META_PHONE_ID || s.WHATSAPP_PHONE_ID || "").trim();
+  const token = String(s.WA_META_TOKEN || s.WHATSAPP_TOKEN || "").trim();
+  if (!phoneId || !token) return { ok: false, skipped: true, error: "WhatsApp credentials missing" };
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: waNum, type: "text", text: { body: text } })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.messages) {
+      logWaMessage(waNum, name || "", { dir: "out", by: "bot", text, ok: true });
+      return { ok: true };
+    }
+    const detail = d.error?.error_data?.details || d.error?.message || `HTTP ${r.status}`;
+    if (templateName && /131047|24|re-engagement|window/i.test(String(d.error?.code || "") + " " + detail)) {
+      const r2 = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: waNum,
+          type: "template",
+          template: { name: templateName, language: { code: "en_US" } }
+        })
+      });
+      const d2 = await r2.json().catch(() => ({}));
+      if (r2.ok && d2.messages) {
+        logWaMessage(waNum, name || "", { dir: "out", by: "bot", text: `[Template: ${templateName}]`, ok: true });
+        return { ok: true, usedTemplate: true };
+      }
+    }
+    return { ok: false, error: detail };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+function getLastCustomerTimestamp(thread) {
+  if (thread.lastCustomerAt) return new Date(thread.lastCustomerAt).getTime();
+  const msgs = Array.isArray(thread.messages) ? thread.messages : [];
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].dir === "in" && msgs[i].at) return new Date(msgs[i].at).getTime();
+  }
+  return new Date(thread.lastAt || 0).getTime();
+}
+
+function threadHasRecentOrder(orders, phone, name, messages, sinceMs) {
+  const normPhone = formatBdWaPhone(phone);
+  let extractedPhone = normPhone;
+  if (!extractedPhone && Array.isArray(messages)) {
+    const joined = messages.filter(m => m.dir === "in").map(m => m.text || "").join(" ");
+    const m = joined.match(/01\d{9}/);
+    if (m) extractedPhone = formatBdWaPhone(m[0]);
+  }
+  const cleanName = String(name || "").trim().toLowerCase();
+  return orders.some(o => {
+    const oTime = new Date(o.createdAt || 0).getTime();
+    if (sinceMs && oTime < sinceMs - 24 * 3600 * 1000) return false;
+    if (extractedPhone && formatBdWaPhone(o.phone) === extractedPhone) return true;
+    if (cleanName && cleanName.length >= 4 && String(o.name || "").trim().toLowerCase() === cleanName) return true;
+    return false;
+  });
+}
+
+async function runAutoFollowupScheduler(forceManual = false) {
+  const s = getSettings();
+  const enabled = String(s.AUTO_FOLLOWUP_ENABLED || "").toLowerCase() === "true";
+  const legacyWaCart = String(s.WA_AUTO_CART_FOLLOWUP || "").toLowerCase() === "true";
+  if (!forceManual && !enabled && !legacyWaCart) return lastAutoFollowupReport;
+
+  const report = {
+    lastRunAt: new Date().toISOString(),
+    cartsSent: 0,
+    ordersSent: 0,
+    waLeadsSent: 0,
+    waBuyersSent: 0,
+    socialLeadsSent: 0,
+    socialBuyersSent: 0,
+    errors: []
+  };
+
+  const now = Date.now();
+  const cartDelayMins = Math.max(5, Number(s.AUTO_CART_DELAY_MINS || 60));
+  const orderDelayDays = Number(s.AUTO_ORDER_FOLLOWUP_DAYS ?? 15);
+  const socialLeadHours = Math.max(0.5, Number(s.AUTO_SOCIAL_LEAD_HOURS || 4));
+  const socialOrderHours = Math.max(1, Number(s.AUTO_SOCIAL_ORDER_HOURS || 12));
+  const waTplName = String(s.AUTO_WA_TEMPLATE_NAME || "").trim();
+  const orders = readJson(ORDERS_FILE, []);
+
+  // 1. Website Abandoned Carts (WhatsApp + Email)
+  try {
+    const ab = readJson(ABANDONED_FILE, []);
+    let abChanged = false;
+    for (const item of ab) {
+      if (item.autoFollowupSent || item.waFollowupSent) continue;
+      if (!item.phone && !item.email) continue;
+      const ageMs = now - new Date(item.updatedAt || item.createdAt || now).getTime();
+      if (ageMs < cartDelayMins * 60 * 1000) continue;
+      const orderedRecently = orders.some(o =>
+        ((item.phone && formatBdWaPhone(o.phone) === formatBdWaPhone(item.phone)) ||
+         (item.email && String(o.email || "").toLowerCase() === String(item.email).toLowerCase())) &&
+        new Date(o.createdAt).getTime() > new Date(item.createdAt || 0).getTime()
+      );
+      if (orderedRecently) { item.autoFollowupSent = true; item.waFollowupSent = true; abChanged = true; continue; }
+
+      const itemsTxt = Array.isArray(item.items) ? item.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
+      const fallbackTpl = String(s.WA_CART_TEMPLATE || "").trim() || "Assalamu Alaikum {name}! আপনার Aureva ব্যাগে {items} রাখা আছে। অর্ডারটি কনফার্ম করতে চাইলে আমাদের এখানে রিপ্লাই দিন বা সাইট থেকে অর্ডার সম্পন্ন করুন: https://www.aurevaskincarebd.com";
+      const fallbackMsg = fallbackTpl.replace(/\{name\}/g, item.name || "স্যার/ম্যাডাম").replace(/\{items\}/g, itemsTxt);
+      const msg = await generateAiFollowupMessage({
+        scenario: "abandoned_cart",
+        customerName: item.name,
+        itemsText: itemsTxt,
+        totalPrice: item.subtotal || "",
+        platformLabel: "Website Cart",
+        fallbackText: fallbackMsg
+      });
+
+      let sentAny = false;
+      if (item.phone) {
+        const wr = await sendAutoFollowupWhatsApp(item.phone, msg, item.name, waTplName);
+        if (wr.ok) sentAny = true;
+        else if (!wr.skipped && wr.error) report.errors.push(`Cart WA (${item.phone}): ${wr.error}`);
+      }
+      if (item.email) {
+        const er = await sendAutoFollowupEmail(item.email, "Your Aureva Skincare Bag is Waiting", msg, null);
+        if (er.ok) sentAny = true;
+      }
+      if (sentAny) {
+        item.autoFollowupSent = true;
+        item.waFollowupSent = true;
+        item.autoFollowupAt = new Date().toISOString();
+        abChanged = true;
+        report.cartsSent++;
+      }
+    }
+    if (abChanged) writeJson(ABANDONED_FILE, ab);
+  } catch (e) { report.errors.push(`Carts: ${e.message}`); }
+
+  // Only run post-purchase & social bot timers when unified AUTO_FOLLOWUP_ENABLED is true (or manual test)
+  if (enabled || forceManual) {
+    // 2. Delivered Website Orders (Post-Purchase Check-in via Email & WhatsApp/Template)
+    if (orderDelayDays > 0) {
+      try {
+        const ordersList = readJson(ORDERS_FILE, []);
+        let ordChanged = false;
+        for (const o of ordersList) {
+          if (o.autoOrderFollowupSent || o.remindedAt) continue;
+          const st = String(o.status || o.courierStatus || "").toLowerCase();
+          if (!/deliver|complete|paid/i.test(st) && String(o.paymentStatus || "").toUpperCase() !== "PAID") continue;
+          const ageDays = (now - new Date(o.createdAt || now).getTime()) / (24 * 3600 * 1000);
+          if (ageDays < orderDelayDays) continue;
+
+          const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
+          const fallbackMsg = `Assalamu Alaikum ${String(o.name || "Sir/Madam").split(" ")[0]}! Hope you are loving your ${itemsTxt} from Aureva Skincare. Let us know if you'd like a refill or a free routine check on https://www.aurevaskincarebd.com!`;
+          const msg = await generateAiFollowupMessage({
+            scenario: "delivered_order",
+            customerName: o.name,
+            itemsText: itemsTxt,
+            totalPrice: o.total || "",
+            platformLabel: "Website Order",
+            fallbackText: fallbackMsg
+          });
+
+          let sentAny = false;
+          if (o.email) {
+            const er = await sendAutoFollowupEmail(o.email, "Checking in on your Aureva Skincare Routine", msg, o.orderRef);
+            if (er.ok) sentAny = true;
+          }
+          if (o.phone && waTplName) {
+            const wr = await sendAutoFollowupWhatsApp(o.phone, msg, o.name, waTplName);
+            if (wr.ok) sentAny = true;
+          }
+          if (sentAny) {
+            o.autoOrderFollowupSent = true;
+            o.remindedAt = new Date().toISOString();
+            ordChanged = true;
+            report.ordersSent++;
+          }
+        }
+        if (ordChanged) writeJson(ORDERS_FILE, ordersList);
+      } catch (e) { report.errors.push(`Orders: ${e.message}`); }
+    }
+
+    // 3. WhatsApp Bot Customers (Ordered & Non-Ordered Leads)
+    try {
+      const waChats = readJson(WA_CHATS_FILE, []);
+      let waChanged = false;
+      const provider = String(s.WA_BOT_PROVIDER || "meta").toLowerCase();
+      for (const thread of waChats) {
+        if (thread.aiPaused || thread.autoFollowupSent || !thread.phone) continue;
+        const lastCustMs = getLastCustomerTimestamp(thread);
+        if (!lastCustMs) continue;
+        const ageHours = (now - lastCustMs) / (3600 * 1000);
+        const withinMetaWindow = ageHours < 23.5;
+        if (provider !== "greenapi" && !withinMetaWindow && !waTplName) continue;
+
+        const hasOrdered = threadHasRecentOrder(orders, thread.phone, thread.name, thread.messages, lastCustMs);
+        const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
+        if (ageHours < targetHours) continue;
+
+        const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
+        const fallbackMsg = hasOrdered
+          ? `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য ধন্যবাদ। ডেলিভারি বা স্কিনকেয়ার রুটিন নিয়ে কোনো প্রশ্ন থাকলে জানাবেন!`
+          : `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার পছন্দের প্রোডাক্ট বা স্কিনকেয়ার রুটিন নিয়ে আর কোনো সাহায্য লাগলে জানাবেন, আমরা অর্ডার কনফার্ম করতে সাহায্য করবো: https://www.aurevaskincarebd.com`;
+
+        const msg = await generateAiFollowupMessage({
+          scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
+          customerName: thread.name,
+          platformLabel: "WhatsApp",
+          chatSnippet: snippet,
+          fallbackText: fallbackMsg
+        });
+
+        const wr = await sendAutoFollowupWhatsApp(thread.phone, msg, thread.name, waTplName);
+        if (wr.ok) {
+          thread.autoFollowupSent = true;
+          thread.autoFollowupAt = new Date().toISOString();
+          thread.autoFollowupType = hasOrdered ? "buyer" : "lead";
+          waChanged = true;
+          if (hasOrdered) report.waBuyersSent++;
+          else report.waLeadsSent++;
+        } else if (!wr.skipped && wr.error) {
+          report.errors.push(`WA (${thread.phone}): ${wr.error}`);
+        }
+      }
+      if (waChanged) writeJson(WA_CHATS_FILE, waChats);
+    } catch (e) { report.errors.push(`WA Chats: ${e.message}`); }
+
+    // 4. Messenger & Instagram DM Customers (Ordered & Non-Ordered Leads within < 23.5h Meta window)
+    try {
+      const socialChats = readJson(SOCIAL_CHATS_FILE, []);
+      let socChanged = false;
+      for (const thread of socialChats) {
+        if (thread.aiPaused || thread.autoFollowupSent || !thread.senderId) continue;
+        const lastCustMs = getLastCustomerTimestamp(thread);
+        if (!lastCustMs) continue;
+        const ageHours = (now - lastCustMs) / (3600 * 1000);
+        if (ageHours >= 23.5) continue; // Meta strict 24h window for Messenger/Instagram
+
+        const hasOrdered = threadHasRecentOrder(orders, "", thread.name, thread.messages, lastCustMs);
+        const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
+        if (ageHours < targetHours) continue;
+
+        const platLabel = thread.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
+        const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
+        const fallbackMsg = hasOrdered
+          ? `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য অনেক ধন্যবাদ। স্কিনকেয়ার রুটিন বা ডেলিভারি নিয়ে কোনো প্রশ্ন থাকলে আমাদের জানাতে পারেন!`
+          : `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার স্কিন টাইপ অনুযায়ী প্রোডাক্ট বেছে নিতে বা অর্ডার কনফার্ম করতে চাইলে এখানে রিপ্লাই দিন অথবা ভিজিট করুন: https://www.aurevaskincarebd.com`;
+
+        const msg = await generateAiFollowupMessage({
+          scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
+          customerName: thread.name,
+          platformLabel: platLabel,
+          chatSnippet: snippet,
+          fallbackText: fallbackMsg
+        });
+
+        const sr = await sendMetaSocialMessage(thread.platform, thread.senderId, msg, { name: thread.name, by: "ai" });
+        if (sr.ok) {
+          thread.autoFollowupSent = true;
+          thread.autoFollowupAt = new Date().toISOString();
+          thread.autoFollowupType = hasOrdered ? "buyer" : "lead";
+          socChanged = true;
+          if (hasOrdered) report.socialBuyersSent++;
+          else report.socialLeadsSent++;
+        } else if (sr.error) {
+          report.errors.push(`${platLabel} (${thread.name || thread.senderId}): ${sr.error}`);
+        }
+      }
+      if (socChanged) writeJson(SOCIAL_CHATS_FILE, socialChats);
+    } catch (e) { report.errors.push(`Social Chats: ${e.message}`); }
+  }
+
+  lastAutoFollowupReport = report;
+  return report;
+}
+
+app.get("/api/followups/auto-status", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.json({ ok: true, report: lastAutoFollowupReport });
+});
+
+app.post("/api/followups/run-auto", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const report = await runAutoFollowupScheduler(true);
+  res.json({ ok: true, report });
+});
+
+// Background 5-minute scheduler check for Auto-Schedule AI Follow-Ups
+setInterval(() => {
+  runAutoFollowupScheduler(false).catch(() => {});
 }, 5 * 60 * 1000);
 
 // Consultation Form
