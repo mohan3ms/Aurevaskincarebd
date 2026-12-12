@@ -1381,38 +1381,90 @@
     let routineAltIdx = [0, 0, 0];
     let lastRoutineKey = "";
 
+    const ROUTINE_NAME_KEYWORDS = {
+      "AUR-COS-001": ["low ph good morning"],
+      "AUR-COS-002": ["salicylic acid"],
+      "AUR-TFS-003": ["rice water bright", "cleansing foam"],
+      "AUR-TFS-004": ["rice & ceramide", "rice ceramide"],
+      "AUR-ANU-005": ["rice", "milky toner"],
+      "AUR-IMF-006": ["i'm from", "rice toner"],
+      "AUR-COS-007": ["snail 92", "50ml"],
+      "AUR-COS-008": ["snail 92", "100ml"],
+      "AUR-BOJ-009": ["dynasty cream"],
+      "AUR-BOJ-010": ["aqua-fresh"],
+      "AUR-SKI-011": ["hyalu-cica", "50ml"],
+      "AUR-SKI-012": ["hyalu-cica", "15ml"],
+      "AUR-COS-015": ["master patch"],
+      "AUR-ALH-016": ["345 relief"],
+      "AUR-SKI-017": ["light cleansing oil"],
+      "AUR-SKI-019": ["tone brightening"],
+      "AUR-APL-020": ["aplb", "facial cleanser"],
+      "AUR-ANU-023": ["niacinamide 10%", "txa"],
+      "AUR-ANU-024": ["azelaic acid"],
+      "AUR-ARE-026": ["arencia", "vitamin"],
+      "AUR-COS-027": ["snail 96"],
+      "AUR-SKI-028": ["probio-cica", "enrich cream"]
+    };
+
+    function findRoutinePrimaryProduct(id) {
+      const legacy = ROUTINE_LEGACY_MAP[id];
+      const byId = PRODUCTS.find(p => p.id === id || p.sku === id || (legacy && (p.id === legacy || p.sku === legacy)));
+      if (byId) return byId;
+      const kws = ROUTINE_NAME_KEYWORDS[id];
+      if (!kws) return null;
+      return PRODUCTS.find(p => {
+        const hay = `${p.brand || ""} ${p.name || ""} ${p.size || ""}`.toLowerCase();
+        return kws.every(k => hay.includes(k));
+      }) || null;
+    }
+
+    function isBodyOrSupplement(p) {
+      const cat = String(p.category || "").toLowerCase();
+      const nm = String(p.name || "").toLowerCase();
+      return /body|supplement|tablet|underarm/.test(cat) || /body wash|body lotion|underarm|tablet/.test(nm);
+    }
+
     function getRoutineStepCandidates(rec) {
-      const fallbackCats = [["Cleanser", "Toner"], ["Serum", "Toner", "Treatment", "Eye Care"], ["Cream", "Sunscreen"]];
-      const skin = state.routineSkin || "oily";
-      const concern = state.routineConcern || "acne";
+      const skin = state.skinType || "oily";
+      const concern = state.concern || "acne";
+      const stepCatMatchers = [
+        (p) => /cleanser/i.test(p.category || "") || /cleanser|cleansing|gel|foam|wash/i.test(p.name || "") && !/body/i.test(p.name || ""),
+        (p) => /serum|toner|treatment|essence|ampoule|eye/i.test(p.category || "") || /serum|toner|ampoule|essence|patch|azelaic|niacinamide/i.test(p.name || ""),
+        (p) => concern === "sun"
+          ? (/sunscreen/i.test(p.category || "") || /sun|spf/i.test(p.name || ""))
+          : (/cream|sunscreen|moisturizer/i.test(p.category || "") || /cream|sun|spf/i.test(p.name || ""))
+      ];
+      const usedAcrossSteps = new Set();
       return [0, 1, 2].map(idx => {
         const list = [];
         const pushUnique = (prod) => {
-          if (prod && !list.some(x => x.id === prod.id)) list.push(prod);
+          if (prod && !list.some(x => x.id === prod.id) && !usedAcrossSteps.has(prod.id)) list.push(prod);
         };
         const id = (rec.ids || [])[idx];
-        const legacy = ROUTINE_LEGACY_MAP[id];
-        const primary = PRODUCTS.find(p => p.id === id || (legacy && p.id === legacy));
-        if (primary && Number(primary.stock) > 0) pushUnique(primary);
+        const primary = findRoutinePrimaryProduct(id);
+        if (primary && Number(primary.stock) > 0 && !isBodyOrSupplement(primary)) pushUnique(primary);
 
+        // Exact skin + concern + step matches
         PRODUCTS.filter(p =>
           Number(p.stock) > 0 &&
+          !isBodyOrSupplement(p) &&
           Number(p.routineStep) === (idx + 1) &&
           (!p.routineSkin || p.routineSkin === skin || p.routineSkin === "all") &&
           (!p.routineConcern || p.routineConcern === concern)
         ).forEach(pushUnique);
 
-        const cats = fallbackCats[idx] || ["Serum"];
-        PRODUCTS.filter(p => Number(p.stock) > 0 && cats.includes(p.category)).forEach(pushUnique);
+        // Step-appropriate category fallback (never mixes cleanser with sunscreen or body wash)
+        const matcher = stepCatMatchers[idx];
+        PRODUCTS.filter(p => Number(p.stock) > 0 && !isBodyOrSupplement(p) && matcher(p)).forEach(pushUnique);
 
-        if (primary) pushUnique(primary);
-        if (list.length === 0 && PRODUCTS[idx]) pushUnique(PRODUCTS[idx]);
+        if (primary && !isBodyOrSupplement(primary)) pushUnique(primary);
+        if (list.length > 0) usedAcrossSteps.add(list[0].id);
         return list;
       });
     }
 
     function getRoutineItems(rec) {
-      const curKey = `${state.routineSkin}::${state.routineConcern}`;
+      const curKey = `${state.skinType || "oily"}::${state.concern || "acne"}`;
       if (curKey !== lastRoutineKey) {
         routineAltIdx = [0, 0, 0];
         lastRoutineKey = curKey;
@@ -1443,7 +1495,7 @@
       document.getElementById("routineCounselorNote").textContent = rec.note;
       const entries = getRoutineItems(rec);
       const total = entries.reduce((s, e) => s + getEffectivePrice(e.product), 0);
-      const comboRule = getActiveRoutineCombo(state.routineSkin, state.routineConcern);
+      const comboRule = getActiveRoutineCombo(state.skinType, state.concern);
       const comboBadgeEl = document.getElementById("routineComboBadge");
       const totalEl = document.getElementById("routineBundleTotal");
       if (comboRule && Number(comboRule.value) > 0 && entries.length > 0) {
@@ -2556,7 +2608,7 @@
       document.getElementById("addRoutineBundleBtn").addEventListener("click", () => {
         const rec = getRoutineRecommendation();
         const items = getRoutineItems(rec).map(e => e.product);
-        const comboRule = getActiveRoutineCombo(state.routineSkin, state.routineConcern);
+        const comboRule = getActiveRoutineCombo(state.skinType, state.concern);
         items.forEach(p => addToCart(p.id));
         if (comboRule && Number(comboRule.value) > 0 && items.length > 0 && items.every(p => (Number(state.cart[p.id]) || 0) > 0)) {
           state.activeRoutineCombo = {

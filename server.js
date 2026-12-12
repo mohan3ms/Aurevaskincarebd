@@ -691,6 +691,19 @@ app.get(["/admin", "/admin.html"], (req, res) => {
 });
 
 // Health check
+function getProductBaseGroupKey(brand, name) {
+  const clean = (s) => String(s || "")
+    .toLowerCase()
+    .replace(/\b\d+(\.\d+)?\s*(ml|g|gm|kg|oz|l|pcs|pc|tabs?|caps?|tablets?)\b/gi, "")
+    .replace(/[()\-–—]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const b = clean(brand);
+  let n = clean(name);
+  if (b && n.startsWith(b + " ")) n = n.slice(b.length).trim();
+  return `${b}::${n}`;
+}
+
 app.post("/api/ai/autofill-product", async (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
@@ -701,8 +714,36 @@ app.post("/api/ai/autofill-product", async (req, res) => {
     return res.status(400).json({ error: "Please set your Gemini API Key in Payment & Courier Setup (Settings tab) first." });
   }
 
-  const { name, brand, category, size } = req.body || {};
+  const { name, brand, category, size, forceRegenerate } = req.body || {};
   if (!name) return res.status(400).json({ error: "Product name is required for AI Auto-Fill." });
+
+  const baseKey = getProductBaseGroupKey(brand, name);
+  if (!forceRegenerate && baseKey && baseKey !== "::") {
+    const sibling = getProducts().find(pr =>
+      getProductBaseGroupKey(pr.brand, pr.name) === baseKey &&
+      String(pr.desc || "").trim() &&
+      String(pr.ingredients || "").trim() &&
+      String(pr.howToUse || "").trim() &&
+      String(pr.skinType || "").trim()
+    );
+    if (sibling) {
+      return res.json({
+        status: "success",
+        reusedFromSibling: true,
+        data: {
+          desc: sibling.desc,
+          ingredients: sibling.ingredients,
+          howToUse: sibling.howToUse,
+          skinType: sibling.skinType,
+          routineMatch: {
+            skinType: sibling.routineSkin || "oily",
+            concern: sibling.routineConcern || "glow",
+            step: sibling.routineStep || 2
+          }
+        }
+      });
+    }
+  }
 
   const prompt = `You are a Korean skincare (K-Beauty) product specialist for Aureva Skincare Bangladesh.
 Given this exact product:
@@ -711,17 +752,19 @@ Given this exact product:
 - Category: ${category || "Skincare"}
 - Size: ${size || ""}
 
-STRICT ACCURACY & ZERO EXAGGERATION RULES:
-- Treat the layout below ONLY as a structural format. Every single word, ingredient, benefit, skin type, and usage step MUST be 100% specific and factually accurate to "${name}" by "${brand || "this brand"}".
-- NEVER invent, guess, or exaggerate percentages (e.g., never guess "92%" or "1,000 ppm" unless it is an official, verified part of ${name}'s real formula—if unsure, name the ingredient without any number).
-- NEVER make exaggerated, unrealistic, or false claims (e.g., never promise overnight miracles, permanent cures, or "glass skin" / "All Skin Types" if the product does not genuinely do that). Keep claims realistic, honest, and helpful.
+STRICT ACCURACY, OFFICIAL SOURCE & ZERO EXAGGERATION RULES:
+- Use Google Search to look up the OFFICIAL brand website and verified product details for "${name}" by "${brand || "this brand"}" before writing.
+- Do NOT mention any specific bottle size/volume (like 15ml, 50ml, 100ml) inside desc, ingredients, skinType, or howToUse—so the exact same information applies identically to every size of this product.
+- Treat the layout below ONLY as a structural format. Every single word, ingredient, benefit, skin type, and usage step MUST be 100% specific and factually accurate to "${name}".
+- NEVER invent, guess, or exaggerate percentages (e.g., never guess "92%" or "1,000 ppm" unless verified from official product specs—if unsure, name the ingredient without any number).
+- NEVER make exaggerated, unrealistic, or false claims. Keep claims realistic, honest, and helpful.
 Follow this structural format (use \n for line breaks):
 
 Return ONLY valid JSON with these exact keys (use \n for line breaks inside each string):
 {
   "desc": "Start with 1 rich, persuasive Bengali overview paragraph (2-3 sentences, no product/brand name repetition, explaining what skin concerns it solves, its key active complex, and how it leaves the skin feeling). Then add a blank line and the heading 'প্রধান কাজ ও উপকারিতা✨' followed by 4-5 concise lines in 'শিরোনাম: বিস্তারিত ব্যাখ্যা।' format (each on a new line).",
   "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• Ingredient Name: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (accurate to ${name}).",
-  "skinType": "Follow this EXACT format (no invented claims—match ${name}'s real formula):\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin' or 'Best for: Oily & Acne-Prone Skin').\nLine 3 (include ONLY when not for all skin types or when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution for unsuitable/sensitive skin types or patch-test advice>.'\nThen a blank line, followed by 3-4 bullet points formatted strictly as '• <Skin Type in English>: <concise Bengali benefit specific to ${name}>' (e.g. '• Dry Skin: ...', '• Sensitive Skin: ...').",
+  "skinType": "Follow this EXACT format with NO blank lines between bullet items:\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin').\nLine 3 (ONLY when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution>.'\nThen ONE blank line, followed immediately by 3-4 bullet points one right after another (NO blank lines between bullets), strictly formatted as:\n• <Skin Type 1>: <concise Bengali benefit>\n• <Skin Type 2>: <concise Bengali benefit>\n• <Skin Type 3>: <concise Bengali benefit>",
   "howToUse": "Start with '🧴 How to Use:' on the first line, followed by numbered Bengali steps ('১. ...', '২. ...', '৩. ...') tailored to ${category || "this product"} (e.g. cleanser/toner/ampoule/cream/sunscreen), and end with a blank line + a short routine tip ('ভালো ফলাফলের জন্য ...') including daytime sunscreen advice if appropriate.",
   "routineMatch": {
     "skinType": "one of: oily, dry, combo, sensitive",
@@ -737,19 +780,30 @@ Return ONLY valid JSON with these exact keys (use \n for line breaks inside each
       "gemini-3.1-flash-lite"
     ];
 
-    async function callGeminiModel(modelName) {
+    async function callGeminiModel(modelName, useSearch = true) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 22000);
+      const timer = setTimeout(() => ctrl.abort(), 25000);
       try {
+        const reqBody = useSearch
+          ? {
+              contents: [{ parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: { temperature: 0.2, topP: 0.8 }
+            }
+          : {
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.2, topP: 0.8 }
+            };
         const apiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: ctrl.signal,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.2, topP: 0.8 }
-          })
+          body: JSON.stringify(reqBody)
         });
+        if (!apiRes.ok && useSearch) {
+          clearTimeout(timer);
+          return await callGeminiModel(modelName, false);
+        }
         const rawBody = await apiRes.text();
         let json = {};
         try { json = JSON.parse(rawBody); } catch {}
@@ -1684,7 +1738,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v154",
+    build: "v156",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1975,6 +2029,24 @@ app.post("/api/products", (req, res) => {
     botRealImages: Array.isArray(botRealImages) ? botRealImages.map(x => String(x || "").trim()).filter(Boolean) : (typeof botRealImages === "string" ? botRealImages.split(/[\n,]+/).map(x => x.trim()).filter(Boolean) : []),
     botRealVideoUrl: String(botRealVideoUrl || "").trim()
   };
+  const newBaseKey = getProductBaseGroupKey(newProduct.brand, newProduct.name);
+  if (newBaseKey && newBaseKey !== "::") {
+    const sib = products.find(pr => getProductBaseGroupKey(pr.brand, pr.name) === newBaseKey && (pr.desc || pr.ingredients || pr.howToUse || pr.skinType));
+    if (sib) {
+      if (!newProduct.desc && sib.desc) newProduct.desc = sib.desc;
+      if (!newProduct.ingredients && sib.ingredients) newProduct.ingredients = sib.ingredients;
+      if (!newProduct.howToUse && sib.howToUse) newProduct.howToUse = sib.howToUse;
+      if (!newProduct.skinType && sib.skinType) newProduct.skinType = sib.skinType;
+    }
+    products.forEach(pr => {
+      if (getProductBaseGroupKey(pr.brand, pr.name) === newBaseKey) {
+        if (newProduct.desc) pr.desc = newProduct.desc;
+        if (newProduct.ingredients) pr.ingredients = newProduct.ingredients;
+        if (newProduct.howToUse) pr.howToUse = newProduct.howToUse;
+        if (newProduct.skinType) pr.skinType = newProduct.skinType;
+      }
+    });
+  }
   products.push(newProduct);
   writeJson(PRODUCTS_FILE, products);
   if (!newProduct.excludeFromInventory) {
@@ -2046,6 +2118,21 @@ app.put("/api/products/:id", async (req, res) => {
     if (prevImgs.length) prevImgs[0] = resolvedMain;
     else prevImgs.push(resolvedMain);
     products[idx].images = prevImgs;
+  }
+  const updatedProd = products[idx];
+  const updBaseKey = getProductBaseGroupKey(updatedProd.brand, updatedProd.name);
+  if (updBaseKey && updBaseKey !== "::") {
+    products.forEach((pr, sIdx) => {
+      if (sIdx !== idx && getProductBaseGroupKey(pr.brand, pr.name) === updBaseKey) {
+        if (updatedProd.desc) pr.desc = updatedProd.desc;
+        if (updatedProd.ingredients) pr.ingredients = updatedProd.ingredients;
+        if (updatedProd.howToUse) pr.howToUse = updatedProd.howToUse;
+        if (updatedProd.skinType) pr.skinType = updatedProd.skinType;
+        if (updatedProd.routineSkin) pr.routineSkin = updatedProd.routineSkin;
+        if (updatedProd.routineConcern) pr.routineConcern = updatedProd.routineConcern;
+        if (updatedProd.routineStep) pr.routineStep = updatedProd.routineStep;
+      }
+    });
   }
   writeJson(PRODUCTS_FILE, products);
   pushToGoogleSheet("PRODUCT_PRICE_UPDATE", { products: [products[idx]] });
