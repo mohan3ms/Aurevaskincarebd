@@ -704,19 +704,25 @@ app.post("/api/ai/autofill-product", async (req, res) => {
   const { name, brand, category, size } = req.body || {};
   if (!name) return res.status(400).json({ error: "Product name is required for AI Auto-Fill." });
 
-  const prompt = `You are a Korean skincare (K-Beauty) product specialist for Aureva Bangladesh.
-Given this product:
+  const prompt = `You are a Korean skincare (K-Beauty) product specialist for Aureva Skincare Bangladesh.
+Given this exact product:
 - Name: ${name}
 - Brand: ${brand || "Unknown"}
 - Category: ${category || "Skincare"}
 - Size: ${size || ""}
 
-Return ONLY valid JSON with these exact keys:
+STRICT ACCURACY & ZERO EXAGGERATION RULES:
+- Treat the layout below ONLY as a structural format. Every single word, ingredient, benefit, skin type, and usage step MUST be 100% specific and factually accurate to "${name}" by "${brand || "this brand"}".
+- NEVER invent, guess, or exaggerate percentages (e.g., never guess "92%" or "1,000 ppm" unless it is an official, verified part of ${name}'s real formula—if unsure, name the ingredient without any number).
+- NEVER make exaggerated, unrealistic, or false claims (e.g., never promise overnight miracles, permanent cures, or "glass skin" / "All Skin Types" if the product does not genuinely do that). Keep claims realistic, honest, and helpful.
+Follow this structural format (use \n for line breaks):
+
+Return ONLY valid JSON with these exact keys (use \n for line breaks inside each string):
 {
-  "desc": "2-sentence natural, persuasive product overview in Bengali (NO English sentences). Do NOT include the product name or brand name anywhere in desc. Match this exact style and tone: \"মুখের জেদি মেছতা, ব্রণের কালো দাগ এবং অসমান স্কিন টোন দূর করে ত্বককে ভেতর থেকে উজ্জ্বল ও প্রাণবন্ত করতে অত্যন্ত জনপ্রিয় একটি কোরিয়ান ময়েশ্চারাইজিং ফেসিয়াল ক্রিম। সক্রিয় গ্লুটাথিয়ন এবং নিয়াসিনামাইডের শক্তিশালী মেলবন্ধনে তৈরি এই ক্রিমটি ত্বকের প্রতিরক্ষামূলক স্তর মেরামত করার পাশাপাশি একটি মসৃণ, সফট ও রেডিয়েন্ট গ্লাস স্কিন গ্লো এনে দেয়।\"",
-  "ingredients": "Key active ingredients in English + short Bengali benefit (e.g. Niacinamide 10%, TXA 4% — দাগ হালকা করে ও উজ্জ্বলতা বাড়ায়।)",
-  "howToUse": "Clear step-by-step usage instructions in natural Bengali.",
-  "skinType": "Suitable skin types in English + Bengali (e.g. Oily, Combination, Sensitive ত্বকের জন্য উপযোগী।)",
+  "desc": "Start with 1 rich, persuasive Bengali overview paragraph (2-3 sentences, no product/brand name repetition, explaining what skin concerns it solves, its key active complex, and how it leaves the skin feeling). Then add a blank line and the heading 'প্রধান কাজ ও উপকারিতা✨' followed by 4-5 concise lines in 'শিরোনাম: বিস্তারিত ব্যাখ্যা।' format (each on a new line).",
+  "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• Ingredient Name: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (accurate to ${name}).",
+  "skinType": "Start with 'স্কিন টাইপ👤' on the first line. First evaluate honestly whether ${name} suits all skin types or only specific skin types (e.g., Oily/Acne-Prone only, or Dry/Sensitive only). If it genuinely suits all skin types, write '- All Skin Types (...)' as the summary line; otherwise NEVER write 'All Skin Types'—instead write '- Best for: <exact suitable skin types in English & Bengali>' and add a short '⚠️ সতর্কতা:' line for skin types that should avoid or patch-test it. Then list 3-5 specific suitable skin type lines (e.g. 'অয়েলি ও অ্যাকনে-প্রোন স্কিন (Oily & Acne-Prone Skin): ...') tailored accurately to ${name}.",
+  "howToUse": "Start with '🧴 How to Use:' on the first line, followed by numbered Bengali steps ('১. ...', '২. ...', '৩. ...') tailored to ${category || "this product"} (e.g. cleanser/toner/ampoule/cream/sunscreen), and end with a blank line + a short routine tip ('ভালো ফলাফলের জন্য ...') including daytime sunscreen advice if appropriate.",
   "routineMatch": {
     "skinType": "one of: oily, dry, combo, sensitive",
     "concern": "one of: acne, glow, barrier, sun",
@@ -726,16 +732,14 @@ Return ONLY valid JSON with these exact keys:
 
   try {
     const preferredModels = [
-      "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite",
-      "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-2.5-flash"
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-3.1-flash-lite"
     ];
 
     async function callGeminiModel(modelName) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const timer = setTimeout(() => ctrl.abort(), 22000);
       try {
         const apiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: "POST",
@@ -743,7 +747,7 @@ Return ONLY valid JSON with these exact keys:
           signal: ctrl.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json" }
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2, topP: 0.8 }
           })
         });
         const rawBody = await apiRes.text();
@@ -1680,7 +1684,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v150",
+    build: "v153",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
