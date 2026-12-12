@@ -721,7 +721,7 @@ Return ONLY valid JSON with these exact keys (use \n for line breaks inside each
 {
   "desc": "Start with 1 rich, persuasive Bengali overview paragraph (2-3 sentences, no product/brand name repetition, explaining what skin concerns it solves, its key active complex, and how it leaves the skin feeling). Then add a blank line and the heading 'প্রধান কাজ ও উপকারিতা✨' followed by 4-5 concise lines in 'শিরোনাম: বিস্তারিত ব্যাখ্যা।' format (each on a new line).",
   "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• Ingredient Name: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (accurate to ${name}).",
-  "skinType": "Start with 'স্কিন টাইপ👤' on the first line. First evaluate honestly whether ${name} suits all skin types or only specific skin types (e.g., Oily/Acne-Prone only, or Dry/Sensitive only). If it genuinely suits all skin types, write '- All Skin Types (...)' as the summary line; otherwise NEVER write 'All Skin Types'—instead write '- Best for: <exact suitable skin types in English & Bengali>' and add a short '⚠️ সতর্কতা:' line for skin types that should avoid or patch-test it. Then list 3-5 specific suitable skin type lines (e.g. 'অয়েলি ও অ্যাকনে-প্রোন স্কিন (Oily & Acne-Prone Skin): ...') tailored accurately to ${name}.",
+  "skinType": "Follow this EXACT format (no invented claims—match ${name}'s real formula):\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin' or 'Best for: Oily & Acne-Prone Skin').\nLine 3 (include ONLY when not for all skin types or when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution for unsuitable/sensitive skin types or patch-test advice>.'\nThen a blank line, followed by 3-4 bullet points formatted strictly as '• <Skin Type in English>: <concise Bengali benefit specific to ${name}>' (e.g. '• Dry Skin: ...', '• Sensitive Skin: ...').",
   "howToUse": "Start with '🧴 How to Use:' on the first line, followed by numbered Bengali steps ('১. ...', '২. ...', '৩. ...') tailored to ${category || "this product"} (e.g. cleanser/toner/ampoule/cream/sunscreen), and end with a blank line + a short routine tip ('ভালো ফলাফলের জন্য ...') including daytime sunscreen advice if appropriate.",
   "routineMatch": {
     "skinType": "one of: oily, dry, combo, sensitive",
@@ -1684,7 +1684,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v153",
+    build: "v154",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
