@@ -4945,7 +4945,7 @@ ${typed}`)
     document.querySelectorAll(".rm-step-sel").forEach(sel => sel.addEventListener("change", saveCurrentRoutineDraft));
     document.getElementById("rmNote")?.addEventListener("input", saveCurrentRoutineDraft);
 
-    async function runAiAutofill(formEl, btnEl, suggestionBoxEl) {
+    async function runAiAutofill(formEl, btnEl, suggestionBoxEl, forceRegenerate = false) {
       const name = (formEl.elements.namedItem("name")?.value || "").trim();
       const brand = (formEl.elements.namedItem("brand")?.value || "").trim();
       const category = (formEl.elements.namedItem("category")?.value || "").trim();
@@ -4962,7 +4962,7 @@ ${typed}`)
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: ctrl.signal,
-          body: JSON.stringify({ name, brand, category, size })
+          body: JSON.stringify({ name, brand, category, size, forceRegenerate })
         });
         const raw = await res.text();
         let json = {};
@@ -5011,7 +5011,8 @@ ${typed}`)
       runAiAutofill(
         document.getElementById("editProductForm"),
         document.getElementById("aiAutofillEditBtn"),
-        null
+        null,
+        true
       );
     });
 

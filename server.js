@@ -714,17 +714,18 @@ app.post("/api/ai/autofill-product", async (req, res) => {
     return res.status(400).json({ error: "Please set your Gemini API Key in Payment & Courier Setup (Settings tab) first." });
   }
 
-  const { name, brand, category, size, forceRegenerate } = req.body || {};
+  const { name, brand, category, size, forceRegenerate, excludeId } = req.body || {};
   if (!name) return res.status(400).json({ error: "Product name is required for AI Auto-Fill." });
 
   const baseKey = getProductBaseGroupKey(brand, name);
   if (!forceRegenerate && baseKey && baseKey !== "::") {
     const sibling = getProducts().find(pr =>
+      (!excludeId || pr.id !== excludeId) &&
       getProductBaseGroupKey(pr.brand, pr.name) === baseKey &&
       String(pr.desc || "").trim() &&
-      String(pr.ingredients || "").trim() &&
-      String(pr.howToUse || "").trim() &&
-      String(pr.skinType || "").trim()
+      String(pr.ingredients || "").includes("🌿") &&
+      String(pr.howToUse || "").includes("🧴") &&
+      String(pr.skinType || "").includes("স্কিন টাইপ")
     );
     if (sibling) {
       return res.json({
@@ -1738,7 +1739,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v156",
+    build: "v157",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
