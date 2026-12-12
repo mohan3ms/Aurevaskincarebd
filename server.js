@@ -765,7 +765,7 @@ Return ONLY valid JSON with these exact keys (use \n for line breaks inside each
 {
   "desc": "Start with 1 rich, persuasive Bengali overview paragraph (2-3 sentences, no product/brand name repetition, explaining what skin concerns it solves, its key active complex, and how it leaves the skin feeling). Then add a blank line and the heading 'প্রধান কাজ ও উপকারিতা✨' followed by 4-5 concise lines in 'শিরোনাম: বিস্তারিত ব্যাখ্যা।' format (each on a new line).",
   "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• Ingredient Name: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (accurate to ${name}).",
-  "skinType": "Follow this EXACT format with NO blank lines between bullet items:\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin').\nLine 3 (ONLY when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution>.'\nThen ONE blank line, followed immediately by 3-4 bullet points one right after another (NO blank lines between bullets), strictly formatted as:\n• <Skin Type 1>: <concise Bengali benefit>\n• <Skin Type 2>: <concise Bengali benefit>\n• <Skin Type 3>: <concise Bengali benefit>",
+  "skinType": "Follow this EXACT format with NO blank lines between bullet items:\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin').\nLine 3 (ONLY when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution>.'\nFollowed immediately on new lines (NO blank lines between items, just like Key Ingredients) by 3-4 bullet points, strictly one per line:\n• <Skin Type 1>: <concise Bengali benefit>\n• <Skin Type 2>: <concise Bengali benefit>\n• <Skin Type 3>: <concise Bengali benefit>",
   "howToUse": "Start with '🧴 How to Use:' on the first line, followed by numbered Bengali steps ('১. ...', '২. ...', '৩. ...') tailored to ${category || "this product"} (e.g. cleanser/toner/ampoule/cream/sunscreen), and end with a blank line + a short routine tip ('ভালো ফলাফলের জন্য ...') including daytime sunscreen advice if appropriate.",
   "routineMatch": {
     "skinType": "one of: oily, dry, combo, sensitive",
@@ -859,6 +859,22 @@ Return ONLY valid JSON with these exact keys (use \n for line breaks inside each
     }
 
     if (!parsed) return res.status(502).json({ error: lastErr });
+    const ensureLineBullets = (txt) => String(txt || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\s*(•\s+)/g, "\n• ")
+      .replace(/\s*(Best for:)/gi, "\n$1")
+      .replace(/\s*(⚠️\s*সতর্কতা:)/g, "\n$1")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (parsed.ingredients) parsed.ingredients = ensureLineBullets(parsed.ingredients);
+    if (parsed.skinType) parsed.skinType = ensureLineBullets(parsed.skinType).replace(/\n\n+•/g, "\n•");
+    if (parsed.howToUse) {
+      parsed.howToUse = String(parsed.howToUse || "")
+        .replace(/\r\n/g, "\n")
+        .replace(/\s+([১-৯]+\.\s+)/g, "\n$1")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
     res.json({ status: "success", data: parsed });
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to generate product details." });
@@ -1739,7 +1755,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v157",
+    build: "v158",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
