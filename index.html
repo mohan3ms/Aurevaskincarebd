@@ -420,6 +420,14 @@
           <!-- Controls -->
           <div class="lg:col-span-5 bg-[#FAF7F2] rounded-3xl p-6 border border-[#E6DEC8] space-y-6">
             <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-[#463E38] mb-3" data-i18n="label_routine_steps">Routine Steps</label>
+              <div id="routineStepModeBtns" class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-rsteps="3" class="rsteps-btn px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold text-center transition-all bg-[#1F1D1A] text-[#FAF7F2] border-[#1F1D1A]">3-Step Routine</button>
+                <button type="button" data-rsteps="4" class="rsteps-btn px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold text-center transition-all bg-white text-[#1F1D1A] border-[#DFD5C3]">4-Step Routine</button>
+              </div>
+            </div>
+
+            <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-[#463E38] mb-3" data-i18n="label_skin_type">1. Your Skin Type</label>
               <div id="skinTypeBtns" class="grid grid-cols-2 gap-2.5">
                 <button type="button" data-skin="oily" class="skin-btn px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium text-left transition-all bg-[#1F1D1A] text-[#FAF7F2] border-[#1F1D1A]">Oily / Acne-Prone</button>
@@ -1057,6 +1065,7 @@
         routine_kicker: "Personalized Counseling",
         routine_title: "Build Your 3-Step K-Beauty Routine",
         routine_desc: "Select your skin type and main goal to see a tailored routine from our ready-to-ship stock.",
+        label_routine_steps: "Routine Steps",
         label_skin_type: "1. Your Skin Type",
         label_concern: "2. Primary Skin Goal",
         routine_tip_title: "Aureva Counselor Note:",
@@ -1107,6 +1116,7 @@
         routine_kicker: "পার্সোনালাইজড কাউন্সেলিং",
         routine_title: "আপনার ৩-ধাপের স্কিনকেয়ার রুটিন তৈরি করুন",
         routine_desc: "আপনার ত্বকের ধরন এবং মূল সমস্যা নির্বাচন করুন—আমাদের রেডি স্টক থেকে সেরা রুটিন দেখে নিন।",
+        label_routine_steps: "রুটিনের ধাপ",
         label_skin_type: "১. আপনার ত্বকের ধরন",
         label_concern: "২. মূল লক্ষ্য",
         routine_tip_title: "Aureva পরামর্শ:",
@@ -1138,6 +1148,7 @@
       sort: "featured",
       cart: {},
       deliveryCharge: 70,
+      routineSteps: 3,
       skinType: "oily",
       concern: "acne",
       quickViewId: null,
@@ -1327,38 +1338,69 @@
     }
 
     function getRoutineRecommendation() {
-      const map = {
+      const stepsCount = Number(state.routineSteps) === 4 ? 4 : 3;
+      const map3 = {
         oily: {
-          acne: { ids: ["AUR-COS-002", "AUR-COS-015", "AUR-BOJ-010"], note: "Salicylic Acid cleanser clears pores, Master Patch targets active spots overnight, and Relief Sun Aqua-fresh protects with zero greasiness." },
-          glow: { ids: ["AUR-COS-001", "AUR-ANU-023", "AUR-SKI-011"], note: "Low pH gel keeps oil balanced, ANUA Niacinamide 10% + TXA 4% fades dark marks, and Hyalu-Cica Sun Serum stays featherlight." },
-          barrier: { ids: ["AUR-COS-001", "AUR-ANU-005", "AUR-ALH-016"], note: "Gentle gel cleansing + Rice Milky Toner + Dr. Althea 345 Relief Cream calms oil-dehydrated skin without heaviness." },
-          sun: { ids: ["AUR-SKI-017", "AUR-COS-001", "AUR-BOJ-010"], note: "Double cleanse with Centella Light Cleansing Oil + Low pH Gel, and shield daily with BOJ Relief Sun Aqua-fresh." }
+          acne: { ids: ["AUR-COS-002", "AUR-ALH-016", "AUR-BOJ-010"], note: "Step 1 Salicylic Cleanser clears excess oil & pores, Step 2 345 Relief Cream hydrates without clogging, and Step 3 BOJ Aqua-fresh protects weightlessly." },
+          glow: { ids: ["AUR-COS-001", "AUR-APL-014", "AUR-SKI-011"], note: "Step 1 Low pH Gel balances skin, Step 2 APLB Brightening Cream evens tone lightly, and Step 3 Hyalu-Cica Sun Serum shields without shine." },
+          barrier: { ids: ["AUR-COS-001", "AUR-ALH-016", "AUR-BOJ-010"], note: "Step 1 gentle Low pH cleansing, Step 2 Dr. Althea 345 Relief Cream to calm & repair barrier, and Step 3 BOJ Aqua-fresh UV protection." },
+          sun: { ids: ["AUR-COS-001", "AUR-COS-007", "AUR-BOJ-010"], note: "Step 1 Low pH Gel cleanse, Step 2 lightweight Snail 92 moisture, and Step 3 BOJ Relief Sun Aqua-fresh for humid weather." }
         },
         dry: {
-          acne: { ids: ["AUR-COS-001", "AUR-COS-027", "AUR-COS-008"], note: "Non-stripping Low pH cleanser paired with Snail 96 Essence & Snail 92 Cream heals blemishes while deeply hydrating." },
-          glow: { ids: ["AUR-TFS-003", "AUR-ARE-026", "AUR-BOJ-009"], note: "Rice Water Bright Foam + Arencia Vitamin C Booster + Beauty of Joseon Dynasty Cream deliver luminous, supple glass skin." },
-          barrier: { ids: ["AUR-SKI-017", "AUR-IMF-006", "AUR-SKI-028"], note: "Centella Cleansing Oil + I'M FROM Rice Toner + Probio-Cica Enrich Cream deeply rebuild dry, flaky skin barriers." },
-          sun: { ids: ["AUR-ANU-005", "AUR-TFS-004", "AUR-SKI-011"], note: "Layer Rice Milky Toner + Rice Ceramide Cream under SKIN1004 Hyalu-Cica Sun Serum for dewy all-day UV protection." }
+          acne: { ids: ["AUR-COS-001", "AUR-COS-008", "AUR-SKI-011"], note: "Step 1 non-stripping Low pH cleanser, Step 2 Snail 92 Cream for deep healing moisture, and Step 3 dewy Hyalu-Cica Sun Serum." },
+          glow: { ids: ["AUR-TFS-003", "AUR-BOJ-009", "AUR-SKI-011"], note: "Step 1 Rice Water Bright Foam, Step 2 Beauty of Joseon Dynasty Cream for glass-skin glow, and Step 3 Hyalu-Cica Sun Serum." },
+          barrier: { ids: ["AUR-SKI-017", "AUR-SKI-028", "AUR-SKI-011"], note: "Step 1 Centella Cleansing Oil, Step 2 Probio-Cica Enrich Cream to rebuild dry barriers, and Step 3 hydrating Hyalu-Cica SPF." },
+          sun: { ids: ["AUR-TFS-003", "AUR-TFS-004", "AUR-SKI-011"], note: "Step 1 Rice Water Foam, Step 2 Rice Ceramide Moisturizing Cream, and Step 3 Hyalu-Cica Sun Serum for all-day dewy protection." }
         },
         combo: {
-          acne: { ids: ["AUR-COS-002", "AUR-ANU-024", "AUR-ALH-016"], note: "Salicylic cleanser balances the T-zone while Azelaic Acid 10 and 345 Relief Cream calm redness on cheeks." },
-          glow: { ids: ["AUR-TFS-003", "AUR-SKI-019", "AUR-BOJ-010"], note: "Rice Water Foam + SKIN1004 Tone Brightening Ampoule + BOJ Aqua-fresh keep combination skin bright and balanced." },
-          barrier: { ids: ["AUR-COS-001", "AUR-COS-027", "AUR-COS-007"], note: "Low pH Gel + Snail 96 Essence + Snail 92 Mini Cream give weightless bounce without clogging the T-zone." },
-          sun: { ids: ["AUR-COS-001", "AUR-ANU-005", "AUR-SKI-011"], note: "Fresh gel cleanse, milky rice hydration, and weightless Hyalu-Cica Sun Serum for humid Dhaka weather." }
+          acne: { ids: ["AUR-COS-002", "AUR-ALH-016", "AUR-BOJ-010"], note: "Step 1 Salicylic Cleanser balances the T-zone, Step 2 345 Relief Cream soothes cheeks, and Step 3 BOJ Aqua-fresh protects cleanly." },
+          glow: { ids: ["AUR-TFS-003", "AUR-BOJ-009", "AUR-BOJ-010"], note: "Step 1 Rice Water Foam, Step 2 Dynasty Cream for balanced radiance, and Step 3 BOJ Aqua-fresh matte-dewy SPF." },
+          barrier: { ids: ["AUR-COS-001", "AUR-COS-007", "AUR-SKI-011"], note: "Step 1 Low pH Gel, Step 2 Snail 92 Cream for weightless bounce, and Step 3 Hyalu-Cica Sun Serum." },
+          sun: { ids: ["AUR-COS-001", "AUR-ALH-016", "AUR-SKI-011"], note: "Step 1 fresh gel cleanse, Step 2 light 345 Relief Cream, and Step 3 Hyalu-Cica Sun Serum for Dhaka humidity." }
         },
         sensitive: {
-          acne: { ids: ["AUR-COS-001", "AUR-ANU-024", "AUR-ALH-016"], note: "Ultra-gentle Low pH Gel + calming Azelaic Acid 10 + Dr. Althea 345 Relief Cream soothe reactive breakouts." },
-          glow: { ids: ["AUR-APL-020", "AUR-SKI-019", "AUR-SKI-011"], note: "APLB Glutathione Cleanser + SKIN1004 Centella Brightening Ampoule + Hyalu-Cica Sun Serum brighten gently." },
-          barrier: { ids: ["AUR-SKI-017", "AUR-ANU-005", "AUR-SKI-028"], note: "Madagascar Centella oil, soothing rice toner, and Probio-Cica Enrich Cream comfort stressed, sensitive skin." },
-          sun: { ids: ["AUR-COS-001", "AUR-ALH-016", "AUR-SKI-012"], note: "Gentle cleansing, calming 345 Relief Cream, and pocket-sized Hyalu-Cica Sun Serum 15ml for sensitive skin." }
+          acne: { ids: ["AUR-COS-001", "AUR-ALH-016", "AUR-SKI-012"], note: "Step 1 ultra-gentle Low pH Gel, Step 2 calming Dr. Althea 345 Relief Cream, and Step 3 soothing Hyalu-Cica Sun Serum." },
+          glow: { ids: ["AUR-APL-020", "AUR-APL-014", "AUR-SKI-011"], note: "Step 1 APLB Glutathione Cleanser, Step 2 APLB Facial Cream for gentle brightening, and Step 3 Hyalu-Cica Sun Serum." },
+          barrier: { ids: ["AUR-SKI-017", "AUR-SKI-028", "AUR-SKI-011"], note: "Step 1 Madagascar Centella Oil, Step 2 Probio-Cica Enrich Cream to comfort stressed skin, and Step 3 gentle Hyalu-Cica SPF." },
+          sun: { ids: ["AUR-COS-001", "AUR-ALH-016", "AUR-SKI-012"], note: "Step 1 gentle cleanse, Step 2 calming 345 Relief Cream, and Step 3 pocket-sized Hyalu-Cica Sun Serum." }
         }
       };
-      const def = map[state.skinType][state.concern];
+
+      const map4 = {
+        oily: {
+          acne: { ids: ["AUR-COS-002", "AUR-ANU-024", "AUR-ALH-016", "AUR-BOJ-010"], note: "4-Step: Salicylic Cleanser clears pores -> Azelaic Acid 10 Serum calms redness & bumps -> 345 Relief Cream balances moisture -> BOJ Aqua-fresh shields UV." },
+          glow: { ids: ["AUR-COS-001", "AUR-ANU-023", "AUR-APL-014", "AUR-SKI-011"], note: "4-Step: Low pH Gel -> ANUA Niacinamide 10% + TXA 4% Serum fades dark marks -> APLB Cream locks glow -> Hyalu-Cica Sun Serum." },
+          barrier: { ids: ["AUR-COS-001", "AUR-COS-027", "AUR-ALH-016", "AUR-BOJ-010"], note: "4-Step: Low pH Gel -> Snail 96 Mucin Essence repairs barrier -> 345 Relief Cream seals hydration -> BOJ Aqua-fresh protects." },
+          sun: { ids: ["AUR-COS-001", "AUR-ANU-023", "AUR-COS-007", "AUR-BOJ-010"], note: "4-Step: Low pH Gel -> Niacinamide + TXA Serum -> Snail 92 Cream -> BOJ Relief Sun Aqua-fresh for daily UV defense." }
+        },
+        dry: {
+          acne: { ids: ["AUR-COS-001", "AUR-COS-027", "AUR-COS-008", "AUR-SKI-011"], note: "4-Step: Low pH Gel -> Snail 96 Essence heals blemishes & hydrates -> Snail 92 Cream locks moisture -> Hyalu-Cica Sun Serum." },
+          glow: { ids: ["AUR-TFS-003", "AUR-ARE-026", "AUR-BOJ-009", "AUR-SKI-011"], note: "4-Step: Rice Water Foam -> Arencia Vitamin C Booster Shot -> BOJ Dynasty Cream -> Hyalu-Cica Sun Serum for luminous glass skin." },
+          barrier: { ids: ["AUR-SKI-017", "AUR-COS-027", "AUR-SKI-028", "AUR-SKI-011"], note: "4-Step: Centella Cleansing Oil -> Snail 96 Essence -> Probio-Cica Enrich Cream -> Hyalu-Cica Sun Serum to rebuild dry barriers." },
+          sun: { ids: ["AUR-TFS-003", "AUR-ANU-005", "AUR-TFS-004", "AUR-SKI-011"], note: "4-Step: Rice Water Foam -> ANUA Rice Milky Toner Essence -> Rice Ceramide Cream -> Hyalu-Cica Sun Serum." }
+        },
+        combo: {
+          acne: { ids: ["AUR-COS-002", "AUR-ANU-024", "AUR-ALH-016", "AUR-BOJ-010"], note: "4-Step: Salicylic Cleanser -> Azelaic Acid 10 Serum -> 345 Relief Cream -> BOJ Aqua-fresh for balanced T-zone & calm cheeks." },
+          glow: { ids: ["AUR-TFS-003", "AUR-SKI-019", "AUR-BOJ-009", "AUR-BOJ-010"], note: "4-Step: Rice Water Foam -> SKIN1004 Tone Brightening Ampoule -> Dynasty Cream -> BOJ Aqua-fresh." },
+          barrier: { ids: ["AUR-COS-001", "AUR-COS-027", "AUR-COS-007", "AUR-SKI-011"], note: "4-Step: Low pH Gel -> Snail 96 Essence -> Snail 92 Cream -> Hyalu-Cica Sun Serum." },
+          sun: { ids: ["AUR-COS-001", "AUR-SKI-019", "AUR-ALH-016", "AUR-SKI-011"], note: "4-Step: Low pH Gel -> Tone Brightening Ampoule -> 345 Relief Cream -> Hyalu-Cica Sun Serum." }
+        },
+        sensitive: {
+          acne: { ids: ["AUR-COS-001", "AUR-ANU-024", "AUR-ALH-016", "AUR-SKI-012"], note: "4-Step: Low pH Gel -> Azelaic Acid 10 Serum calms reactivity -> 345 Relief Cream -> Hyalu-Cica Sun Serum." },
+          glow: { ids: ["AUR-APL-020", "AUR-SKI-019", "AUR-APL-014", "AUR-SKI-011"], note: "4-Step: APLB Cleanser -> SKIN1004 Brightening Ampoule -> APLB Cream -> Hyalu-Cica Sun Serum." },
+          barrier: { ids: ["AUR-SKI-017", "AUR-COS-027", "AUR-SKI-028", "AUR-SKI-011"], note: "4-Step: Centella Cleansing Oil -> Snail 96 Essence -> Probio-Cica Enrich Cream -> Hyalu-Cica Sun Serum." },
+          sun: { ids: ["AUR-COS-001", "AUR-ANU-024", "AUR-ALH-016", "AUR-SKI-012"], note: "4-Step: Low pH Gel -> Azelaic Acid 10 Serum -> 345 Relief Cream -> Hyalu-Cica Sun Serum." }
+        }
+      };
+
+      const activeMap = stepsCount === 4 ? map4 : map3;
+      const def = activeMap[state.skinType][state.concern];
       const ovMap = window.__AUREVA_ROUTINE_OVERRIDES__;
-      const ov = ovMap && ovMap[`${state.skinType}_${state.concern}`];
+      const ovKey = stepsCount === 4 ? `${state.skinType}_${state.concern}_4` : `${state.skinType}_${state.concern}`;
+      const ov = ovMap && ovMap[ovKey];
       if (ov && (Array.isArray(ov.ids) || ov.note)) {
         return {
-          ids: (Array.isArray(ov.ids) && ov.ids.filter(Boolean).length > 0)
+          ids: (Array.isArray(ov.ids) && ov.ids.filter(Boolean).length === stepsCount)
             ? ov.ids.map((id, i) => id || def.ids[i])
             : def.ids,
           note: (ov.note && String(ov.note).trim()) ? ov.note : def.note
@@ -1378,7 +1420,7 @@
       "AUR-SKI-028": "AUR-SK-030"
     };
 
-    let routineAltIdx = [0, 0, 0];
+    let routineAltIdx = [0, 0, 0, 0];
     let lastRoutineKey = "";
 
     const ROUTINE_NAME_KEYWORDS = {
@@ -1394,6 +1436,7 @@
       "AUR-BOJ-010": ["aqua-fresh"],
       "AUR-SKI-011": ["hyalu-cica", "50ml"],
       "AUR-SKI-012": ["hyalu-cica", "15ml"],
+      "AUR-APL-014": ["aplb", "facial cream"],
       "AUR-COS-015": ["master patch"],
       "AUR-ALH-016": ["345 relief"],
       "AUR-SKI-017": ["light cleansing oil"],
@@ -1421,52 +1464,76 @@
     function isBodyOrSupplement(p) {
       const cat = String(p.category || "").toLowerCase();
       const nm = String(p.name || "").toLowerCase();
-      return /body|supplement|tablet|underarm/.test(cat) || /body wash|body lotion|underarm|tablet/.test(nm);
+      return /body|supplement|tablet|underarm|eye care/.test(cat) || /body wash|body lotion|underarm|tablet|eye cream/.test(nm);
+    }
+
+    function isRoutineCleanser(p) {
+      if (isBodyOrSupplement(p)) return false;
+      const cat = String(p.category || "").toLowerCase();
+      const nm = String(p.name || "").toLowerCase();
+      return /cleanser/.test(cat) || (/cleanser|cleansing oil|cleansing foam|gel cleanser|facial cleanser/.test(nm) && !/cream|sun|spf|serum|essence|toner/.test(nm));
+    }
+
+    function isRoutineSerumEssence(p) {
+      if (isBodyOrSupplement(p)) return false;
+      const cat = String(p.category || "").toLowerCase();
+      const nm = String(p.name || "").toLowerCase();
+      return /serum|essence|ampoule|toner|treatment/.test(cat) || (/serum|essence|ampoule|toner|booster|azelaic|niacinamide|snail 96/.test(nm) && !/sun|spf|cleanser|cleansing|cream/.test(nm));
+    }
+
+    function isRoutineMoisturizer(p) {
+      if (isBodyOrSupplement(p)) return false;
+      const cat = String(p.category || "").toLowerCase();
+      const nm = String(p.name || "").toLowerCase();
+      if (/sunscreen|sun serum|relief sun|spf/.test(cat + " " + nm)) return false;
+      return /cream|moisturizer/.test(cat) || /relief cream|dynasty cream|snail 92|ceramide.*cream|enrich cream|facial cream|moisturiz/.test(nm);
+    }
+
+    function isRoutineProtect(p) {
+      if (isBodyOrSupplement(p)) return false;
+      const cat = String(p.category || "").toLowerCase();
+      const nm = String(p.name || "").toLowerCase();
+      return /sunscreen/.test(cat) || /relief sun|sun serum|sunscreen|sunblock|spf/.test(nm);
     }
 
     function getRoutineStepCandidates(rec) {
-      const skin = state.skinType || "oily";
-      const concern = state.concern || "acne";
-      const stepCatMatchers = [
-        (p) => /cleanser/i.test(p.category || "") || /cleanser|cleansing|gel|foam|wash/i.test(p.name || "") && !/body/i.test(p.name || ""),
-        (p) => /serum|toner|treatment|essence|ampoule|eye/i.test(p.category || "") || /serum|toner|ampoule|essence|patch|azelaic|niacinamide/i.test(p.name || ""),
-        (p) => concern === "sun"
-          ? (/sunscreen/i.test(p.category || "") || /sun|spf/i.test(p.name || ""))
-          : (/cream|sunscreen|moisturizer/i.test(p.category || "") || /cream|sun|spf/i.test(p.name || ""))
-      ];
+      const stepsCount = Number(state.routineSteps) === 4 ? 4 : 3;
+      const stepMatchers = stepsCount === 4
+        ? [isRoutineCleanser, isRoutineSerumEssence, isRoutineMoisturizer, isRoutineProtect]
+        : [isRoutineCleanser, isRoutineMoisturizer, isRoutineProtect];
+
       const usedAcrossSteps = new Set();
-      return [0, 1, 2].map(idx => {
+      return stepMatchers.map((matcher, idx) => {
         const list = [];
         const pushUnique = (prod) => {
-          if (prod && !list.some(x => x.id === prod.id) && !usedAcrossSteps.has(prod.id)) list.push(prod);
+          if (prod && !list.some(x => x.id === prod.id) && !usedAcrossSteps.has(prod.id) && matcher(prod)) {
+            list.push(prod);
+          }
         };
         const id = (rec.ids || [])[idx];
         const primary = findRoutinePrimaryProduct(id);
-        if (primary && Number(primary.stock) > 0 && !isBodyOrSupplement(primary)) pushUnique(primary);
+        if (primary && Number(primary.stock) > 0) pushUnique(primary);
 
-        // Exact skin + concern + step matches
-        PRODUCTS.filter(p =>
-          Number(p.stock) > 0 &&
-          !isBodyOrSupplement(p) &&
-          Number(p.routineStep) === (idx + 1) &&
-          (!p.routineSkin || p.routineSkin === skin || p.routineSkin === "all") &&
-          (!p.routineConcern || p.routineConcern === concern)
-        ).forEach(pushUnique);
+        PRODUCTS.filter(p => Number(p.stock) > 0 && matcher(p)).forEach(pushUnique);
 
-        // Step-appropriate category fallback (never mixes cleanser with sunscreen or body wash)
-        const matcher = stepCatMatchers[idx];
-        PRODUCTS.filter(p => Number(p.stock) > 0 && !isBodyOrSupplement(p) && matcher(p)).forEach(pushUnique);
-
-        if (primary && !isBodyOrSupplement(primary)) pushUnique(primary);
+        // If out of stock for all in-stock items, still show the matched category product rather than leaving empty
+        if (list.length === 0) {
+          if (primary && matcher(primary)) list.push(primary);
+          else {
+            const anyMatch = PRODUCTS.find(p => !usedAcrossSteps.has(p.id) && matcher(p));
+            if (anyMatch) list.push(anyMatch);
+          }
+        }
         if (list.length > 0) usedAcrossSteps.add(list[0].id);
         return list;
       });
     }
 
     function getRoutineItems(rec) {
-      const curKey = `${state.skinType || "oily"}::${state.concern || "acne"}`;
+      const stepsCount = Number(state.routineSteps) === 4 ? 4 : 3;
+      const curKey = `${stepsCount}::${state.skinType || "oily"}::${state.concern || "acne"}`;
       if (curKey !== lastRoutineKey) {
-        routineAltIdx = [0, 0, 0];
+        routineAltIdx = [0, 0, 0, 0];
         lastRoutineKey = curKey;
       }
       const cands = getRoutineStepCandidates(rec);
@@ -1491,6 +1558,21 @@
     }
 
     function renderRoutine() {
+      const stepsCount = Number(state.routineSteps) === 4 ? 4 : 3;
+      const isBn = state.lang === "bn";
+      const titleEl = document.querySelector('[data-i18n="routine_title"]');
+      if (titleEl) {
+        titleEl.textContent = stepsCount === 4
+          ? (isBn ? "আপনার ৪-ধাপের স্কিনকেয়ার রুটিন তৈরি করুন" : "Build Your 4-Step K-Beauty Routine")
+          : (isBn ? "আপনার ৩-ধাপের স্কিনকেয়ার রুটিন তৈরি করুন" : "Build Your 3-Step K-Beauty Routine");
+      }
+      const recTitleEl = document.querySelector('[data-i18n="routine_rec_title"]');
+      if (recTitleEl) {
+        recTitleEl.textContent = stepsCount === 4
+          ? (isBn ? "আপনার জন্য সাজানো ৪-ধাপের কিট" : "Your Recommended 4-Step Kit")
+          : (isBn ? "আপনার জন্য সাজানো ৩-ধাপের কিট" : "Your Recommended 3-Step Kit");
+      }
+
       const rec = getRoutineRecommendation();
       document.getElementById("routineCounselorNote").textContent = rec.note;
       const entries = getRoutineItems(rec);
@@ -1530,8 +1612,11 @@
         if (totalEl) totalEl.textContent = `Bundle Total: ৳${total.toLocaleString()} (${entries.length} products)`;
       }
 
-      const steps = ["Step 1 • Cleanse / Prep", "Step 2 • Treat / Hydrate", "Step 3 • Seal / Protect"];
+      const steps = stepsCount === 4
+        ? ["Step 1 • Cleanser", "Step 2 • Serum / Essence", "Step 3 • Moisturizer", "Step 4 • Protect"]
+        : ["Step 1 • Cleanser", "Step 2 • Moisturizer", "Step 3 • Protect"];
       const gridEl = document.getElementById("routineStepsGrid");
+      gridEl.className = stepsCount === 4 ? "grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3.5" : "grid grid-cols-3 gap-2 sm:gap-4";
       gridEl.innerHTML = entries.map(({ product: p, altCount }, idx) => `
         <div class="min-w-0 bg-white rounded-xl sm:rounded-2xl p-2 sm:p-3.5 border border-[#E6DEC8] flex flex-col justify-between overflow-hidden">
           <div>
@@ -1826,11 +1911,22 @@
       document.getElementById("pdSize").textContent = p.size || "";
       document.getElementById("pdSku").textContent = `SKU: ${p.sku || p.id}`;
       document.getElementById("pdTitle").textContent = p.name;
-      document.getElementById("pdDesc").textContent = p.desc || "";
+      const formatPdLines = (raw) => {
+        let s = String(raw || "").replace(/\r\n/g, "\n").trim();
+        if (!s) return "";
+        s = s.replace(/(স্কিন\s*টাইপ\s*👤)\s*(?=Best\s*for:)/gi, "$1\n");
+        s = s.replace(/([^\n])\s*(⚠️)/g, "$1\n$2");
+        s = s.replace(/([^\n])\s*•\s*/g, "$1\n• ");
+        s = s.replace(/(^|\n)\s*[\-\*]\s+/g, "$1• ");
+        s = s.replace(/(^|\n)•(?!\s)/g, "$1• ");
+        s = s.replace(/\n{3,}/g, "\n\n");
+        return s.trim();
+      };
+      document.getElementById("pdDesc").textContent = formatPdLines(p.desc || "");
       const guide = PRODUCT_GUIDES[p.id] || CATEGORY_GUIDE_FALLBACK[p.category] || CATEGORY_GUIDE_FALLBACK.Serum;
-      document.getElementById("pdIngredients").textContent = p.ingredients || guide.ingredients;
-      document.getElementById("pdHowToUse").textContent = p.howToUse || guide.howToUse;
-      document.getElementById("pdSkinType").textContent = p.skinType || guide.skinType;
+      document.getElementById("pdIngredients").textContent = formatPdLines(p.ingredients || guide.ingredients);
+      document.getElementById("pdHowToUse").textContent = formatPdLines(p.howToUse || guide.howToUse);
+      document.getElementById("pdSkinType").textContent = formatPdLines(p.skinType || guide.skinType);
       document.getElementById("pdPrice").textContent = `৳${effPrice.toLocaleString()}`;
 
       const oldPriceEl = document.getElementById("pdOldPrice");
@@ -2582,6 +2678,20 @@
           updateCartQty(qtyBtn.dataset.qtyId, Number(qtyBtn.dataset.delta));
         }
       });
+
+      const rStepModeWrap = document.getElementById("routineStepModeBtns");
+      if (rStepModeWrap) {
+        rStepModeWrap.addEventListener("click", (e) => {
+          const btn = e.target.closest(".rsteps-btn");
+          if (!btn) return;
+          state.routineSteps = Number(btn.dataset.rsteps) === 4 ? 4 : 3;
+          document.querySelectorAll(".rsteps-btn").forEach(b => {
+            const active = Number(b.dataset.rsteps) === state.routineSteps;
+            b.className = `rsteps-btn px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold text-center transition-all ${active ? "bg-[#1F1D1A] text-[#FAF7F2] border-[#1F1D1A]" : "bg-white text-[#1F1D1A] border-[#DFD5C3]"}`;
+          });
+          renderRoutine();
+        });
+      }
 
       document.getElementById("skinTypeBtns").addEventListener("click", (e) => {
         const btn = e.target.closest(".skin-btn");

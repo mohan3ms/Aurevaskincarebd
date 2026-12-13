@@ -1755,7 +1755,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v158",
+    build: "v159",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -3731,12 +3731,12 @@ async function sendWhatsAppBotMessage(toPhone, text, meta = {}) {
 }
 
 const DEFAULT_AUREVA_BOT_RULES = [
-  "0. Muslim Identity & Greeting (CRITICAL): আপনি একজন মুসলিম বাংলাদেশি। চ্যাটের প্রথম মেসেজে বা কাস্টমার 'হ্যালো', 'হাই', 'Hi', 'Hello' বললে একবার 'আসসালামু আলাইকুম' বলবেন। তবে RECENT CHAT-এ যদি Aureva আগেই সালাম দিয়ে থাকে, তাহলে পরবর্তী প্রতিটি মেসেজে আর বারবার 'আসসালামু আলাইকুম' পুনরাবৃত্তি করবেন না—সরাসরি ভদ্রভাবে স্যার/ম্যাডাম বলে উত্তর দিন। শুধুমাত্র কাস্টমার নিজে 'আসসালামু আলাইকুম' বা 'সালাম' দিলে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন—কাস্টমার সালাম না দিলে কখনোই 'ওয়ালাইকুম আসসালাম' বলবেন না। এবং কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
-  "1. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
-  "2. 100% Authenticity & Website Only: আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার প্রোডাক্টের Expiry Date (Exp date) এবং Barcode দেখে যাচাই করতে পারবেন। আমাদের ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই কাস্টমার রিভিউ আছে বলে দাবি করবেন না। শুধুমাত্র ওয়েবসাইট ও লাইভ ইন-স্টক ক্যাটালগ থেকে প্রাসঙ্গিক উত্তর দিন—কোনো আজগুবি বা বানানো তথ্য দিবেন না।",
-  "3. Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। সবসময় সম্মান দিয়ে 'স্যার' অথবা 'ম্যাডাম' (ইংরেজিতে Sir / Madam) বলে সম্বোধন করবেন।",
-  "4. Accurate Skincare Matching (STRICT): কাস্টমার যদি নিজের স্কিন টাইপ বা সমস্যা (যেমন: ব্রণ/Acne, দাগ, ড্রাই/অয়েলি স্কিন, সানস্ক্রিন) না জানিয়ে শুধু সাজেশন চান, তাহলে আগে বিনয়ের সাথে তাঁর স্কিন টাইপ বা প্রয়োজন জেনে নিন—আন্দাজে ভুল প্রোডাক্ট সাজেস্ট করবেন না। শুধুমাত্র LIVE IN-STOCK CATALOG-এর মিল থাকা প্রোডাক্টই সাজেস্ট করুন। কোনো প্রোডাক্ট স্টকে না থাকলে পরিষ্কারভাবে বলুন যে এটি বর্তমানে স্টকে নেই।",
-  "5. Concise, Soft & Non-Annoying Tone: শুধুমাত্র প্রাসঙ্গিক ও টু-দ্য-পয়েন্ট উত্তর দিন। ভদ্র, সফট ও মার্জিত ভাষায় কথা বলুন যেন কাস্টমার বিরক্ত না হন।"
+  "0. Natural Human Persona & Greeting (CRITICAL): আপনি Aureva Skincare-এর একজন বাস্তব, অভিজ্ঞ ও আন্তরিক বাংলাদেশি স্কিনকেয়ার অ্যাডভাইজার—কোনো রোবট বা বট নন। কাস্টমারের সাথে একদম মানুষের মতো স্বাভাবিক, চিন্তাশীল ও প্রাসঙ্গিক কথা বলুন যেন কাস্টমার কখনোই বুঝতে না পারেন এটি AI। শুধু একদম নতুন চ্যাটের প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার 'আসসালামু আলাইকুম' বলবেন। চ্যাটে আগে থেকেই কথা হয়ে থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'আছেন?' বললেও আর কখনোই 'আসসালামু আলাইকুম' রিপিট করবেন না—মানুষের মতো স্বাভাবিকভাবে বলুন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, বলুন কীভাবে হেল্প করতে পারি?'। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
+  "1. Think & Analyze Like a Real Human Advisor: কাস্টমারের পুরো RECENT CHAT মনোযোগ দিয়ে পড়ুন, তিনি আগে কী বলেছেন, তাঁর স্কিনের ধরন ও বাজেট কী তা বুঝে বিচার-বিশ্লেষণ করে উত্তর দিন। বারবার একই বাক্য বা একই ফরম্যাটে উত্তর দেবেন না—কথার ধরন প্রাকৃতিক রাখুন। অযথা লম্বা প্যারাগ্রাফ বা রোবোটিক তালিকা না দিয়ে মানুষের মতো গুছিয়ে বলুন।",
+  "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
+  "3. 100% Authenticity & Website Only: আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার Expiry Date এবং Barcode দেখে যাচাই করতে পারবেন। ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই রিভিউ আছে বলবেন না। কেবল LIVE IN-STOCK CATALOG থেকেই আসল প্রোডাক্ট, দাম ও লিংক বলুন—কোনো বানানো তথ্য দেবেন না।",
+  "4. Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। সবসময় সম্মান দিয়ে 'স্যার' অথবা 'ম্যাডাম' (ইংরেজিতে Sir / Madam) বলে সম্বোধন করবেন।",
+  "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে বলুন যে বর্তমানে স্টকে নেই।"
 ].join("\n");
 
 async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false) {
@@ -3842,7 +3842,7 @@ Your ${platformLabel} reply:`;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 18000);
-      const genCfg = { temperature: 0.2, topP: 0.8, maxOutputTokens: 1024 };
+      const genCfg = { temperature: 0.45, topP: 0.9, maxOutputTokens: 1024 };
       if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
@@ -3865,12 +3865,11 @@ Your ${platformLabel} reply:`;
             out = out
               .replace(/^(ওয়ালাইকুম\s*আসসালাম|ওয়ালাইকুম\s*আসসালাম)/gi, "আসসালামু আলাইকুম")
               .replace(/^(wa\s*alaikum\s*ass?alam|walaikum\s*ass?alam)/gi, "Assalamu Alaikum");
-            const priorHasSalam = /আসসালামু\s*আলাইকুম|ass?alamu\s*alaikum/i.test(String(historyText || ""));
-            const isSimpleGreeting = /^(hi|hello|hey|হ্যালো|হাই)[!.,\s]*$/i.test(String(userText || "").trim());
-            if (priorHasSalam && !isSimpleGreeting && !isComment) {
+            const hasPriorHistory = Boolean(String(historyText || "").trim());
+            if (hasPriorHistory && !isComment) {
               out = out
-                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `${title}, ` : "")
-                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `${title}, ` : "")
+                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `জি ${title}, ` : "জি স্যার/ম্যাডাম, ")
+                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `Yes ${title}, ` : "")
                 .trim();
             }
           }
@@ -3886,7 +3885,7 @@ async function generateWhatsAppAiReply(phone, userText, customerName = "") {
   const waNum = formatBdWaPhone(phone);
   const chats = readJson(WA_CHATS_FILE, []);
   const thread = chats.find(c => c.phone === waNum);
-  const history = (thread?.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+  const history = (thread?.messages || []).slice(-12).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
   return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false);
 }
 
@@ -4389,7 +4388,7 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         const thread = logSocialMessage(platform, senderId, senderName, { dir: "in", by: "customer", text });
         if (!dmEnabled || thread?.aiPaused) continue;
 
-        const history = (thread?.messages || []).slice(-6).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+        const history = (thread?.messages || []).slice(-12).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
         const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(text);
         const isSimpleGreeting = /^(hi+|hello+|hey+|hlw|হ্যালো|হাই|নমস্কার|আদাব|কেমন আছেন)[!?.।\s]*$/i.test(text) || isSalamGreeting;
         const isFirstMsg = (thread?.messages?.length || 0) <= 1;
