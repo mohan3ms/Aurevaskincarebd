@@ -313,11 +313,46 @@ app.get(["/", "/index.html"], (req, res) => {
     : "";
   const siteOrigin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://aurevaskincarebd.com")).replace(/\/+$/, "");
   const escAttr = (s) => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const seoTitle = (cfg && cfg.seoTitle) ? String(cfg.seoTitle).trim() : "Aureva — Authentic Korean Skincare & Personalized Routine in Bangladesh";
-  const seoDesc = (cfg && cfg.seoDescription) ? String(cfg.seoDescription).trim() : "Shop 100% authentic Korean skincare in Bangladesh. COSRX, SKIN1004, Beauty of Joseon, ANUA & more with batch verification, 3-step routine finder & fast COD delivery.";
+  const baseSeoTitle = (cfg && cfg.seoTitle) ? String(cfg.seoTitle).trim() : "Aureva — Authentic Korean Skincare & Personalized Routine in Bangladesh";
+  const baseSeoDesc = (cfg && cfg.seoDescription) ? String(cfg.seoDescription).trim() : "Shop 100% authentic Korean skincare in Bangladesh. COSRX, SKIN1004, Beauty of Joseon, ANUA & more with batch verification, 3-step routine finder & fast COD delivery.";
   const seoKw = (cfg && cfg.seoKeywords) ? String(cfg.seoKeywords).trim() : "Korean skincare Bangladesh, K-Beauty Dhaka, COSRX Bangladesh, SKIN1004 Bangladesh, Beauty of Joseon, ANUA, Aureva Skincare";
   const rawOg = (cfg && cfg.seoOgImage) ? String(cfg.seoOgImage).trim() : "/assets/hero.jpg";
-  const seoOgImg = rawOg.startsWith("http") || rawOg.startsWith("data:") ? rawOg : `${siteOrigin}${rawOg.startsWith("/") ? "" : "/"}${rawOg}`;
+  const baseSeoOgImg = rawOg.startsWith("http") || rawOg.startsWith("data:") ? rawOg : `${siteOrigin}${rawOg.startsWith("/") ? "" : "/"}${rawOg}`;
+
+  const reqProdId = String(req.query.product || "").trim();
+  const ogProd = reqProdId ? products.find(p => String(p.id || "") === reqProdId || String(p.sku || "") === reqProdId) : null;
+  let seoTitle = baseSeoTitle;
+  let seoDesc = baseSeoDesc;
+  let seoOgImg = baseSeoOgImg;
+  let seoUrl = `${siteOrigin}/`;
+  let seoOgType = "website";
+  let ogProdPrice = null;
+
+  if (ogProd) {
+    const effPrice = (ogProd.offerPrice && Number(ogProd.offerPrice) > 0 && Number(ogProd.offerPrice) < Number(ogProd.price))
+      ? Number(ogProd.offerPrice)
+      : Number(ogProd.price || 0);
+    const prodBrand = String(ogProd.brand || "").trim();
+    const prodName = String(ogProd.name || "").trim();
+    const fullProdTitle = (prodBrand && !prodName.toLowerCase().startsWith(prodBrand.toLowerCase()))
+      ? `${prodBrand} ${prodName}`
+      : prodName;
+    seoTitle = `${fullProdTitle}${ogProd.size ? ` (${ogProd.size})` : ""}${effPrice > 0 ? ` — ৳${effPrice.toLocaleString("en-US")}` : ""} | Aureva Skincare`;
+    const cleanDesc = String(ogProd.desc || ogProd.description || "").replace(/\s+/g, " ").trim();
+    seoDesc = cleanDesc
+      ? cleanDesc.slice(0, 220)
+      : `Shop 100% authentic ${fullProdTitle} in Bangladesh at Aureva Skincare. Fast Cash on Delivery across Bangladesh.`;
+    const candidateImgs = [ogProd.imageUrl, ...(Array.isArray(ogProd.images) ? ogProd.images : [])]
+      .map(x => String(x || "").trim())
+      .filter(x => x && !x.startsWith("data:"));
+    if (candidateImgs.length > 0) {
+      const pImg = candidateImgs[0];
+      seoOgImg = /^https?:\/\//i.test(pImg) ? pImg : `${siteOrigin}${pImg.startsWith("/") ? "" : "/"}${pImg}`;
+    }
+    seoUrl = `${siteOrigin}/?product=${encodeURIComponent(ogProd.id)}`;
+    seoOgType = "product";
+    if (effPrice > 0) ogProdPrice = effPrice;
+  }
   let gscCode = (cfg && cfg.googleSiteVerification) ? String(cfg.googleSiteVerification).trim() : "";
   const gscMatch = gscCode.match(/content=["']([^"']+)["']/i);
   if (gscMatch) gscCode = gscMatch[1];
@@ -387,13 +422,20 @@ app.get(["/", "/index.html"], (req, res) => {
     `<meta name="description" content="${escAttr(seoDesc)}" />`,
     `<meta name="keywords" content="${escAttr(seoKw)}" />`,
     `<meta name="robots" content="index, follow" />`,
-    `<link rel="canonical" href="${escAttr(siteOrigin)}/" />`,
-    `<meta property="og:type" content="website" />`,
+    `<link rel="canonical" href="${escAttr(seoUrl)}" />`,
+    `<meta property="og:type" content="${escAttr(seoOgType)}" />`,
     `<meta property="og:site_name" content="Aureva" />`,
     `<meta property="og:title" content="${escAttr(seoTitle)}" />`,
     `<meta property="og:description" content="${escAttr(seoDesc)}" />`,
-    `<meta property="og:url" content="${escAttr(siteOrigin)}/" />`,
+    `<meta property="og:url" content="${escAttr(seoUrl)}" />`,
     `<meta property="og:image" content="${escAttr(seoOgImg)}" />`,
+    seoOgImg.startsWith("https://") ? `<meta property="og:image:secure_url" content="${escAttr(seoOgImg)}" />` : "",
+    ogProdPrice ? `<meta property="product:price:amount" content="${escAttr(ogProdPrice)}" />` : "",
+    ogProdPrice ? `<meta property="product:price:currency" content="BDT" />` : "",
+    ogProd ? `<meta property="product:availability" content="${Number(ogProd.stock) > 0 ? "in stock" : "out of stock"}" />` : "",
+    ogProd ? `<meta property="product:retailer_item_id" content="${escAttr(ogProd.id)}" />` : "",
+    ogProd && ogProd.brand ? `<meta property="product:brand" content="${escAttr(ogProd.brand)}" />` : "",
+    ogProd ? `<meta property="product:condition" content="new" />` : "",
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escAttr(seoTitle)}" />`,
     `<meta name="twitter:description" content="${escAttr(seoDesc)}" />`,
@@ -1755,7 +1797,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v161",
+    build: "v162",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
