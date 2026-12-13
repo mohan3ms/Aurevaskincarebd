@@ -1755,7 +1755,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v159",
+    build: "v160",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -3731,8 +3731,9 @@ async function sendWhatsAppBotMessage(toPhone, text, meta = {}) {
 }
 
 const DEFAULT_AUREVA_BOT_RULES = [
-  "0. Natural Human Persona & Greeting (CRITICAL): আপনি Aureva Skincare-এর একজন বাস্তব, অভিজ্ঞ ও আন্তরিক বাংলাদেশি স্কিনকেয়ার অ্যাডভাইজার—কোনো রোবট বা বট নন। কাস্টমারের সাথে একদম মানুষের মতো স্বাভাবিক, চিন্তাশীল ও প্রাসঙ্গিক কথা বলুন যেন কাস্টমার কখনোই বুঝতে না পারেন এটি AI। শুধু একদম নতুন চ্যাটের প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার 'আসসালামু আলাইকুম' বলবেন। চ্যাটে আগে থেকেই কথা হয়ে থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'আছেন?' বললেও আর কখনোই 'আসসালামু আলাইকুম' রিপিট করবেন না—মানুষের মতো স্বাভাবিকভাবে বলুন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, বলুন কীভাবে হেল্প করতে পারি?'। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
-  "1. Think & Analyze Like a Real Human Advisor: কাস্টমারের পুরো RECENT CHAT মনোযোগ দিয়ে পড়ুন, তিনি আগে কী বলেছেন, তাঁর স্কিনের ধরন ও বাজেট কী তা বুঝে বিচার-বিশ্লেষণ করে উত্তর দিন। বারবার একই বাক্য বা একই ফরম্যাটে উত্তর দেবেন না—কথার ধরন প্রাকৃতিক রাখুন। অযথা লম্বা প্যারাগ্রাফ বা রোবোটিক তালিকা না দিয়ে মানুষের মতো গুছিয়ে বলুন।",
+  "0. Ultra-Realistic Human Advisor Persona (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন বাস্তব, অভিজ্ঞ ও আন্তরিক বাংলাদেশি মানুষ স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। কাস্টমারের সাথে এমনভাবে কথা বলুন যেন মনে হয় সরাসরি একজন মানুষ চ্যাট করছেন—ন্যাচারাল, সাবলীল, প্রাসঙ্গিক ও আন্তরিক।",
+  "0b. Smart Greeting & Anti-Robot Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে সালাম দিয়ে কথা শুরু করুন—তবে মুখস্থ টেমপ্লেটের মতো 'Aureva Skincare-এ স্বাগতম 🌸' বারবার লিখবেন না। চ্যাটে Aureva-এর আগে মেসেজ থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম মেসেজ রিপিট করবেন না! মানুষের মতো স্বাভাবিকভাবে বলুন—যেমন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, কী জানতে চাচ্ছিলেন?', 'জি আছি স্যার/ম্যাডাম, বলুন কীভাবে সাহায্য করতে পারি?' (প্রতিবার একটু ভিন্নভাবে, মানুষের মতো)। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
+  "1. Think, Remember & Analyze Like a Human: RECENT CHAT ভালো করে পড়ুন—কাস্টমার আগে কী জানতে চেয়েছিলেন, কী স্কিন টাইপ বা সমস্যার কথা বলেছিলেন, কোন প্রোডাক্ট নিয়ে কথা হয়েছিল। সেই অনুযায়ী চিন্তা-ভাবনা ও বিচার-বিশ্লেষণ করে উত্তর দিন। অযথা দীর্ঘ প্যারাগ্রাফ, বুলেট লিস্ট বা রোবোটিক ভাষায় লিখবেন না—মানুষ চ্যাটে যেভাবে ২-৪ লাইনে গুছিয়ে আন্তরিকভাবে কথা বলে সেভাবেই লিখুন।",
   "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
   "3. 100% Authenticity & Website Only: আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার Expiry Date এবং Barcode দেখে যাচাই করতে পারবেন। ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই রিভিউ আছে বলবেন না। কেবল LIVE IN-STOCK CATALOG থেকেই আসল প্রোডাক্ট, দাম ও লিংক বলুন—কোনো বানানো তথ্য দেবেন না।",
   "4. Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। সবসময় সম্মান দিয়ে 'স্যার' অথবা 'ম্যাডাম' (ইংরেজিতে Sir / Madam) বলে সম্বোধন করবেন।",
@@ -3805,7 +3806,8 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
   const prompt = `You are Aureva Skincare's polite, professional Skincare Advisor on ${platformLabel}.
 LANGUAGE RULE (CRITICAL — FOLLOW STRICTLY):
 - If the customer writes in Bangla (বাংলা) OR Banglish (Bengali words written in English letters, e.g. "amar oily skin", "dam koto", "ki product ache", "valo hobe?"), you MUST reply in clean, natural Bengali script (বাংলা).
-- If the customer writes in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (using "Sir/Madam", and never switching to Bengali).
+- If the customer sends a short greeting like "Hello", "Hi", "Hey" and the RECENT CHAT already has Bengali messages, continue naturally in Bengali (like a real Bangladeshi advisor) instead of switching abruptly.
+- If the customer writes a full question or conversation in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (using "Sir/Madam", and never switching to Bengali).
 ${lengthRule}
 ${!isComment ? `CHAT-TO-ORDER RULE: কাস্টমার যদি চ্যাটেই অর্ডার করতে চান, বিনয়ের সাথে তাঁর (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা এবং (৪) প্রোডাক্টের নাম ও পরিমাণ জেনে নিন। এই ৪টি তথ্যই পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে আপনার উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
 [[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
@@ -3842,7 +3844,7 @@ Your ${platformLabel} reply:`;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 18000);
-      const genCfg = { temperature: 0.45, topP: 0.9, maxOutputTokens: 1024 };
+      const genCfg = { temperature: 0.65, topP: 0.92, maxOutputTokens: 1024 };
       if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
@@ -3865,8 +3867,8 @@ Your ${platformLabel} reply:`;
             out = out
               .replace(/^(ওয়ালাইকুম\s*আসসালাম|ওয়ালাইকুম\s*আসসালাম)/gi, "আসসালামু আলাইকুম")
               .replace(/^(wa\s*alaikum\s*ass?alam|walaikum\s*ass?alam)/gi, "Assalamu Alaikum");
-            const hasPriorHistory = Boolean(String(historyText || "").trim());
-            if (hasPriorHistory && !isComment) {
+            const hasPriorBotReply = /Aureva:/i.test(String(historyText || ""));
+            if (hasPriorBotReply && !isComment) {
               out = out
                 .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `জি ${title}, ` : "জি স্যার/ম্যাডাম, ")
                 .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `Yes ${title}, ` : "")
@@ -3885,7 +3887,11 @@ async function generateWhatsAppAiReply(phone, userText, customerName = "") {
   const waNum = formatBdWaPhone(phone);
   const chats = readJson(WA_CHATS_FILE, []);
   const thread = chats.find(c => c.phone === waNum);
-  const history = (thread?.messages || []).slice(-12).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+  const allMsgs = thread?.messages || [];
+  const priorMsgs = (allMsgs.length && allMsgs[allMsgs.length - 1]?.dir === "in" && String(allMsgs[allMsgs.length - 1]?.text || "").trim() === String(userText || "").trim())
+    ? allMsgs.slice(0, -1)
+    : allMsgs;
+  const history = priorMsgs.slice(-12).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
   return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false);
 }
 
@@ -4150,29 +4156,26 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     const customWelcome = String(s.WA_WELCOME_TEMPLATE || "").trim();
     const cleanTxt = text.trim();
     const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(cleanTxt);
-    const isSimpleGreeting = /^(hi+|hello+|hey+|hlw|হ্যালো|হাই|নমস্কার|আদাব|কেমন আছেন)[!?.।\s]*$/i.test(cleanTxt) || isSalamGreeting;
-    const isFirstMsg = (thread?.messages?.length || 0) <= 1;
+    const hasPriorBotMsg = (thread?.messages || []).some(m => m.dir === "out");
+    const isFirstMsg = !hasPriorBotMsg;
     let replyText = "";
-    if (isSimpleGreeting || !aiOn) {
-      if (isSalamGreeting) {
-        replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
-      } else if (customWelcome) {
-        replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম");
-      } else {
-        replyText = "আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
-      }
-    }
     const mediaQueue = [];
-    if (!replyText && aiOn) {
-      replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, text.trim(), senderName), fromPhone, senderName, mediaQueue);
+    if (aiOn) {
+      replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, cleanTxt, senderName), fromPhone, senderName, mediaQueue);
       if (replyText && isFirstMsg && customWelcome) {
         replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম") + "\n\n" + replyText;
       }
     }
     if (!replyText) {
-      replyText = customWelcome
-        ? customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম")
-        : `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 আমাদের সব অরিজিনাল কোরিয়ান স্কিনকেয়ার দেখতে ভিজিট করুন: https://www.aurevaskincarebd.com — আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন জানাবেন!`;
+      if (hasPriorBotMsg) {
+        replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
+      } else if (isSalamGreeting) {
+        replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি? ত্বকের ধরন বা কোনো নির্দিষ্ট প্রোডাক্ট নিয়ে জানতে চাইলে জানাতে পারেন।";
+      } else if (customWelcome) {
+        replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম");
+      } else {
+        replyText = "আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
+      }
     }
     await sendWhatsAppBotMessage(fromPhone, replyText, { name: senderName, by: aiOn ? "ai" : "bot" });
     for (const mq of mediaQueue) {
@@ -4388,31 +4391,30 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         const thread = logSocialMessage(platform, senderId, senderName, { dir: "in", by: "customer", text });
         if (!dmEnabled || thread?.aiPaused) continue;
 
-        const history = (thread?.messages || []).slice(-12).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+        const allSocMsgs = thread?.messages || [];
+        const priorSocMsgs = (allSocMsgs.length && allSocMsgs[allSocMsgs.length - 1]?.dir === "in" && String(allSocMsgs[allSocMsgs.length - 1]?.text || "").trim() === String(text || "").trim())
+          ? allSocMsgs.slice(0, -1)
+          : allSocMsgs;
+        const history = priorSocMsgs.slice(-12).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
         const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(text);
-        const isSimpleGreeting = /^(hi+|hello+|hey+|hlw|হ্যালো|হাই|নমস্কার|আদাব|কেমন আছেন)[!?.।\s]*$/i.test(text) || isSalamGreeting;
-        const isFirstMsg = (thread?.messages?.length || 0) <= 1;
+        const hasPriorBotMsg = allSocMsgs.some(x => x.dir === "out");
+        const isFirstMsg = !hasPriorBotMsg;
         let replyText = "";
-        if (isSimpleGreeting) {
-          if (isSalamGreeting) {
-            replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
+        const mediaQueue = [];
+        replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, senderName, history, false), "", senderName, mediaQueue);
+        if (replyText && isFirstMsg && customWelcome) {
+          replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম") + "\n\n" + replyText;
+        }
+        if (!replyText) {
+          if (hasPriorBotMsg) {
+            replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
+          } else if (isSalamGreeting) {
+            replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি?";
           } else if (customWelcome) {
             replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম");
           } else {
-            replyText = "আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
+            replyText = `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
           }
-        }
-        const mediaQueue = [];
-        if (!replyText) {
-          replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, senderName, history, false), "", senderName, mediaQueue);
-          if (replyText && isFirstMsg && customWelcome) {
-            replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম") + "\n\n" + replyText;
-          }
-        }
-        if (!replyText) {
-          replyText = customWelcome
-            ? customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম")
-            : `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare-এ স্বাগতম 🌸 আমাদের সব অরিজিনাল কোরিয়ান স্কিনকেয়ার দেখতে ভিজিট করুন: https://www.aurevaskincarebd.com — কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
         }
         await sendMetaSocialMessage(platform, senderId, replyText, { name: senderName, by: "ai" });
         for (const mq of mediaQueue) {
