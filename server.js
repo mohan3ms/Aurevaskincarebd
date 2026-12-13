@@ -1313,6 +1313,7 @@ function applySheetImportData(payload, opts = {}) {
     });
     if (idx !== -1) {
       const p = products[idx];
+      if (name) p.name = name;
       if (inSize) p.size = inSize;
       if (item.stock !== undefined && !Number.isNaN(Number(item.stock))) p.stock = Math.max(0, Number(item.stock));
       if (Number(item.costPrice) > 0) p.costPrice = Number(item.costPrice);
@@ -1797,7 +1798,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v162",
+    build: "v163",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -2040,22 +2041,40 @@ app.post("/api/products", (req, res) => {
     } else if (imageUrl && String(imageUrl).trim()) {
       cur.imageUrl = String(imageUrl).trim();
     }
+    if (botRealImages !== undefined) {
+      const parsedBotImgs = Array.isArray(botRealImages) ? botRealImages.map(x => String(x || "").trim()).filter(Boolean) : String(botRealImages || "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+      if (parsedBotImgs.length > 0) cur.botRealImages = parsedBotImgs;
+    }
+    if (botRealVideoUrl !== undefined && String(botRealVideoUrl).trim()) {
+      cur.botRealVideoUrl = String(botRealVideoUrl).trim();
+    }
     writeJson(PRODUCTS_FILE, products);
-    if (addQty > 0 && !cur.excludeFromInventory) {
-      const logEntry = {
-        productId: cur.id,
-        sku: cur.sku || cur.id,
-        productName: `${cur.brand ? cur.brand + " " : ""}${cur.name || ""}${cur.size ? " (" + cur.size + ")" : ""}`.trim(),
-        type: "RESTOCK",
-        delta: addQty,
-        previousStock: (Number(cur.stock) || 0) - addQty,
-        newStock: cur.stock,
-        unitCost: Number(cur.costPrice) || 0,
-        totalBill: addQty * (Number(cur.costPrice) || 0),
-        note: "Added via Products Tab (Merged into existing SKU)"
-      };
-      appendInventoryLog(logEntry);
-      pushToGoogleSheet("INWARD_RESTOCK", { products: [cur], log: logEntry });
+    if (!cur.excludeFromInventory) {
+      const sellP = (cur.offerPrice && cur.offerPrice > 0 && cur.offerPrice < cur.price) ? cur.offerPrice : cur.price;
+      if (addQty > 0) {
+        const logEntry = {
+          productId: cur.id,
+          sku: cur.sku || cur.id,
+          productName: cur.name || "",
+          category: cur.category || "",
+          size: cur.size || "",
+          type: "RESTOCK",
+          delta: addQty,
+          previousStock: (Number(cur.stock) || 0) - addQty,
+          newStock: cur.stock,
+          unitCost: Number(cur.costPrice) || 0,
+          sellPrice: Number(sellP) || 0,
+          totalBill: addQty * (Number(cur.costPrice) || 0),
+          images: Array.isArray(cur.images) ? cur.images : (cur.imageUrl ? [cur.imageUrl] : []),
+          botRealImages: Array.isArray(cur.botRealImages) ? cur.botRealImages : [],
+          botRealVideoUrl: cur.botRealVideoUrl || "",
+          note: "Added via Products Tab (Merged into existing SKU)"
+        };
+        appendInventoryLog(logEntry);
+        pushToGoogleSheet("INWARD_RESTOCK", { products: [cur], log: logEntry });
+      } else {
+        pushToGoogleSheet("PRODUCT_SYNC", { products: [cur] });
+      }
     }
     return res.json({ status: "success", merged: true, product: cur });
   }
@@ -2112,25 +2131,29 @@ app.post("/api/products", (req, res) => {
     const sellP = (newProduct.offerPrice && newProduct.offerPrice > 0 && newProduct.offerPrice < newProduct.price)
       ? newProduct.offerPrice
       : newProduct.price;
+    const logEntry = {
+      productId: newProduct.id,
+      sku: newProduct.sku || newProduct.id,
+      productName: newProduct.name || "",
+      category: newProduct.category || "",
+      size: newProduct.size || "",
+      type: "RESTOCK",
+      delta: Number(newProduct.stock) || 0,
+      previousStock: 0,
+      newStock: Number(newProduct.stock) || 0,
+      unitCost: Number(newProduct.costPrice) || 0,
+      sellPrice: Number(sellP) || 0,
+      totalBill: (Number(newProduct.stock) || 0) * (Number(newProduct.costPrice) || 0),
+      images: Array.isArray(newProduct.images) ? newProduct.images : (newProduct.imageUrl ? [newProduct.imageUrl] : []),
+      botRealImages: Array.isArray(newProduct.botRealImages) ? newProduct.botRealImages : [],
+      botRealVideoUrl: newProduct.botRealVideoUrl || "",
+      note: "New product added via Website Admin"
+    };
     if (Number(newProduct.stock) > 0) {
-      const logEntry = {
-        productId: newProduct.id,
-        sku: newProduct.sku || newProduct.id,
-        productName: `${newProduct.brand ? newProduct.brand + " " : ""}${newProduct.name || ""}${newProduct.size ? " (" + newProduct.size + ")" : ""}`.trim(),
-        size: newProduct.size || "",
-        type: "RESTOCK",
-        delta: Number(newProduct.stock),
-        previousStock: 0,
-        newStock: Number(newProduct.stock),
-        unitCost: Number(newProduct.costPrice) || 0,
-        sellPrice: Number(sellP) || 0,
-        totalBill: Number(newProduct.stock) * (Number(newProduct.costPrice) || 0),
-        note: "New product added via Website Admin"
-      };
       appendInventoryLog(logEntry);
       pushToGoogleSheet("INWARD_RESTOCK", { products: [newProduct], log: logEntry });
     } else {
-      pushToGoogleSheet("NEW_PRODUCT", { products: [newProduct] });
+      pushToGoogleSheet("NEW_PRODUCT", { products: [newProduct], log: logEntry });
     }
   }
   res.json({ status: "success", product: newProduct });
@@ -2194,7 +2217,16 @@ app.put("/api/products/:id", async (req, res) => {
     });
   }
   writeJson(PRODUCTS_FILE, products);
-  pushToGoogleSheet("PRODUCT_PRICE_UPDATE", { products: [products[idx]] });
+  if (!products[idx].excludeFromInventory) {
+    pushToGoogleSheet("PRODUCT_SYNC", {
+      products: [{
+        ...products[idx],
+        prevName: cur.name,
+        prevSize: cur.size || "",
+        prevStock: Number(cur.stock) || 0
+      }]
+    });
+  }
   res.json({ status: "success", product: products[idx] });
 });
 
@@ -2269,6 +2301,9 @@ app.patch("/api/products/:id/images", async (req, res) => {
   products[idx].images = imgs;
   products[idx].imageUrl = imgs.length > 0 ? imgs[0] : "";
   writeJson(PRODUCTS_FILE, products);
+  if (!products[idx].excludeFromInventory) {
+    pushToGoogleSheet("PRODUCT_SYNC", { products: [products[idx]] });
+  }
   res.json({ status: "success", product: products[idx] });
 });
 
