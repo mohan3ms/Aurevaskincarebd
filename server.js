@@ -445,9 +445,10 @@ app.get(["/", "/index.html"], (req, res) => {
   ].filter(Boolean).join("\n  ");
 
   renderedTpl = renderedTpl.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escAttr(seoTitle)}</title>`);
-  const waNum = String(getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
+  const waNum = String(getSettings().WA_BOT_NUMBER || getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
   const waAppMode = String(getSettings().WA_APP_MODE || cfg.whatsappAppMode || "ask").trim();
-  const bootScript = `${seoMetaHtml}\n${gaScript}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
+  const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
+  const bootScript = `${seoMetaHtml}\n${gaScript}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__WA_FLOATING_MSG__=${safeJsonForHtml(waFloatingMsg)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
   const out = renderedTpl.includes("</head>") ? renderedTpl.replace("</head>", bootScript + "\n</head>") : bootScript + renderedTpl;
   res.type("html").send(out);
 });
@@ -1809,8 +1810,9 @@ app.get("/api/health", (req, res) => {
 // Public Frontend Design Config
 app.get("/api/site-config", (req, res) => {
   const cfg = readJson(SITE_CONFIG_FILE, {});
-  const wa = String(getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
-  res.json({ ...cfg, whatsappNumber: wa });
+  const wa = String(getSettings().WA_BOT_NUMBER || getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
+  const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
+  res.json({ ...cfg, whatsappNumber: wa, whatsappFloatingMsg: waFloatingMsg });
 });
 
 app.post("/api/site-config", (req, res) => {
@@ -3807,6 +3809,58 @@ async function sendWhatsAppBotMessage(toPhone, text, meta = {}) {
   return { ok, error: err };
 }
 
+const PROCESSED_WEBHOOK_IDS = new Map();
+function isDuplicateWebhookId(msgId) {
+  const id = String(msgId || "").trim();
+  if (!id) return false;
+  const now = Date.now();
+  if (PROCESSED_WEBHOOK_IDS.has(id)) return true;
+  PROCESSED_WEBHOOK_IDS.set(id, now);
+  if (PROCESSED_WEBHOOK_IDS.size > 1500) {
+    for (const [k, ts] of PROCESSED_WEBHOOK_IDS) {
+      if (now - ts > 15 * 60 * 1000) PROCESSED_WEBHOOK_IDS.delete(k);
+    }
+  }
+  return false;
+}
+
+const THREAD_WORK_QUEUES = new Map();
+function enqueueThreadTask(threadKey, fn) {
+  const key = String(threadKey || "default");
+  const prev = THREAD_WORK_QUEUES.get(key) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn).finally(() => {
+    if (THREAD_WORK_QUEUES.get(key) === next) THREAD_WORK_QUEUES.delete(key);
+  });
+  THREAD_WORK_QUEUES.set(key, next);
+  return next;
+}
+
+let cachedGeminiModels = [];
+let cachedGeminiModelsAt = 0;
+async function getAvailableGeminiModels(apiKey) {
+  const base = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.1-flash-lite"];
+  const now = Date.now();
+  if (cachedGeminiModels.length && now - cachedGeminiModelsAt < 3600 * 1000) {
+    return cachedGeminiModels;
+  }
+  const models = [...base];
+  try {
+    const lr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (lr.ok) {
+      const lj = await lr.json();
+      (lj.models || []).forEach(m => {
+        const nm = String(m.name || "").replace(/^models\//, "");
+        if (nm && /gemini/i.test(nm) && !/tts|live|image|vision|embedding|audio/i.test(nm) && !models.includes(nm) && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")) {
+          models.push(nm);
+        }
+      });
+      cachedGeminiModels = models;
+      cachedGeminiModelsAt = now;
+    }
+  } catch {}
+  return models;
+}
+
 const DEFAULT_AUREVA_BOT_RULES = [
   "0. Ultra-Realistic Human Advisor Persona (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন বাস্তব, অভিজ্ঞ ও আন্তরিক বাংলাদেশি মানুষ স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। কাস্টমারের সাথে এমনভাবে কথা বলুন যেন মনে হয় সরাসরি একজন মানুষ চ্যাট করছেন—ন্যাচারাল, সাবলীল, প্রাসঙ্গিক ও আন্তরিক।",
   "0b. Smart Greeting & Anti-Robot Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে সালাম দিয়ে কথা শুরু করুন—তবে মুখস্থ টেমপ্লেটের মতো 'Aureva Skincare-এ স্বাগতম 🌸' বারবার লিখবেন না। চ্যাটে Aureva-এর আগে মেসেজ থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম মেসেজ রিপিট করবেন না! মানুষের মতো স্বাভাবিকভাবে বলুন—যেমন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, কী জানতে চাচ্ছিলেন?', 'জি আছি স্যার/ম্যাডাম, বলুন কীভাবে সাহায্য করতে পারি?' (প্রতিবার একটু ভিন্নভাবে, মানুষের মতো)। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
@@ -3904,19 +3958,7 @@ ${historyText ? "RECENT CHAT:\n" + historyText + "\n" : ""}
 Customer (${customerName || "Sir/Madam"}): ${userText}
 Your ${platformLabel} reply:`;
 
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.1-flash-lite"];
-  try {
-    const lr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    if (lr.ok) {
-      const lj = await lr.json();
-      (lj.models || []).forEach(m => {
-        const nm = String(m.name || "").replace(/^models\//, "");
-        if (nm && /gemini/i.test(nm) && !/tts|live|image|vision|embedding|audio/i.test(nm) && !models.includes(nm) && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")) {
-          models.push(nm);
-        }
-      });
-    }
-  } catch {}
+  const models = await getAvailableGeminiModels(apiKey);
   for (const model of models) {
     try {
       const ctrl = new AbortController();
@@ -3947,8 +3989,8 @@ Your ${platformLabel} reply:`;
             const hasPriorBotReply = /Aureva:/i.test(String(historyText || ""));
             if (hasPriorBotReply && !isComment) {
               out = out
-                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `জি ${title}, ` : "জি স্যার/ম্যাডাম, ")
-                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `Yes ${title}, ` : "")
+                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `জি ${title}, ` : "জি স্যার/ম্যাডাম, ")
+                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `Yes ${title}, ` : "")
                 .trim();
             }
           }
@@ -3968,7 +4010,7 @@ async function generateWhatsAppAiReply(phone, userText, customerName = "") {
   const priorMsgs = (allMsgs.length && allMsgs[allMsgs.length - 1]?.dir === "in" && String(allMsgs[allMsgs.length - 1]?.text || "").trim() === String(userText || "").trim())
     ? allMsgs.slice(0, -1)
     : allMsgs;
-  const history = priorMsgs.slice(-12).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+  const history = priorMsgs.slice(-18).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
   return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false);
 }
 
@@ -3998,20 +4040,32 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     }
     if (!matched.length) return null;
 
-    const name = String(payload?.name || fallbackName || "").trim() || "Customer";
+    const rawPayName = String(payload?.name || "").trim();
+    const cleanFallback = (!isNumericIdStr(fallbackName) ? String(fallbackName || "").trim() : "");
+    const name = (rawPayName && !isNumericIdStr(rawPayName) ? rawPayName : cleanFallback) || "Customer";
     const phone = String(payload?.phone || fallbackContact || "").trim();
     const address = String(payload?.address || "").trim();
     if (!phone || !address) return null;
 
+    const normPh = formatBdWaPhone(phone);
+    const orders = readJson(ORDERS_FILE, []);
+    const recentDup = orders.find(o => {
+      if (!o.isBotAutoOrder) return false;
+      const ageMs = Date.now() - new Date(o.createdAt || 0).getTime();
+      if (ageMs > 10 * 60 * 1000) return false;
+      return normPh && formatBdWaPhone(o.phone) === normPh;
+    });
+    if (recentDup) return recentDup;
+
     const subtotal = matched.reduce((s, x) => s + (x.price * x.qty), 0);
-    const isDhaka = /dhaka|ঢাকা|mirpur|uttara|dhanmondi|gulshan|banani|mohammadpur|bashundhara|badda|rampura|motijheel|khilgaon|jatrabari|wari|tejgaon|farmgate|shyamoli|mugda|malibagh/i.test(address);
+    const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
     const deliveryCharge = isDhaka ? 70 : 130;
     const total = subtotal + deliveryCharge;
     const finalRef = getNextSequentialOrderRef("BOT");
-    const itemsSummary = matched.map(i => `${i.name} x${i.qty}`).join(", ");
+    const enrichedItems = enrichOrderItems(matched, finalRef);
+    const itemsSummary = enrichedItems.map(i => `${i.name} x${i.qty}`).join(", ");
     const sourceLabel = platform === "messenger" ? "🤖 Messenger Bot" : platform === "instagram" ? "🤖 Instagram Bot" : "🤖 WhatsApp Bot";
 
-    const orders = readJson(ORDERS_FILE, []);
     const record = {
       orderRef: finalRef,
       paymentMethod: "COD",
@@ -4020,8 +4074,8 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       phone,
       email: "",
       address,
-      items: matched,
-      stockDeducted: false,
+      items: enrichedItems,
+      stockDeducted: true,
       itemsSummary,
       subtotal,
       deliveryCharge,
@@ -4036,11 +4090,35 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     orders.unshift(record);
     writeJson(ORDERS_FILE, orders);
     try {
-      const ph = formatBdWaPhone(phone);
-      const ab = readJson(ABANDONED_FILE, []).filter(x => ph ? formatBdWaPhone(x.phone) !== ph : true);
+      const ab = readJson(ABANDONED_FILE, []).filter(x => normPh ? formatBdWaPhone(x.phone) !== normPh : true);
       writeJson(ABANDONED_FILE, ab);
     } catch {}
-    sendFbCapiEvent("Purchase", { orderRef: record.orderRef, total: record.total, phone, email: "", items: matched });
+    sendFbCapiEvent("Purchase", { orderRef: record.orderRef, total: record.total, phone, email: "", items: enrichedItems });
+    pushToGoogleSheet("ORDER_SALE", {
+      orderRef: record.orderRef,
+      customerName: record.name,
+      phone: record.phone,
+      address: record.address,
+      deliveryCharge: record.deliveryCharge,
+      total: record.total,
+      paymentMethod: record.paymentMethod,
+      deliveryStatus: "পেন্ডিং",
+      tracking: record.sourceLabel,
+      channel: record.sourceLabel,
+      items: enrichedItems,
+      products: getProducts()
+    });
+    if (platform !== "whatsapp" && normPh) {
+      (async () => {
+        try {
+          const st = getSettings();
+          if (String(st.WA_BOT_ENABLED || "").toLowerCase() !== "true" || String(st.WA_AUTO_ORDER_CONFIRM || "").toLowerCase() !== "true") return;
+          const tpl = String(st.WA_ORDER_TEMPLATE || "").trim() || "Assalamu Alaikum {name}! Aureva Skincare-এ আপনার অর্ডার #{orderRef} (মোট ৳{total}) কনফার্ম হয়েছে। ঢাকার মধ্যে ১-২ দিন এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে পার্সেল পৌঁছে যাবে, ইনশাআল্লাহ।";
+          const msg = tpl.replace(/\{name\}/g, record.name || "").replace(/\{orderRef\}/g, record.orderRef).replace(/\{total\}/g, String(record.total || 0));
+          await sendAutoFollowupWhatsApp(record.phone, msg, record.name, st.AUTO_WA_TEMPLATE_NAME || "");
+        } catch {}
+      })();
+    }
     return record;
   } catch (e) {
     console.error("Bot auto-order error:", e);
@@ -4156,7 +4234,7 @@ async function dispatchBotProductMedia(platform, targetId, mediaReq) {
   }
 }
 
-function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackName = "", mediaOutList = null) {
+function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackName = "", mediaOutList = null, threadRef = null) {
   if (!rawReply) return "";
   const ordMatch = rawReply.match(/\[\[CREATE_ORDER:([\s\S]*?)\]\]/);
   const medMatches = [...rawReply.matchAll(/\[\[SEND_MEDIA:([\s\S]*?)\]\]/g)];
@@ -4165,15 +4243,21 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
     .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/g, "")
     .trim();
   if (ordMatch && ordMatch[1]) {
+    let ord = null;
     try {
       const payload = JSON.parse(ordMatch[1].trim());
-      const ord = createBotAutoOrder(platform, payload, fallbackContact, fallbackName);
-      if (ord) {
-        const eta = ord.deliveryCharge === 70 ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
-        clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}\n💰 মোট বিল (ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
-      }
+      ord = createBotAutoOrder(platform, payload, fallbackContact, fallbackName);
     } catch (e) {
       console.error("CREATE_ORDER parse error:", e);
+    }
+    if (ord) {
+      if (threadRef && ord.name && ord.name !== "Customer" && !isNumericIdStr(ord.name)) {
+        threadRef.name = ord.name;
+      }
+      const eta = ord.deliveryCharge === 70 ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
+      clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}\n💰 মোট বিল (ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
+    } else {
+      clean = "জি স্যার/ম্যাডাম, আপনার অর্ডারটি কনফার্ম করার জন্য অনুগ্রহ করে প্রোডাক্টের নাম, আপনার মোবাইল নম্বর এবং সম্পূর্ণ ডেলিভারি ঠিকানাটি আরেকবার একটু স্পষ্টভাবে জানাবেন কি?";
     }
   }
   if (Array.isArray(mediaOutList)) {
@@ -4208,41 +4292,73 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     let fromPhone = "";
     let senderName = "";
     let text = "";
+    let incomingMsgId = "";
+    let isNonTextMedia = false;
 
     // Meta Cloud API format
     const metaMsg = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (metaMsg && metaMsg.from) {
+      incomingMsgId = metaMsg.id || "";
       fromPhone = metaMsg.from;
       senderName = body.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name || "";
-      text = metaMsg.text?.body || metaMsg.button?.text || "";
+      text = metaMsg.text?.body
+        || metaMsg.button?.text
+        || metaMsg.interactive?.button_reply?.title
+        || metaMsg.interactive?.list_reply?.title
+        || metaMsg.image?.caption
+        || metaMsg.video?.caption
+        || metaMsg.document?.caption
+        || "";
+      if (!text && /^(image|audio|voice|video|sticker|document)$/i.test(String(metaMsg.type || ""))) {
+        isNonTextMedia = true;
+      }
     }
     // GREEN-API format
     else if (body.typeWebhook === "incomingMessageReceived" && body.senderData?.sender) {
+      incomingMsgId = body.idMessage || "";
       fromPhone = String(body.senderData.sender).replace(/@c\.us$/i, "");
       senderName = body.senderData.senderName || "";
-      text = body.messageData?.textMessageData?.textMessage || body.messageData?.extendedTextMessageData?.text || "";
-    }
-
-    if (!fromPhone || !text.trim()) return;
-    const thread = logWaMessage(fromPhone, senderName, { dir: "in", by: "customer", text: text.trim() });
-    const s = getSettings();
-    const botOn = String(s.WA_BOT_ENABLED || "").toLowerCase() === "true";
-    const aiOn = String(s.WA_AI_AUTO_CHAT || "").toLowerCase() === "true";
-    if (!botOn || thread?.aiPaused) return;
-
-    const customWelcome = String(s.WA_WELCOME_TEMPLATE || "").trim();
-    const cleanTxt = text.trim();
-    const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(cleanTxt);
-    const hasPriorBotMsg = (thread?.messages || []).some(m => m.dir === "out");
-    const isFirstMsg = !hasPriorBotMsg;
-    let replyText = "";
-    const mediaQueue = [];
-    if (aiOn) {
-      replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, cleanTxt, senderName), fromPhone, senderName, mediaQueue);
-      if (replyText && isFirstMsg && customWelcome) {
-        replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম") + "\n\n" + replyText;
+      text = body.messageData?.textMessageData?.textMessage
+        || body.messageData?.extendedTextMessageData?.text
+        || body.messageData?.fileMessageData?.caption
+        || "";
+      if (!text && body.messageData?.typeMessage && /image|audio|voice|video|sticker|document/i.test(body.messageData.typeMessage)) {
+        isNonTextMedia = true;
       }
     }
+
+    if (!fromPhone || (!text.trim() && !isNonTextMedia)) return;
+    if (isDuplicateWebhookId(incomingMsgId)) return;
+
+    await enqueueThreadTask(`wa:${formatBdWaPhone(fromPhone) || fromPhone}`, async () => {
+      const logTxt = text.trim() || "[Customer sent photo/voice/media]";
+      const thread = logWaMessage(fromPhone, senderName, { dir: "in", by: "customer", text: logTxt });
+      const s = getSettings();
+      const botOn = String(s.WA_BOT_ENABLED || "").toLowerCase() === "true";
+      const aiOn = String(s.WA_AI_AUTO_CHAT || "").toLowerCase() === "true";
+      if (!botOn || thread?.aiPaused) return;
+
+      if (isNonTextMedia) {
+        const mediaReply = "জি স্যার/ম্যাডাম, আপনার পাঠানো ছবি/ভয়েস আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+        await sendWhatsAppBotMessage(fromPhone, mediaReply, { name: senderName, by: "ai" });
+        return;
+      }
+
+      const customWelcome = String(s.WA_WELCOME_TEMPLATE || "").trim();
+      const cleanTxt = text.trim();
+      const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(cleanTxt);
+      const hasPriorBotMsg = (thread?.messages || []).some(m => m.dir === "out");
+      const isFirstMsg = !hasPriorBotMsg;
+      const safeWaName = (!isNumericIdStr(senderName) ? senderName : "") || "স্যার/ম্যাডাম";
+      let replyText = "";
+      const mediaQueue = [];
+      if (aiOn) {
+        replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, cleanTxt, safeWaName), fromPhone, safeWaName, mediaQueue, thread);
+        if (replyText && isFirstMsg && customWelcome) {
+          replyText = replyText.replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*|ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, "").trim();
+          replyText = customWelcome.replace(/\{name\}/g, safeWaName) + (replyText ? "\n\n" + replyText : "");
+        }
+      }
     if (!replyText) {
       if (hasPriorBotMsg) {
         replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
@@ -4254,10 +4370,11 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
         replyText = "আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
       }
     }
-    await sendWhatsAppBotMessage(fromPhone, replyText, { name: senderName, by: aiOn ? "ai" : "bot" });
-    for (const mq of mediaQueue) {
-      await dispatchBotProductMedia("whatsapp", fromPhone, mq);
-    }
+      await sendWhatsAppBotMessage(fromPhone, replyText, { name: thread?.name || senderName, by: aiOn ? "ai" : "bot" });
+      for (const mq of mediaQueue) {
+        await dispatchBotProductMedia("whatsapp", fromPhone, mq);
+      }
+    });
   } catch (err) {
     console.error("WA webhook error:", err);
   }
@@ -4459,44 +4576,66 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         if (m.message?.is_echo || m.delivery || m.read) continue;
         const senderId = m.sender?.id;
         const text = String(m.message?.text || m.postback?.title || "").trim();
-        if (!senderId || !text) continue;
+        const hasAttachment = Array.isArray(m.message?.attachments) && m.message.attachments.length > 0;
+        if (!senderId || (!text && !hasAttachment)) continue;
         if (platform === "messenger" && String(s.FB_PAGE_ID || "").trim() === String(senderId)) continue;
         if (platform === "instagram" && String(s.IG_ACCOUNT_ID || "").trim() === String(senderId)) continue;
+        if (isDuplicateWebhookId(m.message?.mid || `${platform}_${senderId}_${m.timestamp || ""}`)) continue;
 
-        const existing = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === `${platform}_${senderId}`);
-        const senderName = (existing && existing.name !== senderId) ? existing.name : (await fetchMetaSenderName(platform, senderId, token));
-        const thread = logSocialMessage(platform, senderId, senderName, { dir: "in", by: "customer", text });
-        if (!dmEnabled || thread?.aiPaused) continue;
+        await enqueueThreadTask(`soc:${platform}_${senderId}`, async () => {
+          const existing = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === `${platform}_${senderId}`);
+          const rawExistingName = (existing && existing.name !== senderId && !isNumericIdStr(existing.name)) ? existing.name : "";
+          const senderName = rawExistingName || (await fetchMetaSenderName(platform, senderId, token));
+          const safeSocName = (!isNumericIdStr(senderName) && senderName !== senderId) ? senderName : "";
+          const thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: text || "[Customer sent photo/voice/attachment]" });
+          if (!dmEnabled || thread?.aiPaused) return;
 
-        const allSocMsgs = thread?.messages || [];
-        const priorSocMsgs = (allSocMsgs.length && allSocMsgs[allSocMsgs.length - 1]?.dir === "in" && String(allSocMsgs[allSocMsgs.length - 1]?.text || "").trim() === String(text || "").trim())
-          ? allSocMsgs.slice(0, -1)
-          : allSocMsgs;
-        const history = priorSocMsgs.slice(-12).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
-        const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(text);
-        const hasPriorBotMsg = allSocMsgs.some(x => x.dir === "out");
-        const isFirstMsg = !hasPriorBotMsg;
-        let replyText = "";
-        const mediaQueue = [];
-        replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, senderName, history, false), "", senderName, mediaQueue);
-        if (replyText && isFirstMsg && customWelcome) {
-          replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম") + "\n\n" + replyText;
-        }
-        if (!replyText) {
-          if (hasPriorBotMsg) {
-            replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
-          } else if (isSalamGreeting) {
-            replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি?";
-          } else if (customWelcome) {
-            replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম");
-          } else {
-            replyText = `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
+          if (!text && hasAttachment) {
+            const mediaReply = "জি স্যার/ম্যাডাম, আপনার পাঠানো ছবি/ভয়েস আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+            await sendMetaSocialMessage(platform, senderId, mediaReply, { name: safeSocName, by: "ai" });
+            return;
           }
-        }
-        await sendMetaSocialMessage(platform, senderId, replyText, { name: senderName, by: "ai" });
-        for (const mq of mediaQueue) {
-          await dispatchBotProductMedia(platform, senderId, mq);
-        }
+
+          const allSocMsgs = thread?.messages || [];
+          const priorSocMsgs = (allSocMsgs.length && allSocMsgs[allSocMsgs.length - 1]?.dir === "in" && String(allSocMsgs[allSocMsgs.length - 1]?.text || "").trim() === String(text || "").trim())
+            ? allSocMsgs.slice(0, -1)
+            : allSocMsgs;
+          const history = priorSocMsgs.slice(-18).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+          const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(text);
+          const hasPriorBotMsg = allSocMsgs.some(x => x.dir === "out");
+          const isFirstMsg = !hasPriorBotMsg;
+          let replyText = "";
+          const mediaQueue = [];
+          replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, safeSocName, history, false), "", safeSocName, mediaQueue, thread);
+          if (thread && thread.name && !isNumericIdStr(thread.name) && thread.name !== senderId) {
+            // persist updated customer name from order if resolved
+            const socAll = readJson(SOCIAL_CHATS_FILE, []);
+            const ti = socAll.findIndex(c => c.id === thread.id);
+            if (ti !== -1 && (isNumericIdStr(socAll[ti].name) || socAll[ti].name === senderId)) {
+              socAll[ti].name = thread.name;
+              writeJson(SOCIAL_CHATS_FILE, socAll);
+            }
+          }
+          if (replyText && isFirstMsg && customWelcome) {
+            replyText = replyText.replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*|ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, "").trim();
+            replyText = customWelcome.replace(/\{name\}/g, safeSocName || "স্যার/ম্যাডাম") + (replyText ? "\n\n" + replyText : "");
+          }
+          if (!replyText) {
+            if (hasPriorBotMsg) {
+              replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
+            } else if (isSalamGreeting) {
+              replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি?";
+            } else if (customWelcome) {
+              replyText = customWelcome.replace(/\{name\}/g, safeSocName || "স্যার/ম্যাডাম");
+            } else {
+              replyText = `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
+            }
+          }
+          await sendMetaSocialMessage(platform, senderId, replyText, { name: thread?.name || safeSocName, by: "ai" });
+          for (const mq of mediaQueue) {
+            await dispatchBotProductMedia(platform, senderId, mq);
+          }
+        });
       }
 
       // 2. Post Comments (Facebook Feed / Instagram Comments)
@@ -4505,6 +4644,7 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         if (platform === "messenger" && ch.field === "feed") {
           const v = ch.value || {};
           if (v.item !== "comment" || v.verb !== "add" || !v.comment_id || !v.message) continue;
+          if (isDuplicateWebhookId(`fb_cmt_${v.comment_id}`)) continue;
           if (String(v.from?.id || "") === String(s.FB_PAGE_ID || "").trim()) continue;
           const senderName = v.from?.name || "স্যার/ম্যাডাম";
           let pubReply = await generateUnifiedAiReply("comment", v.comment_id, String(v.message), senderName, "", true);
@@ -4521,6 +4661,7 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         } else if (platform === "instagram" && ch.field === "comments") {
           const v = ch.value || {};
           if (!v.id || !v.text) continue;
+          if (isDuplicateWebhookId(`ig_cmt_${v.id}`)) continue;
           if (String(v.from?.id || "") === String(s.IG_ACCOUNT_ID || "").trim()) continue;
           const senderName = v.from?.username ? `@${v.from.username}` : "স্যার/ম্যাডাম";
           let pubReply = await generateUnifiedAiReply("comment", v.id, String(v.text), senderName, "", true);
@@ -4593,10 +4734,12 @@ let lastAutoFollowupReport = {
 async function generateAiFollowupMessage({ scenario, customerName, itemsText, totalPrice, platformLabel, chatSnippet, fallbackText }) {
   const s = getSettings();
   const useAi = String(s.AUTO_FOLLOWUP_USE_AI ?? "true").toLowerCase() !== "false";
-  const apiKey = String(s.GEMINI_API_KEY || "").trim();
+  const apiKey = String(s.GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
   if (!useAi || !apiKey) return fallbackText;
 
-  const firstName = String(customerName || "স্যার/ম্যাডাম").trim().split(/\s+/)[0] || "স্যার/ম্যাডাম";
+  const rawName = String(customerName || "").trim();
+  const safeName = (rawName && !/^\d{6,}$/.test(rawName) && rawName.toLowerCase() !== "customer") ? rawName : "";
+  const firstName = (safeName ? safeName.split(/\s+/)[0] : "") || "স্যার/ম্যাডাম";
   const scenarioDesc = {
     abandoned_cart: `Customer added skincare products to their Aureva website cart (${itemsText || "skincare items"}, total ৳${totalPrice || ""}) but did not complete checkout.`,
     delivered_order: `Customer previously ordered (${itemsText || "skincare items"}) from Aureva Skincare and it has been delivered. Check in warmly on how their skin routine is going and gently offer a refill or free routine advice.`,
@@ -4746,19 +4889,54 @@ function getLastCustomerTimestamp(thread) {
   return new Date(thread.lastAt || 0).getTime();
 }
 
-function threadHasRecentOrder(orders, phone, name, messages, sinceMs) {
-  const normPhone = formatBdWaPhone(phone);
-  let extractedPhone = normPhone;
-  if (!extractedPhone && Array.isArray(messages)) {
-    const joined = messages.filter(m => m.dir === "in").map(m => m.text || "").join(" ");
-    const m = joined.match(/01\d{9}/);
-    if (m) extractedPhone = formatBdWaPhone(m[0]);
+function isNumericIdStr(val) {
+  return /^\d{6,}$/.test(String(val || "").trim());
+}
+
+function extractPhoneNumbersFromMessages(messages) {
+  const set = new Set();
+  if (!Array.isArray(messages)) return [];
+  const joined = messages.filter(m => m.dir === "in").map(m => m.text || "").join(" ");
+  const matches = joined.match(/(?:\+?88)?01\d{3}[\s-]?\d{6}/g) || [];
+  for (const raw of matches) {
+    const norm = formatBdWaPhone(raw.replace(/[\s-]+/g, ""));
+    if (norm) set.add(norm);
   }
-  const cleanName = String(name || "").trim().toLowerCase();
+  return [...set];
+}
+
+function getCleanCustomerDisplayName(thread, orders) {
+  const raw = String(thread?.name || "").trim();
+  if (raw && !isNumericIdStr(raw) && raw !== String(thread?.senderId || "").trim() && raw.toLowerCase() !== "customer") {
+    return raw;
+  }
+  const phones = new Set();
+  const tp = formatBdWaPhone(thread?.phone || "");
+  if (tp) phones.add(tp);
+  for (const p of extractPhoneNumbersFromMessages(thread?.messages)) phones.add(p);
+  if (phones.size && Array.isArray(orders)) {
+    const matched = orders.find(o => phones.has(formatBdWaPhone(o.phone)) && String(o.name || "").trim() && !isNumericIdStr(o.name) && String(o.name).trim().toLowerCase() !== "customer");
+    if (matched) return String(matched.name).trim();
+  }
+  return "";
+}
+
+function threadHasRecentOrder(orders, phone, name, messages, sinceMs) {
+  if (Array.isArray(messages)) {
+    const hasBotOrderConfirm = messages.some(m =>
+      m.dir === "out" && /(#BOT-\d+|অর্ডার নং\s*[:：]|অর্ডার কনফার্ম হয়েছে|অর্ডার কনফার্ম হয়েছে|order has been confirmed)/i.test(String(m.text || ""))
+    );
+    if (hasBotOrderConfirm) return true;
+  }
+  const phones = new Set();
+  const normPhone = formatBdWaPhone(phone);
+  if (normPhone) phones.add(normPhone);
+  for (const p of extractPhoneNumbersFromMessages(messages)) phones.add(p);
+  const cleanName = (!isNumericIdStr(name) ? String(name || "").trim().toLowerCase() : "");
   return orders.some(o => {
     const oTime = new Date(o.createdAt || 0).getTime();
-    if (sinceMs && oTime < sinceMs - 24 * 3600 * 1000) return false;
-    if (extractedPhone && formatBdWaPhone(o.phone) === extractedPhone) return true;
+    if (sinceMs && oTime < sinceMs - 48 * 3600 * 1000) return false;
+    if (phones.size && phones.has(formatBdWaPhone(o.phone))) return true;
     if (cleanName && cleanName.length >= 4 && String(o.name || "").trim().toLowerCase() === cleanName) return true;
     return false;
   });
@@ -4855,7 +5033,7 @@ async function runAutoFollowupScheduler(forceManual = false) {
         for (const o of ordersList) {
           if (o.autoOrderFollowupSent || o.remindedAt) continue;
           const st = String(o.status || o.courierStatus || "").toLowerCase();
-          if (!/deliver|complete|paid/i.test(st) && String(o.paymentStatus || "").toUpperCase() !== "PAID") continue;
+          if (!/deliver|complete/i.test(st)) continue;
           const ageDays = (now - new Date(o.createdAt || now).getTime()) / (24 * 3600 * 1000);
           if (ageDays < orderDelayDays) continue;
 
@@ -4910,24 +5088,27 @@ async function runAutoFollowupScheduler(forceManual = false) {
         const withinMetaWindow = ageHours < 23.5;
         if (provider !== "greenapi" && !withinMetaWindow && !waTplName) continue;
 
-        const hasOrdered = threadHasRecentOrder(orders, thread.phone, thread.name, thread.messages, lastCustMs);
+        const displayName = getCleanCustomerDisplayName(thread, orders);
+        if (displayName && (!thread.name || isNumericIdStr(thread.name))) thread.name = displayName;
+        const hasOrdered = threadHasRecentOrder(orders, thread.phone, displayName || thread.name, thread.messages, lastCustMs);
         const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
         if (ageHours < targetHours) continue;
 
+        const greetName = displayName || "স্যার/ম্যাডাম";
         const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
         const fallbackMsg = hasOrdered
-          ? `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য ধন্যবাদ। ডেলিভারি বা স্কিনকেয়ার রুটিন নিয়ে কোনো প্রশ্ন থাকলে জানাবেন!`
-          : `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার পছন্দের প্রোডাক্ট বা স্কিনকেয়ার রুটিন নিয়ে আর কোনো সাহায্য লাগলে জানাবেন, আমরা অর্ডার কনফার্ম করতে সাহায্য করবো: https://www.aurevaskincarebd.com`;
+          ? `আসসালামু আলাইকুম ${greetName}! Aureva Skincare থেকে আপনার অর্ডারের জন্য ধন্যবাদ। ডেলিভারি বা স্কিনকেয়ার রুটিন নিয়ে কোনো প্রশ্ন থাকলে জানাবেন!`
+          : `আসসালামু আলাইকুম ${greetName}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার পছন্দের প্রোডাক্ট বা স্কিনকেয়ার রুটিন নিয়ে আর কোনো সাহায্য লাগলে জানাবেন, আমরা অর্ডার কনফার্ম করতে সাহায্য করবো: https://www.aurevaskincarebd.com`;
 
         const msg = await generateAiFollowupMessage({
           scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
-          customerName: thread.name,
+          customerName: displayName,
           platformLabel: "WhatsApp",
           chatSnippet: snippet,
           fallbackText: fallbackMsg
         });
 
-        const wr = await sendAutoFollowupWhatsApp(thread.phone, msg, thread.name, waTplName);
+        const wr = await sendAutoFollowupWhatsApp(thread.phone, msg, displayName || thread.name, waTplName);
         if (wr.ok) {
           thread.autoFollowupSent = true;
           thread.autoFollowupAt = new Date().toISOString();
@@ -4960,25 +5141,28 @@ async function runAutoFollowupScheduler(forceManual = false) {
         const ageHours = (now - lastCustMs) / (3600 * 1000);
         if (ageHours >= 23.5) continue; // Meta strict 24h window for Messenger/Instagram
 
-        const hasOrdered = threadHasRecentOrder(orders, "", thread.name, thread.messages, lastCustMs);
+        const displayName = getCleanCustomerDisplayName(thread, orders);
+        if (displayName && (!thread.name || isNumericIdStr(thread.name) || thread.name === thread.senderId)) thread.name = displayName;
+        const hasOrdered = threadHasRecentOrder(orders, "", displayName || thread.name, thread.messages, lastCustMs);
         const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
         if (ageHours < targetHours) continue;
 
+        const greetName = displayName || "স্যার/ম্যাডাম";
         const platLabel = thread.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
         const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
         const fallbackMsg = hasOrdered
-          ? `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য অনেক ধন্যবাদ। স্কিনকেয়ার রুটিন বা ডেলিভারি নিয়ে কোনো প্রশ্ন থাকলে আমাদের জানাতে পারেন!`
-          : `আসসালামু আলাইকুম ${thread.name || ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার স্কিন টাইপ অনুযায়ী প্রোডাক্ট বেছে নিতে বা অর্ডার কনফার্ম করতে চাইলে এখানে রিপ্লাই দিন অথবা ভিজিট করুন: https://www.aurevaskincarebd.com`;
+          ? `আসসালামু আলাইকুম ${greetName}! Aureva Skincare থেকে আপনার অর্ডারের জন্য অনেক ধন্যবাদ। স্কিনকেয়ার রুটিন বা ডেলিভারি নিয়ে কোনো প্রশ্ন থাকলে আমাদের জানাতে পারেন!`
+          : `আসসালামু আলাইকুম ${greetName}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার স্কিন টাইপ অনুযায়ী প্রোডাক্ট বেছে নিতে বা অর্ডার কনফার্ম করতে চাইলে এখানে রিপ্লাই দিন অথবা ভিজিট করুন: https://www.aurevaskincarebd.com`;
 
         const msg = await generateAiFollowupMessage({
           scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
-          customerName: thread.name,
+          customerName: displayName,
           platformLabel: platLabel,
           chatSnippet: snippet,
           fallbackText: fallbackMsg
         });
 
-        const sr = await sendMetaSocialMessage(thread.platform, thread.senderId, msg, { name: thread.name, by: "ai" });
+        const sr = await sendMetaSocialMessage(thread.platform, thread.senderId, msg, { name: displayName || thread.name, by: "ai" });
         if (sr.ok) {
           thread.autoFollowupSent = true;
           thread.autoFollowupAt = new Date().toISOString();
@@ -5049,7 +5233,7 @@ app.post("/api/consultations", (req, res) => {
         const tpl = String(s.WA_CONSULT_TEMPLATE || "").trim() || "Assalamu Alaikum {name}! Aureva Skincare থেকে বলছি। আপনার কনসালটেশন রিকোয়েস্ট (\"{notes}\") পেয়েছি। আমাদের অ্যাডভাইজার ও AI অ্যাসিস্ট্যান্ট এখনই আপনাকে সাহায্য করতে প্রস্তুত—এখানেই কথা বলতে পারেন!";
         msg = tpl.replace(/\{name\}/g, name).replace(/\{notes\}/g, String(notes).slice(0, 120));
       }
-      await sendWhatsAppBotMessage(phone, msg, { name, by: "ai" });
+      await sendAutoFollowupWhatsApp(phone, msg, name, s.AUTO_WA_TEMPLATE_NAME || "");
     } catch {}
   })();
   res.json({ status: "success" });

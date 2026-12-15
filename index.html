@@ -3272,7 +3272,8 @@
         if (!btn) return;
         let digits = String(num || window.__AUREVA_WHATSAPP__ || "").replace(/\D/g, "");
         if (digits.startsWith("01") && digits.length === 11) digits = "88" + digits;
-        const msg = encodeURIComponent("Assalamu Alaikum Aureva Skincare! I would like to know more about your products.");
+        const rawMsg = String(window.__WA_FLOATING_MSG__ || (window.__aurevaCfg && window.__aurevaCfg.whatsappFloatingMsg) || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
+        const msg = encodeURIComponent(rawMsg);
         const isAndroid = /Android/i.test(navigator.userAgent || "");
         const normalHref = isAndroid
           ? `intent://send?phone=${digits}&text=${msg}#Intent;scheme=whatsapp;package=com.whatsapp;end`
@@ -3326,7 +3327,8 @@
           if (favEl) favEl.href = cfg.faviconUrl;
           if (appEl) appEl.href = cfg.faviconUrl;
         }
-        if (cfg.whatsappNumber) updateFloatingWaButton(cfg.whatsappNumber);
+        if (cfg.whatsappFloatingMsg) window.__WA_FLOATING_MSG__ = cfg.whatsappFloatingMsg;
+        if (cfg.whatsappNumber || cfg.whatsappFloatingMsg) updateFloatingWaButton(cfg.whatsappNumber);
         renderCustomBlocks(cfg);
 
         if (Array.isArray(cfg.heroImages) && cfg.heroImages.length > 0) {

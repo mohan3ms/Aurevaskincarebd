@@ -1943,6 +1943,19 @@
                   <option value="greenapi">GREEN-API (QR Scan • Free 3 chats / $12 mo)</option>
                 </select>
               </div>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[#645E56] mb-1 font-semibold">AI WhatsApp Bot নম্বর (Floating Button-এ এটি ওপেন হবে)</label>
+                  <input name="WA_BOT_NUMBER" type="text" placeholder="8801XXXXXXXXX" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+                </div>
+                <div class="flex items-end text-[11px] text-[#645E56] pb-2">
+                  এখানে আপনার Meta Cloud API / বটের নম্বর দিলে ওয়েবসাইটের ফ্লোটিং WhatsApp বাটনে ক্লিক করলেই সরাসরি AI বট ওপেন হবে।
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[#645E56] mb-1 font-semibold">Floating WhatsApp Message (ফ্লোটিং বাটনে ক্লিক করলে এই মেসেজ অটো দেখাবে)</label>
+                  <input name="WA_FLOATING_MSG" type="text" value="আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।" placeholder="আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+                </div>
+              </div>
               <div id="waMetaFields" class="grid sm:grid-cols-3 gap-3">
                 <div>
                   <label class="block text-[#645E56] mb-1">Meta Phone Number ID</label>
@@ -5142,7 +5155,7 @@ ${typed}`)
         const cb = form.elements.namedItem(k);
         if (cb) cb.checked = String(settings[k] || "").toLowerCase() === "true";
       });
-      ["WA_APP_MODE", "WA_BOT_PROVIDER", "WA_META_PHONE_ID", "WA_META_TOKEN", "WA_META_VERIFY_TOKEN", "WA_GREEN_INSTANCE_ID", "WA_GREEN_TOKEN", "WA_AI_SYSTEM_PROMPT", "WA_WELCOME_TEMPLATE", "WA_CONSULT_TEMPLATE", "WA_CART_TEMPLATE", "WA_ORDER_TEMPLATE", "FB_PAGE_ID", "FB_PAGE_TOKEN", "IG_ACCOUNT_ID", "META_SOCIAL_VERIFY_TOKEN"].forEach(k => {
+      ["WA_BOT_NUMBER", "WA_FLOATING_MSG", "WA_APP_MODE", "WA_BOT_PROVIDER", "WA_META_PHONE_ID", "WA_META_TOKEN", "WA_META_VERIFY_TOKEN", "WA_GREEN_INSTANCE_ID", "WA_GREEN_TOKEN", "WA_AI_SYSTEM_PROMPT", "WA_WELCOME_TEMPLATE", "WA_CONSULT_TEMPLATE", "WA_CART_TEMPLATE", "WA_ORDER_TEMPLATE", "FB_PAGE_ID", "FB_PAGE_TOKEN", "IG_ACCOUNT_ID", "META_SOCIAL_VERIFY_TOKEN"].forEach(k => {
         const inp = form.elements.namedItem(k);
         if (inp && settings[k] !== undefined && settings[k] !== "") inp.value = String(settings[k]);
       });
@@ -5266,7 +5279,7 @@ ${typed}`)
       ["WA_BOT_ENABLED", "WA_AI_AUTO_CHAT", "WA_AUTO_CONSULT_REPLY", "WA_AUTO_CART_FOLLOWUP", "WA_AUTO_ORDER_CONFIRM", "FB_BOT_ENABLED", "IG_BOT_ENABLED", "FB_COMMENT_BOT_ENABLED", "IG_COMMENT_BOT_ENABLED", "SOCIAL_COMMENT_PRIVATE_DM"].forEach(k => {
         payload[k] = form.elements.namedItem(k)?.checked ? "true" : "false";
       });
-      ["WA_APP_MODE", "WA_BOT_PROVIDER", "WA_META_PHONE_ID", "WA_META_TOKEN", "WA_META_VERIFY_TOKEN", "WA_GREEN_INSTANCE_ID", "WA_GREEN_TOKEN", "WA_AI_SYSTEM_PROMPT", "WA_WELCOME_TEMPLATE", "WA_CONSULT_TEMPLATE", "WA_CART_TEMPLATE", "WA_ORDER_TEMPLATE", "FB_PAGE_ID", "FB_PAGE_TOKEN", "IG_ACCOUNT_ID", "META_SOCIAL_VERIFY_TOKEN"].forEach(k => {
+      ["WA_BOT_NUMBER", "WA_FLOATING_MSG", "WA_APP_MODE", "WA_BOT_PROVIDER", "WA_META_PHONE_ID", "WA_META_TOKEN", "WA_META_VERIFY_TOKEN", "WA_GREEN_INSTANCE_ID", "WA_GREEN_TOKEN", "WA_AI_SYSTEM_PROMPT", "WA_WELCOME_TEMPLATE", "WA_CONSULT_TEMPLATE", "WA_CART_TEMPLATE", "WA_ORDER_TEMPLATE", "FB_PAGE_ID", "FB_PAGE_TOKEN", "IG_ACCOUNT_ID", "META_SOCIAL_VERIFY_TOKEN"].forEach(k => {
         const el = form.elements.namedItem(k);
         if (el) payload[k] = el.value.trim();
       });
