@@ -3866,8 +3866,8 @@ const DEFAULT_AUREVA_BOT_RULES = [
   "0b. Smart Greeting & Anti-Robot Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে সালাম দিয়ে কথা শুরু করুন—তবে মুখস্থ টেমপ্লেটের মতো 'Aureva Skincare-এ স্বাগতম 🌸' বারবার লিখবেন না। চ্যাটে Aureva-এর আগে মেসেজ থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম মেসেজ রিপিট করবেন না! মানুষের মতো স্বাভাবিকভাবে বলুন—যেমন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, কী জানতে চাচ্ছিলেন?', 'জি আছি স্যার/ম্যাডাম, বলুন কীভাবে সাহায্য করতে পারি?' (প্রতিবার একটু ভিন্নভাবে, মানুষের মতো)। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
   "1. Think, Remember & Analyze Like a Human: RECENT CHAT ভালো করে পড়ুন—কাস্টমার আগে কী জানতে চেয়েছিলেন, কী স্কিন টাইপ বা সমস্যার কথা বলেছিলেন, কোন প্রোডাক্ট নিয়ে কথা হয়েছিল। সেই অনুযায়ী চিন্তা-ভাবনা ও বিচার-বিশ্লেষণ করে উত্তর দিন। অযথা দীর্ঘ প্যারাগ্রাফ, বুলেট লিস্ট বা রোবোটিক ভাষায় লিখবেন না—মানুষ চ্যাটে যেভাবে ২-৪ লাইনে গুছিয়ে আন্তরিকভাবে কথা বলে সেভাবেই লিখুন।",
   "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
-  "3. 100% Authenticity & Website Only: আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার Expiry Date এবং Barcode দেখে যাচাই করতে পারবেন। ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই রিভিউ আছে বলবেন না। কেবল LIVE IN-STOCK CATALOG থেকেই আসল প্রোডাক্ট, দাম ও লিংক বলুন—কোনো বানানো তথ্য দেবেন না।",
-  "4. Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। সবসময় সম্মান দিয়ে 'স্যার' অথবা 'ম্যাডাম' (ইংরেজিতে Sir / Madam) বলে সম্বোধন করবেন।",
+  "3. 100% Authenticity, Price & No Internal IDs (STRICT): আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার Expiry Date এবং Barcode দেখে যাচাই করতে পারবেন। ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই রিভিউ আছে বলবেন না। কেবল LIVE IN-STOCK CATALOG থেকেই আসল প্রোডাক্ট সাজেস্ট করুন এবং প্রতিটি সাজেস্ট করা প্রোডাক্টের দাম (৳) অবশ্যই উল্লেখ করুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগের ভেতরেই ব্যবহার করবেন।",
+  "4. Smart Gender-Safe Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। কাস্টমারের নাম বা চ্যাট থেকে লিঙ্গ শতভাগ নিশ্চিত হলে তবেই ছেলে হলে 'স্যার' এবং মেয়ে হলে 'ম্যাডাম' বলবেন (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম)। কিন্তু নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা কোনো নাম না থাকলে) কখনোই আন্দাজে 'স্যার' বা 'ম্যাডাম' বেছে নেবেন না—বরং সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করে কথা বলবেন অথবা 'স্যার/ম্যাডাম' বলবেন।",
   "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে বলুন যে বর্তমানে স্টকে নেই।"
 ].join("\n");
 
@@ -3916,7 +3916,7 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
       const desc = String(p.concern || p.description || "").replace(/\s+/g, " ").trim().slice(0, 75);
       const hasRealImg = Array.isArray(p.botRealImages) && p.botRealImages.length > 0;
       const hasRealVid = Boolean(p.botRealVideoUrl && String(p.botRealVideoUrl).trim());
-      return `- ID:${p.id} | ${p.brand} ${p.name}${p.size ? " (" + p.size + ")" : ""} | Cat: ${p.category} | Price: ৳${pr} | Skin: ${p.skinType || "All"}${desc ? " | For: " + desc : ""}${hasRealImg ? " | RealPhoto:Yes" : ""}${hasRealVid ? " | RealVideo:Yes" : ""} | Link: https://www.aurevaskincarebd.com/?product=${encodeURIComponent(p.id)}`;
+      return `- ID:${p.id}${p.sku && p.sku !== p.id ? " (SKU:" + p.sku + ")" : ""} | ${p.brand} ${p.name}${p.size ? " (" + p.size + ")" : ""} | Cat: ${p.category} | Price: ৳${pr} | Skin: ${p.skinType || "All"}${desc ? " | For: " + desc : ""}${hasRealImg ? " | RealPhoto:Yes" : ""}${hasRealVid ? " | RealVideo:Yes" : ""} | Link: https://www.aurevaskincarebd.com/?product=${encodeURIComponent(p.id)}`;
     }).join("\n");
 
   const customExtra = String(s.WA_AI_SYSTEM_PROMPT || "").trim();
@@ -3994,6 +3994,10 @@ Your ${platformLabel} reply:`;
                 .trim();
             }
           }
+          out = out
+            .replace(/\s*\(\s*(?:ID|SKU)\s*[:：]\s*[A-Z0-9_-]+\s*\)/gi, "")
+            .replace(/\s*\[\s*(?:ID|SKU)\s*[:：]\s*[A-Z0-9_-]+\s*\]/gi, "")
+            .trim();
           return out;
         }
       }
@@ -4022,7 +4026,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     for (const it of rawItems) {
       const idStr = String(it?.id || "").trim();
       const nmStr = String(it?.name || "").trim().toLowerCase();
-      let prod = products.find(p => p.id === idStr);
+      let prod = products.find(p => p.id === idStr || (p.sku && String(p.sku).toUpperCase() === idStr.toUpperCase()));
       if (!prod && nmStr) {
         prod = products.find(p => `${p.brand || ""} ${p.name || ""} ${p.size || ""}`.toLowerCase().includes(nmStr));
       }
