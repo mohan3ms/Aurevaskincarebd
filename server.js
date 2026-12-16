@@ -1404,6 +1404,11 @@ function applySheetImportData(payload, opts = {}) {
       if (item.stock !== undefined && !Number.isNaN(Number(item.stock))) p.stock = Math.max(0, Number(item.stock));
       if (Number(item.costPrice) > 0) p.costPrice = Number(item.costPrice);
       if (Number(item.price) > 0) p.price = Number(item.price);
+      if (item.offerPrice !== undefined) {
+        const effReg = Number(item.price) > 0 ? Number(item.price) : Number(p.price || 0);
+        const op = Number(item.offerPrice) || 0;
+        p.offerPrice = (op > 0 && effReg > 0 && op < effReg) ? op : null;
+      }
       if (item.lowStockThreshold !== undefined) p.lowStockThreshold = Math.max(0, Number(item.lowStockThreshold));
       if (item.expiryDate) p.expiryDate = String(item.expiryDate).trim();
       if (item.storageLocation) p.storageLocation = String(item.storageLocation).trim();
@@ -1460,6 +1465,7 @@ function applySheetImportData(payload, opts = {}) {
         category,
         size,
         price: Number(item.price) || 0,
+        offerPrice: (Number(item.offerPrice) > 0 && Number(item.offerPrice) < (Number(item.price) || 0)) ? Number(item.offerPrice) : null,
         costPrice: Number(item.costPrice) || 0,
         stock: Math.max(0, Number(item.stock) || 0),
         lowStockThreshold: Math.max(0, Number(item.lowStockThreshold ?? 2)),
@@ -2018,6 +2024,57 @@ function generateReadableSku({ brand, name, size }, products = [], excludeId = "
   while (used.has(`${baseSku}-${n}`)) n++;
   return `${baseSku}-${n}`;
 }
+
+
+app.post("/api/products/bulk-discount", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+
+  const { scope = "all", category = "", discountPercent = 0 } = req.body || {};
+  const pct = Math.max(0, Math.min(95, Number(discountPercent) || 0));
+  const targetCat = String(category || "").trim().toLowerCase();
+
+  if (scope === "category" && !targetCat) {
+    return res.status(400).json({ status: "error", message: "Please select a category." });
+  }
+
+  const products = getProducts();
+  const updatedForSheet = [];
+  let updatedCount = 0;
+
+  products.forEach(p => {
+    const pCat = String(p.category || "").trim().toLowerCase();
+    const matches = scope === "all" || (scope === "category" && pCat === targetCat);
+    if (!matches) return;
+
+    const regPrice = Number(p.price) || 0;
+    if (regPrice <= 0) return;
+
+    if (pct <= 0) {
+      p.offerPrice = null;
+    } else {
+      const calcOffer = Math.round(regPrice * (1 - pct / 100));
+      p.offerPrice = (calcOffer > 0 && calcOffer < regPrice) ? calcOffer : null;
+    }
+    updatedCount += 1;
+    if (!p.excludeFromInventory) {
+      updatedForSheet.push({ ...p, discountPercent: pct });
+    }
+  });
+
+  writeJson(PRODUCTS_FILE, products);
+  if (updatedForSheet.length > 0) {
+    pushToGoogleSheet("PRODUCT_SYNC", { products: updatedForSheet });
+  }
+
+  res.json({
+    status: "success",
+    updatedCount,
+    scope,
+    category: scope === "category" ? category : "ALL",
+    discountPercent: pct
+  });
+});
 
 app.post("/api/products/bulk", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];

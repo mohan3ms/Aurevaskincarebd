@@ -246,6 +246,31 @@
           <p id="bulkImportStatus" class="hidden text-xs font-medium"></p>
         </div>
 
+        <!-- Bulk Discount % (All Products or By Category) -->
+        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-base text-[#1F1D1A]">Bulk Discount % (এক ক্লিকে ডিসকাউন্ট)</h2>
+              <p class="text-xs text-[#645E56] mt-0.5">এক ক্লিকে সব প্রোডাক্ট অথবা নির্দিষ্ট ক্যাটাগরির প্রোডাক্টে ডিসকাউন্ট (%) দিন। <code>0%</code> দিলে ডিসকাউন্ট রিমুভ হবে এবং অটোমেটিক Google Sheet-ও আপডেট হবে।</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs items-center">
+            <select id="bulkDiscScopeSel" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white font-medium">
+              <option value="all">All Products (সব প্রোডাক্ট)</option>
+              <option value="category">By Category (ক্যাটাগরি অনুযায়ী)</option>
+            </select>
+            <select id="bulkDiscCategorySel" class="hidden px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+              <option value="">Select Category...</option>
+            </select>
+            <input id="bulkDiscPctInput" type="number" min="0" max="95" step="1" placeholder="Discount % (e.g. 10 or 0)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-rose-50/40" />
+            <div class="flex items-center gap-2">
+              <button id="applyBulkDiscBtn" type="button" class="flex-1 px-4 py-2 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Apply Discount</button>
+              <button id="clearBulkDiscBtn" type="button" title="Remove discount (0%)" class="px-3 py-2 rounded-full border border-rose-300 bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100">0% Clear</button>
+            </div>
+          </div>
+          <p id="bulkDiscStatus" class="hidden text-xs font-medium"></p>
+        </div>
+
         <div class="bg-white rounded-2xl border border-[#E6DEC8] p-6 space-y-4">
           <h2 class="font-semibold text-base">Add New Product</h2>
           <form id="addProductForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -2883,6 +2908,16 @@
           });
         });
 
+        const bulkCatSel = document.getElementById("bulkDiscCategorySel");
+        if (bulkCatSel) {
+          const prevVal = bulkCatSel.value;
+          const cats = Array.from(new Set([
+            "Cleanser", "Toner", "Serum", "Cream", "Sunscreen", "Eye Cream", "Body Care", "Treatment", "Supplement",
+            ...products.map(p => String(p.category || "").trim()).filter(Boolean)
+          ])).sort();
+          bulkCatSel.innerHTML = `<option value="">Select Category...</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join("");
+          if (prevVal && cats.includes(prevVal)) bulkCatSel.value = prevVal;
+        }
         const productsBody = document.getElementById("productsBody");
         const sortedProducts = [...products].sort((a, b) => {
           const na = Number((String(a.id || "").match(/(\d+)$/) || [0, 999999])[1]);
@@ -3494,6 +3529,61 @@ ${typed}`)
         imageUrl: map.imageurl || map.image || map.img || ""
       };
     }
+
+
+    document.getElementById("bulkDiscScopeSel")?.addEventListener("change", (e) => {
+      const catSel = document.getElementById("bulkDiscCategorySel");
+      if (!catSel) return;
+      if (e.target.value === "category") catSel.classList.remove("hidden");
+      else catSel.classList.add("hidden");
+    });
+
+    async function runBulkDiscount(pctOverride) {
+      const scope = document.getElementById("bulkDiscScopeSel")?.value || "all";
+      const category = document.getElementById("bulkDiscCategorySel")?.value || "";
+      const pctInput = document.getElementById("bulkDiscPctInput");
+      const stEl = document.getElementById("bulkDiscStatus");
+      const btn = document.getElementById("applyBulkDiscBtn");
+      const pct = pctOverride !== undefined ? pctOverride : Number(pctInput?.value);
+
+      if (pctOverride === undefined && (pctInput?.value === "" || isNaN(pct) || pct < 0 || pct > 95)) {
+        showToast("Please enter a valid Discount % between 0 and 95.");
+        return;
+      }
+      if (scope === "category" && !category) {
+        showToast("Please select a category first.");
+        return;
+      }
+      if (pctOverride !== undefined && pctInput) pctInput.value = String(pctOverride);
+
+      if (btn) { btn.disabled = true; btn.textContent = "Applying..."; }
+      if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-700"; stEl.textContent = "Updating product discounts and syncing to Google Sheet..."; }
+      try {
+        const res = await fetch(`/api/products/bulk-discount?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scope, category, discountPercent: pct })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || json.error || "Failed to update discounts.");
+        const label = scope === "category" ? `${category}` : "All Products";
+        const msg = pct > 0
+          ? `✅ Applied ${pct}% discount to ${json.updatedCount} products (${label}) & synced to Google Sheet!`
+          : `✅ Cleared discount (0%) on ${json.updatedCount} products (${label}) & synced to Google Sheet!`;
+        if (stEl) { stEl.className = "text-xs font-medium text-emerald-700"; stEl.textContent = msg; }
+        showToast(msg);
+        loadDashboard();
+      } catch (err) {
+        const msg = err.message || "Failed to apply bulk discount.";
+        if (stEl) { stEl.className = "text-xs font-medium text-rose-600"; stEl.textContent = msg; }
+        showToast(msg);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Apply Discount"; }
+      }
+    }
+
+    document.getElementById("applyBulkDiscBtn")?.addEventListener("click", () => runBulkDiscount());
+    document.getElementById("clearBulkDiscBtn")?.addEventListener("click", () => runBulkDiscount(0));
 
     document.getElementById("bulkImportBtn")?.addEventListener("click", async () => {
       const fInp = document.getElementById("bulkProdFileInput");
