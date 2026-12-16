@@ -1913,8 +1913,9 @@ app.get("/api/health", (req, res) => {
 // Public Frontend Design Config
 app.get("/api/site-config", (req, res) => {
   const cfg = readJson(SITE_CONFIG_FILE, {});
-  const wa = String(getSettings().WA_BOT_NUMBER || getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
-  const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
+  const s = getSettings();
+  const wa = String(s.WA_BOT_NUMBER || s.FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
+  const waFloatingMsg = String(s.WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
   res.json({
     ...cfg,
     whatsappNumber: wa,
