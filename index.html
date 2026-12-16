@@ -76,7 +76,6 @@
           <a href="#routine" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
           <a href="#authenticity" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
           <a href="#contact" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
-          <button type="button" class="open-auth-proof-btn hover:text-[#1F1D1A] transition-colors font-semibold text-[#2F5241]">🛡️ Authenticity Proof</button>
           <button type="button" class="open-track-order-btn hover:text-[#1F1D1A] transition-colors">Track Order</button>
         </nav>
 
@@ -105,7 +104,6 @@
         <a href="#routine" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
         <a href="#authenticity" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
         <a href="#contact" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
-        <button type="button" class="open-auth-proof-btn shrink-0 hover:text-[#1F1D1A] transition-colors font-semibold text-[#2F5241]">🛡️ Authenticity Proof</button>
         <button type="button" class="open-track-order-btn shrink-0 hover:text-[#1F1D1A] transition-colors">Track Order</button>
       </nav>
     </div>
@@ -275,20 +273,22 @@
           </div>
 
           <!-- Action Buttons -->
-          <div class="pt-5 border-t border-[#EADFD2] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div class="inline-flex items-center justify-between sm:justify-center gap-4 px-4 py-2.5 rounded-full border border-[#D8C9B8] bg-[#FCF9F5]">
-              <button id="pdQtyMinus" type="button" class="w-8 h-8 rounded-full hover:bg-[#EFE2D5] text-base font-bold text-[#171311] flex items-center justify-center">-</button>
-              <span id="pdQtyVal" class="text-base font-bold text-[#171311] min-w-[1.5rem] text-center">1</span>
-              <button id="pdQtyPlus" type="button" class="w-8 h-8 rounded-full hover:bg-[#EFE2D5] text-base font-bold text-[#171311] flex items-center justify-center">+</button>
+          <div class="pt-5 border-t border-[#EADFD2] flex flex-wrap items-center gap-2.5">
+            <div class="inline-flex items-center justify-center gap-3 px-3.5 py-2 rounded-full border border-[#D8C9B8] bg-[#FCF9F5]">
+              <button id="pdQtyMinus" type="button" class="w-7 h-7 rounded-full hover:bg-[#EFE2D5] text-base font-bold text-[#171311] flex items-center justify-center">-</button>
+              <span id="pdQtyVal" class="text-sm font-bold text-[#171311] min-w-[1.25rem] text-center">1</span>
+              <button id="pdQtyPlus" type="button" class="w-7 h-7 rounded-full hover:bg-[#EFE2D5] text-base font-bold text-[#171311] flex items-center justify-center">+</button>
             </div>
-            <button id="pdAddBtn" type="button" class="flex-1 bg-[#171311] text-white py-3.5 px-6 rounded-full text-sm font-bold hover:bg-[#2E2723] shadow-md transition-all">
+            <button id="pdAddBtn" type="button" class="flex-1 min-w-[130px] bg-[#171311] text-white py-3 px-4 rounded-full text-xs sm:text-sm font-bold hover:bg-[#2E2723] shadow-md transition-all whitespace-nowrap">
               Add to Bag
             </button>
-            <button id="pdBuyNowBtn" type="button" class="flex-1 bg-gradient-to-r from-[#B8533E] to-[#9B3F2C] text-white py-3.5 px-6 rounded-full text-sm font-bold hover:opacity-95 shadow-md transition-all">
+            <button id="pdBuyNowBtn" type="button" class="flex-1 min-w-[130px] bg-gradient-to-r from-[#B8533E] to-[#9B3F2C] text-white py-3 px-4 rounded-full text-xs sm:text-sm font-bold hover:opacity-95 shadow-md transition-all whitespace-nowrap">
               Order Now
             </button>
-            <button id="pdWishlistBtn" type="button" title="Save to Wishlist" class="px-4 py-3.5 rounded-full border border-[#D8C9B8] bg-[#FCF9F5] hover:bg-rose-50 text-sm font-bold text-[#171311] transition-all">🤍</button>
-            <button id="pdCompareBtn" type="button" class="px-3.5 py-2.5 rounded-full border border-[#DFD5C3] text-xs font-semibold hover:bg-[#FAF7F2] transition whitespace-nowrap">⚖️ Compare</button>
+            <div class="flex items-center gap-2">
+              <button id="pdWishlistBtn" type="button" title="Save to Wishlist" class="px-3.5 py-2.5 rounded-full border border-[#D8C9B8] bg-[#FCF9F5] hover:bg-rose-50 text-sm font-bold text-[#171311] transition-all">🤍</button>
+              <button id="pdCompareBtn" type="button" class="px-3 py-2.5 rounded-full border border-[#DFD5C3] text-xs font-semibold hover:bg-[#FAF7F2] transition whitespace-nowrap">⚖️ Compare</button>
+            </div>
           </div>
 
           <!-- Back-in-Stock Notify Box (shown when Sold Out) -->
@@ -404,13 +404,13 @@
         <button id="openRoutineBuilderBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#2F5241] text-white text-xs font-semibold hover:bg-[#233F32] transition whitespace-nowrap">Build Routine (<span class="rb-pct-num">5</span>% Off)</button>
       </div>
       <div id="concernPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-4 mb-5">
-        <button type="button" data-concern="All" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-[#EFE5D8] text-[#1F1D1A] border-[#D8C9B8]">সব সমস্যা (All Concerns)</button>
-        <button type="button" data-concern="acne" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">ব্রণ / Acne</button>
-        <button type="button" data-concern="spot" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">দাগ ও মেছতা</button>
-        <button type="button" data-concern="oily" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">তৈলাক্ত ত্বক</button>
-        <button type="button" data-concern="dry" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">শুষ্ক ত্বক</button>
-        <button type="button" data-concern="sensitive" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">সেনসিটিভ ত্বক</button>
-        <button type="button" data-concern="sun" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">সান প্রোটেকশন</button>
+        <button type="button" data-concern="All" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-[#EFE5D8] text-[#1F1D1A] border-[#D8C9B8]">All Concerns</button>
+        <button type="button" data-concern="acne" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Acne &amp; Pores</button>
+        <button type="button" data-concern="spot" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Dark Spots &amp; Glow</button>
+        <button type="button" data-concern="oily" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Oily Skin</button>
+        <button type="button" data-concern="dry" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Dry Skin</button>
+        <button type="button" data-concern="sensitive" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Sensitive Skin</button>
+        <button type="button" data-concern="sun" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">Sun Protection</button>
         <button type="button" id="wishlistFilterBtn" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100">❤️ Wishlist (<span id="wishlistCountBadge">0</span>)</button>
       </div>
 
@@ -595,6 +595,12 @@
           <h3 class="font-semibold text-[#1F1D1A] text-sm" data-i18n="edge_4_t">Fast Nationwide COD</h3>
           <p class="text-xs text-[#463E38] mt-2 leading-relaxed" data-i18n="edge_4_d">Inside Dhaka ৳70 (24–48h) and Outside Dhaka ৳130 (3–5 days) via trusted courier partners.</p>
         </div>
+      </div>
+    
+      <div class="mt-6 text-center">
+        <button type="button" class="open-auth-proof-btn inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#2F5241] text-white text-xs sm:text-sm font-semibold shadow-md hover:bg-[#233F32] transition">
+          <span>🛡️ Watch Authenticity Proof (Photos &amp; Videos)</span>
+        </button>
       </div>
     </section>
 
@@ -1796,6 +1802,7 @@
       });
     }
 
+    window.addToCart = addToCart;
     function addToCart(id) {
       const prod = PRODUCTS.find(p => p.id === id);
       if (!prod) return;
@@ -2580,7 +2587,7 @@
 
     document.addEventListener("DOMContentLoaded", async () => {
       if (Array.isArray(window.__INITIAL_PRODUCTS__)) {
-        PRODUCTS = window.__INITIAL_PRODUCTS__;
+        PRODUCTS = window.__INITIAL_PRODUCTS__; window.allProducts = PRODUCTS;
       }
       if (window.__INITIAL_SITE_CONFIG__ && typeof window.__INITIAL_SITE_CONFIG__ === "object") {
         applySiteTextConfig(window.__INITIAL_SITE_CONFIG__);
@@ -2601,7 +2608,7 @@
           if (pRes.ok) {
             const pData = await pRes.json();
             if (Array.isArray(pData)) {
-              PRODUCTS = pData;
+              PRODUCTS = pData; window.allProducts = PRODUCTS;
               if (typeof renderProducts === "function") renderProducts();
               if (typeof renderCart === "function") renderCart();
               if (typeof renderRoutine === "function") renderRoutine();
@@ -4366,7 +4373,7 @@
     }
 
     function getAllStoreProducts() {
-      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+      return (Array.isArray(window.allProducts) && window.allProducts.length) ? window.allProducts : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
     }
 
     function renderCompareBar() {
@@ -4720,7 +4727,7 @@
     // 3. Custom 3-Step Routine Bundle Builder
     const rbModal = document.getElementById("routineBuilderModal");
     function getProds() {
-      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+      return (Array.isArray(window.allProducts) && window.allProducts.length) ? window.allProducts : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
     }
     function effPrice(p) {
       return (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price || 0);
@@ -4836,7 +4843,7 @@
       return clean(brand) + "::" + clean(name);
     }
     function getProds() {
-      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+      return (Array.isArray(window.allProducts) && window.allProducts.length) ? window.allProducts : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
     }
     function effPrice(p) {
       return (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price || 0);
