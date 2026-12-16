@@ -1321,6 +1321,20 @@
           </form>
           <div id="authProofAdminList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </div>
+
+        <div class="pt-5 border-t border-[#E6DEC8] space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-sm text-[#1F1D1A]">❓ FAQ Manager (ওয়েবসাইটের প্রশ্ন ও উত্তর)</h3>
+              <p class="text-[11px] text-[#645E56]">এখান থেকে যেকোনো প্রশ্ন-উত্তর এডিট, যোগ বা ডিলিট করলে ওয়েবসাইট ও গুগল FAQ স্কিমা আপডেট হবে</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="addFaqRowBtn" type="button" class="px-3.5 py-1.5 rounded-full border border-[#DFD5C3] bg-[#FAF7F2] font-semibold hover:bg-[#EFE8D8]">+ Add FAQ</button>
+              <button id="saveFaqsBtn" type="button" class="px-4 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save FAQs</button>
+            </div>
+          </div>
+          <div id="faqAdminList" class="space-y-2.5"></div>
+        </div>
       </section>
 
       <!-- TAB: REPORTS & STOCK -->
@@ -7058,6 +7072,88 @@ ${typed}`)
 
     document.querySelector('[data-tab="designTab"]')?.addEventListener("click", () => setTimeout(loadAdminAuthProofs, 150));
     setTimeout(loadAdminAuthProofs, 1500);
+  })();
+  </script>
+
+  <script>
+  (function initV193FaqManager() {
+    const DEFAULT_FAQS = [
+      { q: "Are all Korean skincare products at Aureva 100% authentic?", a: "হ্যাঁ, Aureva Skincare-এর প্রতিটি প্রোডাক্ট ১০০% অরিজিনাল এবং সরাসরি অনুমোদিত কোরিয়ান সোর্স থেকে আনা। প্রতিটি প্রোডাক্টে ভেরিফায়েবল ব্যাচ কোড ও বারকোড থাকে—এবং Authenticity Proof থেকে আসল ছবি ও ভিডিও দেখতে পারবেন।" },
+      { q: "How long does delivery take across Bangladesh?", a: "ঢাকা মেট্রোর ভেতরে ২৪–৪৮ ঘণ্টার মধ্যে (৳৭০) এবং ঢাকার বাইরে সারাদেশে ২–৪ কর্মদিবসের মধ্যে (৳১৩০) ডেলিভারি করা হয়।" },
+      { q: "Is Cash on Delivery (COD) and Free Delivery available?", a: "জি, সারাদেশে Cash on Delivery এবং SSLCommerz (bKash, Nagad, Visa/Mastercard) অনলাইন পেমেন্ট সুবিধা রয়েছে। নির্ধারিত অর্ডার অ্যামাউন্টের ওপর ও প্রিপেইড অর্ডারে ফ্রি ডেলিভারি পাওয়া যায়।" },
+      { q: "Can I get a personalized skincare routine before ordering?", a: "অবশ্যই! আমাদের ফ্রি স্কিন কাউন্সেলিং অথবা শপ সেকশনের Build 3-Step Routine ব্যবহার করে আপনার ত্বকের ধরন অনুযায়ী রুটিন ও বান্ডেল ডিসকাউন্ট নিতে পারবেন।" }
+    ];
+    let faqsState = [];
+
+    function renderFaqRows() {
+      const box = document.getElementById("faqAdminList");
+      if (!box) return;
+      box.innerHTML = faqsState.length === 0
+        ? '<p class="text-[#645E56]">কোনো FAQ নেই। + Add FAQ ক্লিক করে যোগ করুন।</p>'
+        : faqsState.map((item, idx) => `
+          <div class="p-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF7F2] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#6E563B]">FAQ #${idx + 1}</span>
+              <button type="button" data-del-faq="${idx}" class="px-2.5 py-0.5 rounded bg-rose-600 text-white text-[11px] hover:bg-rose-700">Delete</button>
+            </div>
+            <input type="text" data-faq-q="${idx}" value="${String(item.q || "").replace(/"/g, "&quot;")}" placeholder="Question..." class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white font-semibold" />
+            <textarea rows="2" data-faq-a="${idx}" placeholder="Answer..." class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">${String(item.a || "").replace(/</g, "&lt;")}</textarea>
+          </div>
+        `).join("");
+
+      box.querySelectorAll("[data-faq-q]").forEach(el => {
+        el.addEventListener("input", () => { faqsState[Number(el.dataset.faqQ)].q = el.value; });
+      });
+      box.querySelectorAll("[data-faq-a]").forEach(el => {
+        el.addEventListener("input", () => { faqsState[Number(el.dataset.faqA)].a = el.value; });
+      });
+      box.querySelectorAll("[data-del-faq]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          faqsState.splice(Number(btn.dataset.delFaq), 1);
+          renderFaqRows();
+        });
+      });
+    }
+
+    async function loadFaqsAdmin() {
+      try {
+        const r = await fetch("/api/site-config");
+        const cfg = await r.json();
+        faqsState = (Array.isArray(cfg?.faqs) && cfg.faqs.length) ? cfg.faqs.map(x => ({ q: x.q || "", a: x.a || "" })) : DEFAULT_FAQS.map(x => ({ ...x }));
+      } catch {
+        faqsState = DEFAULT_FAQS.map(x => ({ ...x }));
+      }
+      renderFaqRows();
+    }
+
+    document.getElementById("addFaqRowBtn")?.addEventListener("click", () => {
+      faqsState.push({ q: "", a: "" });
+      renderFaqRows();
+    });
+
+    document.getElementById("saveFaqsBtn")?.addEventListener("click", async () => {
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      const cleaned = faqsState.map(x => ({ q: String(x.q || "").trim(), a: String(x.a || "").trim() })).filter(x => x.q && x.a);
+      const btn = document.getElementById("saveFaqsBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      try {
+        const r = await fetch(`/api/site-config?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ faqs: cleaned })
+        });
+        if (r.ok) {
+          faqsState = cleaned;
+          renderFaqRows();
+          if (typeof showToast === "function") showToast("FAQs Saved!");
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Save FAQs"; }
+      }
+    });
+
+    document.querySelector('[data-tab="designTab"]')?.addEventListener("click", () => setTimeout(loadFaqsAdmin, 150));
+    setTimeout(loadFaqsAdmin, 1500);
   })();
   </script>
 </body>

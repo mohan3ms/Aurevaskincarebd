@@ -445,32 +445,25 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
       }
     ]
   };
+const DEFAULT_FAQS = [
+  { q: "Are all Korean skincare products at Aureva 100% authentic?", a: "হ্যাঁ, Aureva Skincare-এর প্রতিটি প্রোডাক্ট ১০০% অরিজিনাল এবং সরাসরি অনুমোদিত কোরিয়ান সোর্স থেকে আনা। প্রতিটি প্রোডাক্টে ভেরিফায়েবল ব্যাচ কোড ও বারকোড থাকে—এবং Authenticity Proof থেকে আসল ছবি ও ভিডিও দেখতে পারবেন।" },
+  { q: "How long does delivery take across Bangladesh?", a: "ঢাকা মেট্রোর ভেতরে ২৪–৪৮ ঘণ্টার মধ্যে (৳৭০) এবং ঢাকার বাইরে সারাদেশে ২–৪ কর্মদিবসের মধ্যে (৳১৩০) ডেলিভারি করা হয়।" },
+  { q: "Is Cash on Delivery (COD) and Free Delivery available?", a: "জি, সারাদেশে Cash on Delivery এবং SSLCommerz (bKash, Nagad, Visa/Mastercard) অনলাইন পেমেন্ট সুবিধা রয়েছে। নির্ধারিত অর্ডার অ্যামাউন্টের ওপর ও প্রিপেইড অর্ডারে ফ্রি ডেলিভারি পাওয়া যায়।" },
+  { q: "Can I get a personalized skincare routine before ordering?", a: "অবশ্যই! আমাদের ফ্রি স্কিন কাউন্সেলিং অথবা শপ সেকশনের Build 3-Step Routine ব্যবহার করে আপনার ত্বকের ধরন অনুযায়ী রুটিন ও বান্ডেল ডিসকাউন্ট নিতে পারবেন।" }
+];
+
   if (!ogProd) {
-    schemaGraph["@graph"].push({
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
+    const activeFaqs = (Array.isArray(cfg?.faqs) && cfg.faqs.length) ? cfg.faqs : DEFAULT_FAQS;
+    if (activeFaqs.length) {
+      schemaGraph["@graph"].push({
+        "@type": "FAQPage",
+        "mainEntity": activeFaqs.filter(f => f && f.q && f.a).map(f => ({
           "@type": "Question",
-          "name": "Are all Korean skincare products at Aureva 100% authentic?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, every product at Aureva Skincare is 100% original and sourced directly from authorized Korean distributors with verifiable batch codes and barcodes." }
-        },
-        {
-          "@type": "Question",
-          "name": "How long does delivery take across Bangladesh?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Inside Dhaka Metro delivery takes 24 to 48 hours (৳70). Outside Dhaka delivery takes 2 to 4 business days (৳130)." }
-        },
-        {
-          "@type": "Question",
-          "name": "Is Cash on Delivery (COD) and Free Delivery available?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Cash on Delivery and online payment via SSLCommerz (bKash, Nagad, Cards) are available nationwide. Free delivery applies on qualifying orders and prepaid SSLCommerz orders." }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I get a personalized skincare routine before ordering?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Aureva offers free 1-on-1 skin counseling and a 3-Step Routine Builder with bundle discounts." }
-        }
-      ]
-    });
+          "name": String(f.q).trim(),
+          "acceptedAnswer": { "@type": "Answer", "text": String(f.a).trim() }
+        }))
+      });
+    }
   }
   if (ogProd) {
     const allRevs = readJson(REVIEWS_FILE, []).filter(r => r.productId === ogProd.id);

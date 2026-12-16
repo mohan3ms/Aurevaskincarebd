@@ -610,7 +610,7 @@
         <span class="text-xs font-semibold uppercase tracking-[0.2em] text-[#6E563B]">FAQ</span>
         <h2 class="font-serif-editorial text-2xl sm:text-3xl font-semibold text-[#1F1D1A] mt-1">Frequently Asked Questions</h2>
       </div>
-      <div class="space-y-2.5 text-xs sm:text-sm">
+      <div id="faqList" class="space-y-2.5 text-xs sm:text-sm">
         <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4" open>
           <summary class="font-semibold text-[#171311] cursor-pointer">Are all Korean skincare products at Aureva 100% authentic?</summary>
           <p class="text-[#463E38] mt-2 leading-relaxed">হ্যাঁ, Aureva Skincare-এর প্রতিটি প্রোডাক্ট ১০০% অরিজিনাল এবং সরাসরি অনুমোদিত কোরিয়ান সোর্স থেকে আনা। প্রতিটি প্রোডাক্টে ভেরিফায়েবল ব্যাচ কোড ও বারকোড থাকে—এবং টপ মেনুর <strong>Authenticity Proof</strong> থেকে আসল ছবি ও ভিডিও দেখতে পারবেন।</p>
@@ -5043,6 +5043,23 @@
       return false;
     };
     if (!tryOpen()) setTimeout(tryOpen, 400);
+  })();
+  </script>
+
+  <script>
+  (function initV193DynamicFaqs() {
+    function renderFaqs(list) {
+      const box = document.getElementById("faqList");
+      if (!box || !Array.isArray(list) || !list.length) return;
+      box.innerHTML = list.filter(f => f && f.q && f.a).map((f, i) => `
+        <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4" ${i === 0 ? "open" : ""}>
+          <summary class="font-semibold text-[#171311] cursor-pointer">${String(f.q).replace(/</g, "&lt;")}</summary>
+          <p class="text-[#463E38] mt-2 leading-relaxed">${String(f.a).replace(/</g, "&lt;")}</p>
+        </details>
+      `).join("");
+    }
+    const initCfg = window.__INITIAL_SITE_CONFIG__;
+    if (Array.isArray(initCfg?.faqs) && initCfg.faqs.length) renderFaqs(initCfg.faqs);
   })();
   </script>
 </body>
