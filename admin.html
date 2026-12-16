@@ -2660,19 +2660,24 @@
 
     async function loadDashboard() {
       try {
+        const safeFetch = (url, opts) => fetch(url, opts).catch(() => null);
         const [healthRes, ordersRes, consultsRes, settingsRes, productsRes, siteCfgRes, reportsRes, couponsRes, customersRes, visitorsRes, abandonedRes] = await Promise.all([
-          fetch("/api/health"),
-          fetch(`/api/orders?key=${encodeURIComponent(adminKey)}&_t=${Date.now()}`, { cache: "no-store" }),
-          fetch(`/api/consultations?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/products?full=1&_t=${Date.now()}`, { cache: "no-store" }),
-          fetch("/api/site-config"),
-          fetch(`/api/reports/summary?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/coupons?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/customers?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/visitors/summary?key=${encodeURIComponent(adminKey)}`),
-          fetch(`/api/abandoned-carts?key=${encodeURIComponent(adminKey)}`)
+          safeFetch("/api/health"),
+          safeFetch(`/api/orders?key=${encodeURIComponent(adminKey)}&_t=${Date.now()}`, { cache: "no-store" }),
+          safeFetch(`/api/consultations?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/settings?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/products?full=1&_t=${Date.now()}`, { cache: "no-store" }),
+          safeFetch("/api/site-config"),
+          safeFetch(`/api/reports/summary?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/coupons?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/customers?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/visitors/summary?key=${encodeURIComponent(adminKey)}`),
+          safeFetch(`/api/abandoned-carts?key=${encodeURIComponent(adminKey)}`)
         ]);
+        if (!ordersRes) {
+          showToast("Server is starting up or unreachable. Retrying...");
+          return false;
+        }
 
         if (!ordersRes.ok) {
           showToast("Invalid Admin Password.");
@@ -2687,23 +2692,24 @@
         document.getElementById("loginScreen").classList.add("hidden");
         document.getElementById("panelApp").classList.remove("hidden");
 
-        const health = await healthRes.json();
-        const orders = await ordersRes.json();
+        const safeJson = async (r, fb) => { try { return r && r.ok ? await r.json() : fb; } catch { return fb; } };
+        const health = await safeJson(healthRes, { mode: "SANDBOX", couriersConfigured: {} });
+        const orders = await safeJson(ordersRes, []);
         window.__adminAllOrders = Array.isArray(orders) ? orders : [];
-        checkUnseenOrders(window.__adminAllOrders, false);
-        const consults = await consultsRes.json();
-        const settings = await settingsRes.json();
-        const products = await productsRes.json();
+        try { checkUnseenOrders(window.__adminAllOrders, false); } catch (e) { console.error(e); }
+        const consults = await safeJson(consultsRes, []);
+        const settings = await safeJson(settingsRes, {});
+        const products = await safeJson(productsRes, []);
         window.__adminAllProducts = Array.isArray(products) ? products : [];
-        const siteCfg = await siteCfgRes.json();
-        const reportData = reportsRes.ok ? await reportsRes.json() : null;
-        const coupons = couponsRes.ok ? await couponsRes.json() : [];
-        const customers = customersRes.ok ? await customersRes.json() : [];
-        const visitorsData = visitorsRes && visitorsRes.ok ? await visitorsRes.json() : null;
-        const abandonedData = abandonedRes && abandonedRes.ok ? await abandonedRes.json() : [];
+        const siteCfg = await safeJson(siteCfgRes, {});
+        const reportData = await safeJson(reportsRes, null);
+        const coupons = await safeJson(couponsRes, []);
+        const customers = await safeJson(customersRes, []);
+        const visitorsData = await safeJson(visitorsRes, null);
+        const abandonedData = await safeJson(abandonedRes, []);
         window.__adminAbandoned = abandonedData;
-        renderFollowupsTab();
-        if (visitorsData) renderVisitorsTab(visitorsData);
+        try { renderFollowupsTab(); } catch (e) { console.error(e); }
+        try { if (visitorsData) renderVisitorsTab(visitorsData); } catch (e) { console.error(e); }
         const gaInp = document.getElementById("gaMeasurementIdInput");
         if (gaInp && settings?.GA_MEASUREMENT_ID) gaInp.value = settings.GA_MEASUREMENT_ID;
         if (document.getElementById("fuSenderWa")) document.getElementById("fuSenderWa").value = settings?.FOLLOWUP_WHATSAPP || "";
@@ -3214,8 +3220,9 @@ ${typed}`)
           if (input) input.value = String(v || "");
         });
         return true;
-      } catch {
-        showToast("Could not connect to server.");
+      } catch (err) {
+        console.error("loadDashboard error:", err);
+        showToast("Panel error: " + (err?.message || "Could not connect to server."));
         return false;
       }
     }
