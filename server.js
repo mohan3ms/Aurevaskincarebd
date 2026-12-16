@@ -44,6 +44,7 @@ const STOCK_ALERTS_FILE = path.join(DATA_DIR, "stock-alerts.json");
 const QA_FILE = path.join(DATA_DIR, "product-qa.json");
 const BLOCKED_PHONES_FILE = path.join(DATA_DIR, "blocked-phones.json");
 const AUTH_PROOFS_FILE = path.join(DATA_DIR, "auth-proofs.json");
+const LOYALTY_FILE = path.join(DATA_DIR, "loyalty-points.json");
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -88,7 +89,8 @@ const REDIS_MAP = {
   [STOCK_ALERTS_FILE]: "aureva:stock_alerts",
   [QA_FILE]: "aureva:product_qa",
   [BLOCKED_PHONES_FILE]: "aureva:blocked_phones",
-  [AUTH_PROOFS_FILE]: "aureva:auth_proofs"
+  [AUTH_PROOFS_FILE]: "aureva:auth_proofs",
+  [LOYALTY_FILE]: "aureva:loyalty_points"
 };
 
 function hasUpstash() {
@@ -1917,9 +1919,9 @@ app.get("/api/site-config", (req, res) => {
     ...cfg,
     whatsappNumber: wa,
     whatsappFloatingMsg: waFloatingMsg,
-    freeDeliveryThreshold: Math.max(0, Number(s.FREE_DELIVERY_THRESHOLD ?? 2500)),
+    freeDeliveryThreshold: (s.FREE_DELIVERY_THRESHOLD === "" || s.FREE_DELIVERY_THRESHOLD === undefined || s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(s.FREE_DELIVERY_THRESHOLD) || 0),
     prepaidFreeDelivery: String(s.PREPAID_FREE_DELIVERY ?? "true").toLowerCase() !== "false",
-    routineBundleDiscountPercent: Math.max(0, Math.min(80, Number(s.ROUTINE_BUNDLE_DISCOUNT_PERCENT ?? 5))),
+    routineBundleDiscountPercent: (s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0)),
     codAdvanceMode: String(s.COD_ADVANCE_MODE || "none").toLowerCase(),
     codAdvanceFixedAmount: Math.max(0, Number(s.COD_ADVANCE_FIXED_AMOUNT ?? 100))
   });
@@ -2499,6 +2501,8 @@ app.delete("/api/orders/:orderRef", (req, res) => {
   const targetUpper = targetRef.toUpperCase();
   RECENTLY_DELETED_ORDER_REFS.set(targetUpper, Date.now());
   const before = readJson(ORDERS_FILE, []);
+  const targetOrder = before.find(o => String(o.orderRef || "").trim().toUpperCase() === targetUpper);
+  if (targetOrder) reverseOrderLoyaltyPoints(targetOrder, "ORDER_DELETED");
   const orders = before.filter(o => String(o.orderRef || "").trim().toUpperCase() !== targetUpper);
   writeJson(ORDERS_FILE, orders);
   pushToGoogleSheet("ORDER_DELETE", { orderRef: targetRef });
@@ -2513,6 +2517,11 @@ app.post("/api/orders/bulk-delete", (req, res) => {
   const nowMs = Date.now();
   refsUpper.forEach(r => RECENTLY_DELETED_ORDER_REFS.set(r, nowMs));
   const before = readJson(ORDERS_FILE, []);
+  before.forEach(o => {
+    if (refsUpper.has(String(o.orderRef || "").trim().toUpperCase())) {
+      reverseOrderLoyaltyPoints(o, "ORDER_DELETED");
+    }
+  });
   const orders = before.filter(o => !refsUpper.has(String(o.orderRef || "").trim().toUpperCase()));
   writeJson(ORDERS_FILE, orders);
   rawRefs.forEach(r => { if (String(r || "").trim()) pushToGoogleSheet("ORDER_DELETE", { orderRef: String(r).trim() }); });
@@ -3148,7 +3157,7 @@ app.get("/api/customers/orders", async (req, res) => {
       if (tr && tr.status) {
         o.courier.status = tr.status;
         if (isDeliveredStatus(tr.status)) o.deliveryStatus = "DELIVERED";
-        else if (isCancelledOrReturnedStatus(tr.status)) o.deliveryStatus = "CANCELLED";
+        else if (isCancelledOrReturnedStatus(tr.status)) { o.deliveryStatus = "CANCELLED"; reverseOrderLoyaltyPoints(o, "COURIER_CANCELLED"); }
         changed = true;
       }
     } catch {}
@@ -3218,6 +3227,115 @@ app.get("/api/reviews", (req, res) => {
   res.json({ reviews: list.slice(0, 100), ratings });
 });
 
+
+function normalizeLoyaltyPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("8801") && digits.length >= 13) return "0" + digits.slice(3, 13);
+  if (digits.startsWith("01") && digits.length >= 11) return digits.slice(0, 11);
+  if (digits.startsWith("1") && digits.length === 10) return "0" + digits;
+  return digits.length >= 10 ? digits : "";
+}
+
+function getLoyaltyMap() {
+  const data = readJson(LOYALTY_FILE, {});
+  return (data && typeof data === "object" && !Array.isArray(data)) ? data : {};
+}
+
+function getLoyaltyAccount(phone) {
+  const norm = normalizeLoyaltyPhone(phone);
+  if (!norm) return { phone: "", points: 0, totalEarned: 0, totalRedeemed: 0, reviewedProducts: [], history: [] };
+  const map = getLoyaltyMap();
+  const rec = map[norm] || {};
+  return {
+    phone: norm,
+    points: Math.max(0, Math.floor(Number(rec.points) || 0)),
+    totalEarned: Math.max(0, Math.floor(Number(rec.totalEarned) || 0)),
+    totalRedeemed: Math.max(0, Math.floor(Number(rec.totalRedeemed) || 0)),
+    reviewedProducts: Array.isArray(rec.reviewedProducts) ? rec.reviewedProducts : [],
+    history: Array.isArray(rec.history) ? rec.history : []
+  };
+}
+
+function addLoyaltyPoints(phone, delta, reason, ref = "", extra = {}) {
+  const norm = normalizeLoyaltyPhone(phone);
+  const d = Math.trunc(Number(delta) || 0);
+  if (!norm || d === 0) return getLoyaltyAccount(phone);
+  const map = getLoyaltyMap();
+  const cur = map[norm] || { phone: norm, points: 0, totalEarned: 0, totalRedeemed: 0, reviewedProducts: [], history: [] };
+  const nextPts = Math.max(0, Math.floor(Number(cur.points) || 0) + d);
+  cur.points = nextPts;
+  if (extra.isReversal) {
+    if (d < 0) cur.totalEarned = Math.max(0, Math.floor(Number(cur.totalEarned) || 0) - Math.abs(d));
+    if (d > 0) cur.totalRedeemed = Math.max(0, Math.floor(Number(cur.totalRedeemed) || 0) - d);
+  } else {
+    if (d > 0) cur.totalEarned = Math.floor(Number(cur.totalEarned) || 0) + d;
+    if (d < 0) cur.totalRedeemed = Math.floor(Number(cur.totalRedeemed) || 0) + Math.abs(d);
+  }
+  if (extra.reviewedProductId) {
+    const rp = Array.isArray(cur.reviewedProducts) ? cur.reviewedProducts : [];
+    if (!rp.includes(extra.reviewedProductId)) rp.push(extra.reviewedProductId);
+    cur.reviewedProducts = rp;
+  }
+  const hist = Array.isArray(cur.history) ? cur.history : [];
+  hist.unshift({ delta: d, reason: String(reason || ""), ref: String(ref || ""), at: new Date().toISOString() });
+  if (hist.length > 40) hist.length = 40;
+  cur.history = hist;
+  cur.updatedAt = new Date().toISOString();
+  map[norm] = cur;
+  writeJson(LOYALTY_FILE, map);
+  return cur;
+}
+
+function reverseOrderLoyaltyPoints(order, reason = "ORDER_CANCELLED") {
+  if (!order || !order.customer?.phone) return false;
+  let changed = false;
+  const earned = Math.max(0, Math.floor(Number(order.loyaltyPointsEarned) || 0));
+  if (earned > 0 && order.loyaltyPointsPending !== true && !order.loyaltyEarnedReversed) {
+    addLoyaltyPoints(order.customer.phone, -earned, `${reason}_EARN_REVERSAL`, order.orderRef || "", { isReversal: true });
+    order.loyaltyEarnedReversed = true;
+    changed = true;
+  } else if (order.loyaltyPointsPending === true && !order.loyaltyEarnedReversed) {
+    order.loyaltyEarnedReversed = true;
+    changed = true;
+  }
+  const used = Math.max(0, Math.floor(Number(order.loyaltyPointsUsed) || 0));
+  if (used > 0 && !order.loyaltyRefunded) {
+    addLoyaltyPoints(order.customer.phone, used, `${reason}_REDEEM_REFUND`, order.orderRef || "", { isReversal: true });
+    order.loyaltyRefunded = true;
+    changed = true;
+  }
+  return changed;
+}
+
+app.get("/api/loyalty/balance", (req, res) => {
+  const acc = getLoyaltyAccount(req.query.phone || "");
+  res.json({
+    ok: true,
+    phone: acc.phone,
+    points: acc.points,
+    totalEarned: acc.totalEarned,
+    totalRedeemed: acc.totalRedeemed,
+    minRedeem: 1,
+    pointValueBdt: 1,
+    history: acc.history.slice(0, 5)
+  });
+});
+
+app.get("/api/admin/loyalty", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const list = Object.values(getLoyaltyMap()).sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0));
+  res.json({ ok: true, accounts: list });
+});
+
+app.post("/api/admin/loyalty/adjust", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { phone, delta, reason } = req.body || {};
+  const acc = addLoyaltyPoints(phone, delta, reason || "Admin Adjustment", "ADMIN");
+  res.json({ ok: true, account: acc });
+});
+
 app.post("/api/reviews", (req, res) => {
   const { productId, name, phone, rating, comment } = req.body || {};
   const pid = String(productId || "").trim();
@@ -3246,7 +3364,19 @@ app.post("/api/reviews", (req, res) => {
   list.unshift(rec);
   if (list.length > 500) list.length = 500;
   writeJson(REVIEWS_FILE, list);
-  res.json({ ok: true, review: rec });
+  let loyaltyPointsEarned = 0;
+  let loyaltyBalance = 0;
+  if (normPh) {
+    const acc = getLoyaltyAccount(normPh);
+    if (!acc.reviewedProducts.includes(pid)) {
+      const updatedAcc = addLoyaltyPoints(normPh, 1, "Product Review Reward", pid, { reviewedProductId: pid });
+      loyaltyPointsEarned = 1;
+      loyaltyBalance = updatedAcc.points;
+    } else {
+      loyaltyBalance = acc.points;
+    }
+  }
+  res.json({ ok: true, review: rec, loyaltyPointsEarned, loyaltyBalance });
 });
 
 app.delete("/api/reviews/:id", (req, res) => {
@@ -3650,6 +3780,9 @@ app.post("/api/orders/:orderRef/delivery-status", (req, res) => {
   orders[idx].deliveryStatus = nextStatus;
   if (nextStatus === "DELIVERED" && !orders[idx].deliveredAt) orders[idx].deliveredAt = new Date().toISOString();
   if (orders[idx].courier) orders[idx].courier.status = nextStatus === "DELIVERED" ? "delivered" : nextStatus.toLowerCase();
+  if (nextStatus === "CANCELLED" || nextStatus === "RETURNED") {
+    reverseOrderLoyaltyPoints(orders[idx], `ORDER_${nextStatus}`);
+  }
   if ((nextStatus === "CANCELLED" || nextStatus === "RETURNED") && !orders[idx].stockRestored && orders[idx].stockDeducted !== false && Array.isArray(orders[idx].items)) {
     const prods = getProducts();
     let changed = false;
@@ -3709,6 +3842,7 @@ async function runCourierAutoSync(force = false) {
           pushToGoogleSheet("ORDER_STATUS_UPDATE", { orderRef: orders[i].orderRef, deliveryStatus: "ডেলিভার্ড & পেইড", tracking: `${orders[i].courier.provider || ""}: ${orders[i].courier.trackingCode}` });
         } else if (/cancel|return/i.test(String(live))) {
           orders[i].deliveryStatus = "CANCELLED";
+          reverseOrderLoyaltyPoints(orders[i], "COURIER_CANCELLED");
           newlyCancelled++;
           dirty = true;
           if (!orders[i].stockRestored && Array.isArray(orders[i].items)) {
@@ -3876,13 +4010,25 @@ app.get("/api/reports/summary", (req, res) => {
 
 // Cash on Delivery Order + Auto Courier Booking
 app.post("/api/orders/cod", async (req, res) => {
-  const { orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, utmSource, utmMedium, utmCampaign, utmContent, sourceLabel } = req.body || {};
+  const { orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, redeemPoints, total, utmSource, utmMedium, utmCampaign, utmContent, sourceLabel } = req.body || {};
   if (isPhoneBlocked(phone)) return res.status(403).json({ status: "error", message: "দুঃখিত, এই নম্বর থেকে অর্ডার গ্রহণ করা সম্ভব হচ্ছে না।" });
   if (!name || !phone || !address || !total) {
     return res.status(400).json({ status: "error", message: "Missing required order fields." });
   }
 
   const finalRef = getNextSequentialOrderRef("ORD");
+  const subNum = Math.max(0, Number(subtotal) || 0);
+  const baseDiscNum = Math.max(0, Number(discount) || 0);
+  const delivNum = Math.max(0, Number(deliveryCharge) || 0);
+  const availPts = getLoyaltyAccount(phone).points;
+  const reqRedeem = Math.max(0, Math.floor(Number(redeemPoints) || 0));
+  const redeemedPts = (availPts >= 1 && reqRedeem >= 1) ? Math.min(availPts, reqRedeem, Math.max(0, subNum - baseDiscNum + delivNum)) : 0;
+  if (redeemedPts >= 1) addLoyaltyPoints(phone, -redeemedPts, "Redeemed on Order", finalRef);
+  const finalDiscount = baseDiscNum + redeemedPts;
+  const finalTotal = Math.max(0, subNum - finalDiscount + delivNum);
+  const earnedPts = Math.floor(Math.max(0, subNum - finalDiscount) / 100);
+  if (earnedPts > 0) addLoyaltyPoints(phone, earnedPts, "Purchase Reward (৳100 = 1 pt)", finalRef);
+
   const enrichedItems = enrichOrderItems(items, finalRef);
   const orders = readJson(ORDERS_FILE, []);
   const record = {
@@ -3895,11 +4041,14 @@ app.post("/api/orders/cod", async (req, res) => {
     address,
     items: enrichedItems,
     itemsSummary: itemsSummary || "",
-    subtotal: Number(subtotal) || 0,
-    deliveryCharge: Number(deliveryCharge) || 0,
+    subtotal: subNum,
+    deliveryCharge: delivNum,
     couponCode: couponCode || "",
-    discount: Number(discount) || 0,
-    total: Number(total) || 0,
+    discount: finalDiscount,
+    loyaltyPointsUsed: redeemedPts,
+    loyaltyPointsEarned: earnedPts,
+    loyaltyPointsAwarded: earnedPts > 0,
+    total: finalTotal,
     utmSource: String(utmSource || "").trim(),
     utmMedium: String(utmMedium || "").trim(),
     utmCampaign: String(utmCampaign || "").trim(),
@@ -3935,6 +4084,9 @@ app.post("/api/orders/cod", async (req, res) => {
   res.json({
     status: "success",
     orderRef: record.orderRef,
+    loyaltyPointsUsed: redeemedPts,
+    loyaltyPointsEarned: earnedPts,
+    loyaltyBalance: getLoyaltyAccount(phone).points,
     courierProvider: courierResult?.courier?.provider || null,
     trackingCode: courierResult?.courier?.trackingCode || null,
     consignmentId: courierResult?.courier?.consignmentId || null
@@ -3953,11 +4105,19 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
       });
     }
 
-    const { orderRef, name, phone, email, address, items, itemsSummary, total, isPartialCod, payNowAmount, deliveryCharge, subtotal, couponCode, discount } = req.body || {};
+    const { orderRef, name, phone, email, address, items, itemsSummary, total, isPartialCod, payNowAmount, deliveryCharge, subtotal, couponCode, discount, redeemPoints } = req.body || {};
     if (isPhoneBlocked(phone)) {
       return res.status(403).json({ status: "error", message: "দুঃখিত, এই নম্বর থেকে অর্ডার গ্রহণ করা সম্ভব হচ্ছে না।" });
     }
-    const numericTotal = Number(total) || 0;
+    const subNum = Math.max(0, Number(subtotal) || 0);
+    const baseDiscNum = Math.max(0, Number(discount) || 0);
+    const delivNum = Math.max(0, Number(deliveryCharge) || 0);
+    const availPts = getLoyaltyAccount(phone).points;
+    const reqRedeem = Math.max(0, Math.floor(Number(redeemPoints) || 0));
+    const redeemedPts = (availPts >= 1 && reqRedeem >= 1) ? Math.min(availPts, reqRedeem, Math.max(0, subNum - baseDiscNum + delivNum)) : 0;
+    const numericTotal = subNum > 0 ? Math.max(0, subNum - baseDiscNum - redeemedPts + delivNum) : (Number(total) || 0);
+    const finalDiscount = baseDiscNum + redeemedPts;
+    const pendingEarnPts = Math.floor(Math.max(0, subNum - finalDiscount) / 100);
     const partialFlag = Boolean(isPartialCod);
     const chargeAmount = partialFlag && Number(payNowAmount) > 0 && Number(payNowAmount) < numericTotal ? Number(payNowAmount) : numericTotal;
     if (!name || !phone || !address || numericTotal <= 0) {
@@ -4008,6 +4168,7 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
       });
     }
 
+    if (redeemedPts >= 1) addLoyaltyPoints(phone, -redeemedPts, "Redeemed on Online Order", safeOrderRef);
     const orders = readJson(ORDERS_FILE, []);
     orders.unshift({
       orderRef: safeOrderRef,
@@ -4017,10 +4178,13 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
       isPartialCod: partialFlag,
       advancePaid: partialFlag ? chargeAmount : 0,
       codDue: partialFlag ? Math.max(0, numericTotal - chargeAmount) : 0,
-      subtotal: Number(subtotal) || 0,
-      deliveryCharge: Number(deliveryCharge) || 0,
+      subtotal: subNum,
+      deliveryCharge: delivNum,
       couponCode: couponCode || "",
-      discount: Number(discount) || 0,
+      discount: finalDiscount,
+      loyaltyPointsUsed: redeemedPts,
+      loyaltyPointsPending: pendingEarnPts,
+      loyaltyPointsAwarded: false,
       name,
       phone,
       email: email || "",
@@ -4082,6 +4246,11 @@ async function validateAndCompleteOrder(valId, tranId) {
     orders[idx].cardType = valData.card_type || "";
     orders[idx].storeAmount = Number(valData.store_amount) || 0;
     orders[idx].paidAt = new Date().toISOString();
+    if (Number(orders[idx].loyaltyPointsPending) > 0 && !orders[idx].loyaltyPointsAwarded) {
+      addLoyaltyPoints(orders[idx].phone, orders[idx].loyaltyPointsPending, "Purchase Reward (৳100 = 1 pt)", orders[idx].orderRef);
+      orders[idx].loyaltyPointsEarned = orders[idx].loyaltyPointsPending;
+      orders[idx].loyaltyPointsAwarded = true;
+    }
     writeJson(ORDERS_FILE, orders);
     sendOrderConfirmationWhatsApp(orders[idx]).catch(() => {});
 
@@ -4122,6 +4291,10 @@ app.post("/api/sslcommerz/fail", (req, res) => {
     const idx = orders.findIndex(o => o.tranId === tran_id);
     if (idx !== -1 && orders[idx].paymentStatus !== "PAID") {
       orders[idx].paymentStatus = "FAILED";
+      if (Number(orders[idx].loyaltyPointsUsed) > 0 && !orders[idx].loyaltyRefunded) {
+        addLoyaltyPoints(orders[idx].phone, orders[idx].loyaltyPointsUsed, "Refunded (Payment Failed)", orders[idx].orderRef);
+        orders[idx].loyaltyRefunded = true;
+      }
       writeJson(ORDERS_FILE, orders);
     }
   }
@@ -4135,6 +4308,10 @@ app.post("/api/sslcommerz/cancel", (req, res) => {
     const idx = orders.findIndex(o => o.tranId === tran_id);
     if (idx !== -1 && orders[idx].paymentStatus !== "PAID") {
       orders[idx].paymentStatus = "CANCELLED";
+      if (Number(orders[idx].loyaltyPointsUsed) > 0 && !orders[idx].loyaltyRefunded) {
+        addLoyaltyPoints(orders[idx].phone, orders[idx].loyaltyPointsUsed, "Refunded (Payment Cancelled)", orders[idx].orderRef);
+        orders[idx].loyaltyRefunded = true;
+      }
       writeJson(ORDERS_FILE, orders);
     }
   }
@@ -4545,7 +4722,9 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
 
     const subtotal = matched.reduce((s, x) => s + (x.price * x.qty), 0);
     const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
-    const deliveryCharge = isDhaka ? 70 : 130;
+    const _s = getSettings();
+    const _freeThresh = (_s.FREE_DELIVERY_THRESHOLD === "" || _s.FREE_DELIVERY_THRESHOLD === undefined || _s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(_s.FREE_DELIVERY_THRESHOLD) || 0);
+    const deliveryCharge = (_freeThresh > 0 && subtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
     const total = subtotal + deliveryCharge;
     const finalRef = getNextSequentialOrderRef("BOT");
     const enrichedItems = enrichOrderItems(matched, finalRef);
@@ -5823,7 +6002,11 @@ app.post("/api/settings", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const current = readJson(SETTINGS_FILE, {});
-  const updated = { ...current, ...(req.body || {}) };
+  const incoming = { ...(req.body || {}) };
+  if (incoming.ADMIN_KEY !== undefined && !String(incoming.ADMIN_KEY || "").trim()) {
+    delete incoming.ADMIN_KEY;
+  }
+  const updated = { ...current, ...incoming };
   writeJson(SETTINGS_FILE, updated);
   res.json({ status: "success", settings: getSettings() });
 });

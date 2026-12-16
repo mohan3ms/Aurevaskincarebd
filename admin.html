@@ -2456,7 +2456,7 @@
               </div>
               <div>
                 <label class="block text-[#645E56] mb-1">Free Delivery Threshold (BDT)</label>
-                <input name="FREE_DELIVERY_THRESHOLD" type="number" min="0" step="50" placeholder="2500" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <input name="FREE_DELIVERY_THRESHOLD" type="number" min="0" step="1" placeholder="2500" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
               </div>
               <div>
                 <label class="block text-[#645E56] mb-1">COD Partial Advance (ফেইক অর্ডার রোধে)</label>
@@ -2468,7 +2468,7 @@
               </div>
               <div>
                 <label class="block text-[#645E56] mb-1">COD Fixed Advance Amount (BDT)</label>
-                <input name="COD_ADVANCE_FIXED_AMOUNT" type="number" min="0" step="10" placeholder="100" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <input name="COD_ADVANCE_FIXED_AMOUNT" type="number" min="0" step="1" placeholder="100" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
               </div>
               <div>
                 <label class="block text-[#645E56] mb-1">SSLCommerz Prepaid Free Delivery</label>
@@ -2477,6 +2477,10 @@
                   <option value="false">Disabled</option>
                 </select>
               </div>
+            </div>
+            <div class="pt-2 flex flex-wrap items-center gap-3">
+              <button id="saveOffersDeliveryBtn" type="button" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Offers &amp; Delivery Rules</button>
+              <span id="saveOffersDeliveryStatus" class="text-xs font-medium hidden"></span>
             </div>
           </div>
 
@@ -3266,7 +3270,7 @@ ${typed}`)
         const form = document.getElementById("settingsForm");
         Object.entries(settings).forEach(([k, v]) => {
           const input = form.elements.namedItem(k);
-          if (input) input.value = String(v || "");
+          if (input) input.value = (v === undefined || v === null) ? "" : String(v);
         });
         return true;
       } catch (err) {
@@ -5089,6 +5093,44 @@ ${typed}`)
         loadDashboard();
       } else {
         showToast("Failed to add product.");
+      }
+    });
+
+
+    document.getElementById("saveOffersDeliveryBtn")?.addEventListener("click", async () => {
+      const form = document.getElementById("settingsForm");
+      const btn = document.getElementById("saveOffersDeliveryBtn");
+      const stEl = document.getElementById("saveOffersDeliveryStatus");
+      if (!form) return;
+      const fields = [
+        "ROUTINE_BUNDLE_DISCOUNT_PERCENT",
+        "FREE_DELIVERY_THRESHOLD",
+        "COD_ADVANCE_MODE",
+        "COD_ADVANCE_FIXED_AMOUNT",
+        "PREPAID_FREE_DELIVERY"
+      ];
+      const payload = {};
+      fields.forEach(k => {
+        const el = form.elements.namedItem(k);
+        if (el) payload[k] = el.value;
+      });
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-700"; stEl.textContent = "Saving..."; }
+      try {
+        const res = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Failed to save");
+        if (stEl) { stEl.className = "text-xs font-medium text-emerald-700"; stEl.textContent = "✅ Saved!"; }
+        showToast("✅ Offers & Delivery Rules saved!");
+        loadDashboard();
+      } catch (err) {
+        if (stEl) { stEl.className = "text-xs font-medium text-rose-600"; stEl.textContent = "Failed to save."; }
+        showToast("Failed to save Offers & Delivery Rules.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Save Offers & Delivery Rules"; }
       }
     });
 

@@ -318,7 +318,7 @@
         <form id="pdReviewForm" class="lg:col-span-5 space-y-2.5 p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] text-xs h-fit">
           <p class="font-bold text-sm text-[#171311]">আপনার অভিজ্ঞতা শেয়ার করুন</p>
           <input id="revName" type="text" required placeholder="আপনার নাম *" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-          <input id="revPhone" type="tel" placeholder="অর্ডার করা ফোন নম্বর (Verified Buyer ব্যাজের জন্য)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+          <input id="revPhone" type="tel" placeholder="মোবাইল নম্বর দিন (+1 Loyalty Point = ৳1 ও Verified Buyer)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
           <select id="revRating" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold">
             <option value="5">★★★★★ (5/5 - চমৎকার)</option>
             <option value="4">★★★★☆ (4/5 - ভালো)</option>
@@ -736,9 +736,9 @@
   </footer>
 
   <!-- Slide-Over Cart Drawer -->
-  <div id="cartDrawer" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex justify-end">
-    <div class="bg-[#FAF7F2] w-full max-w-md h-full flex flex-col shadow-2xl border-l border-[#E6DEC8]">
-      <div class="p-5 border-b border-[#E6DEC8] flex items-center justify-between">
+  <div id="cartDrawer" class="hidden fixed inset-0 z-50 bg-black/50 flex justify-end">
+    <div class="bg-[#FAF7F2] w-full max-w-md h-full max-h-screen flex flex-col overflow-hidden shadow-2xl border-l border-[#E6DEC8]">
+      <div class="shrink-0 p-4 sm:p-5 border-b border-[#E6DEC8] flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="shopping-bag" class="w-5 h-5 text-[#1F1D1A]"></i>
           <h3 class="font-serif-editorial text-2xl font-semibold text-[#1F1D1A]" data-i18n="cart_title">Your Aureva Bag</h3>
@@ -748,9 +748,9 @@
         </button>
       </div>
 
-      <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+      <div id="cartItemsContainer" class="flex-1 min-h-[150px] overflow-y-auto p-4 sm:p-5 space-y-3"></div>
 
-      <div id="cartFooter" class="p-5 border-t border-[#E6DEC8] bg-[#F2ECE1] space-y-4">
+      <div id="cartFooter" class="shrink-0 max-h-[56vh] overflow-y-auto p-4 sm:p-5 border-t border-[#E6DEC8] bg-[#F2ECE1] space-y-3">
         <!-- Free Delivery Progress Bar -->
         <div id="freeDeliveryProgressBox" class="p-2.5 rounded-xl bg-white border border-[#DFD5C3] space-y-1.5 text-[11px]">
           <p id="freeDeliveryProgressText" class="font-semibold text-[#1F1D1A]"></p>
@@ -815,8 +815,8 @@
   </div>
 
   <!-- Checkout Modal -->
-  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#FAF7F2] rounded-3xl max-w-md w-full p-6 border border-[#E6DEC8] shadow-2xl space-y-4">
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-[#FAF7F2] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 border border-[#E6DEC8] shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-serif-editorial text-2xl font-semibold text-[#1F1D1A]">Complete Your Order</h3>
         <button id="closeCheckoutBtn" type="button" aria-label="Close Checkout" class="p-1.5 rounded-full hover:bg-[#E6DEC8]">
@@ -846,6 +846,25 @@
             🚚 আনুমানিক ডেলিভারি: ঢাকার ভেতরে ২৪–৪৮ ঘণ্টা • ঢাকার বাইরে ২–৪ কর্মদিবস
           </div>
         </div>
+        <!-- Loyalty Points Redeem Box -->
+        <div id="checkoutLoyaltyBox" class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-amber-950">🎁 Aureva Loyalty Points</span>
+            <span id="checkoutLoyaltyEarnNote" class="text-[11px] font-semibold text-emerald-800">৳100 = 1 Point (৳1)</span>
+          </div>
+          <p id="checkoutLoyaltyBalanceText" class="text-[11px] text-[#463E38]">মোবাইল নম্বর লিখলে আপনার জমা পয়েন্ট দেখাবে (ন্যূনতম ১ পয়েন্ট হলেই রিডিম করা যাবে)।</p>
+          <div id="checkoutLoyaltyRedeemRow" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-amber-200/80">
+            <label class="flex items-center gap-2 cursor-pointer font-semibold text-[#1F1D1A]">
+              <input id="useLoyaltyToggle" type="checkbox" class="accent-[#1F1D1A]" />
+              <span>Redeem Points:</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="loyaltyRedeemInput" type="number" min="1" step="1" value="1" class="w-20 px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-center font-bold text-xs" />
+              <span id="loyaltyRedeemValueText" class="text-[11px] font-bold text-emerald-700">-৳0</span>
+            </div>
+          </div>
+        </div>
+
         <div class="space-y-2">
           <label class="block text-xs font-medium text-[#463E38]">Payment Method</label>
           <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-[#DFD5C3] cursor-pointer hover:border-[#8C7355]">
@@ -1268,7 +1287,7 @@
       brand: "All",
       search: "",
       sort: "featured",
-      cart: {},
+      cart: (() => { try { const raw = JSON.parse(localStorage.getItem("aureva_saved_cart") || "{}"); return (raw && typeof raw === "object" && !Array.isArray(raw)) ? raw : {}; } catch { return {}; } })(),
       deliveryCharge: 70,
       routineSteps: 3,
       skinType: "oily",
@@ -1833,7 +1852,49 @@
       renderCart();
     }
 
+    window.__LOYALTY_BALANCE__ = 0;
+    function getSelectedLoyaltyRedeem(maxPayable = 999999) {
+      const avail = Math.max(0, Math.floor(Number(window.__LOYALTY_BALANCE__) || 0));
+      const useChk = document.getElementById("useLoyaltyToggle");
+      const inp = document.getElementById("loyaltyRedeemInput");
+      if (!useChk?.checked || avail < 1) return 0;
+      const req = Math.max(1, Math.floor(Number(inp?.value) || 1));
+      return Math.min(avail, req, Math.max(0, Math.floor(maxPayable)));
+    }
+    async function refreshLoyaltyBalance(phone) {
+      const digits = String(phone || "").replace(/\D/g, "");
+      const balEl = document.getElementById("checkoutLoyaltyBalanceText");
+      const rowEl = document.getElementById("checkoutLoyaltyRedeemRow");
+      const inp = document.getElementById("loyaltyRedeemInput");
+      const useChk = document.getElementById("useLoyaltyToggle");
+      if (digits.length < 11) {
+        window.__LOYALTY_BALANCE__ = 0;
+        if (balEl) balEl.textContent = "মোবাইল নম্বর লিখলে আপনার জমা পয়েন্ট দেখাবে (ন্যূনতম ১ পয়েন্ট হলেই রিডিম করা যাবে)।";
+        if (rowEl) rowEl.classList.add("hidden");
+        if (useChk) useChk.checked = false;
+        renderCart();
+        return;
+      }
+      try {
+        const res = await fetch(`/api/loyalty/balance?phone=${encodeURIComponent(phone)}`);
+        const d = await res.json();
+        const pts = Math.max(0, Math.floor(Number(d?.points) || 0));
+        window.__LOYALTY_BALANCE__ = pts;
+        if (pts >= 1) {
+          if (balEl) balEl.innerHTML = `আপনার ব্যালেন্স: <strong class="text-emerald-800">${pts} Points (= ৳${pts} ছাড়)</strong>`;
+          if (rowEl) rowEl.classList.remove("hidden");
+          if (inp) { inp.max = String(pts); if (!inp.value || Number(inp.value) > pts) inp.value = String(pts); }
+        } else {
+          if (balEl) balEl.textContent = "আপনার বর্তমান ব্যালেন্স: 0 Points (অর্ডার ও রিভিউ করে পয়েন্ট জমান!)";
+          if (rowEl) rowEl.classList.add("hidden");
+          if (useChk) useChk.checked = false;
+        }
+        renderCart();
+      } catch {}
+    }
+
     function renderCart() {
+      try { localStorage.setItem("aureva_saved_cart", JSON.stringify(state.cart || {})); } catch {}
       const entries = Object.entries(state.cart);
       const totalCount = entries.reduce((s, [, qty]) => s + qty, 0);
       document.getElementById("cartBadge").textContent = totalCount;
@@ -1949,16 +2010,30 @@
 
       const fdText = document.getElementById("freeDeliveryProgressText");
       const fdBar = document.getElementById("freeDeliveryProgressBar");
-      if (fdText && fdBar && freeThresh > 0) {
-        const pct = Math.min(100, Math.round((subtotal / freeThresh) * 100));
-        fdBar.style.width = `${pct}%`;
-        fdText.textContent = subtotal >= freeThresh
-          ? "🎉 অভিনন্দন! আপনি ফ্রি ডেলিভারি পেয়েছেন!"
-          : `আর ৳${(freeThresh - subtotal).toLocaleString()}-এর প্রোডাক্ট যোগ করলে ফ্রি ডেলিভারি!`;
+      const fdWrap = fdText?.closest("div");
+      if (fdText && fdBar) {
+        if (freeThresh > 0) {
+          if (fdWrap) fdWrap.classList.remove("hidden");
+          const pct = Math.min(100, Math.round((subtotal / freeThresh) * 100));
+          fdBar.style.width = `${pct}%`;
+          fdText.textContent = subtotal >= freeThresh
+            ? "🎉 অভিনন্দন! আপনি ফ্রি ডেলিভারি পেয়েছেন!"
+            : `আর ৳${(freeThresh - subtotal).toLocaleString()}-এর প্রোডাক্ট যোগ করলে ফ্রি ডেলিভারি!`;
+        } else {
+          if (fdWrap) fdWrap.classList.add("hidden");
+        }
       }
 
       const total = Math.max(0, afterPromo - extraDisc) + effDelivery;
-      const checkoutTotal = Math.max(0, afterPromo - extraDisc) + checkoutDelivery;
+      const loyaltyRedeem = getSelectedLoyaltyRedeem(Math.max(0, afterPromo - extraDisc) + checkoutDelivery);
+      const checkoutTotal = Math.max(0, afterPromo - extraDisc + checkoutDelivery - loyaltyRedeem);
+      const earnNote = document.getElementById("checkoutLoyaltyEarnNote");
+      if (earnNote) {
+        const willEarn = Math.floor(Math.max(0, afterPromo - extraDisc - loyaltyRedeem) / 100);
+        earnNote.textContent = willEarn > 0 ? `এই অর্ডারে পাবেন: +${willEarn} Points` : "৳100 = 1 Point (৳1)";
+      }
+      const redValEl = document.getElementById("loyaltyRedeemValueText");
+      if (redValEl) redValEl.textContent = loyaltyRedeem > 0 ? `-৳${loyaltyRedeem.toLocaleString()}` : "-৳0";
       const discRow = document.getElementById("cartDiscountRow");
       const discVal = document.getElementById("cartDiscountVal");
       if (discRow && discVal) {
@@ -3063,7 +3138,8 @@
         const freeThresh = Number(window.__FREE_DELIVERY_THRESHOLD__ ?? 2500);
         const prepaidFree = window.__PREPAID_FREE_DELIVERY__ !== false;
         const deliveryCharge = ((freeThresh > 0 && subtotal >= freeThresh) || (prepaidFree && selectedMethod === "sslcommerz")) ? 0 : (Number(state.deliveryCharge) || 0);
-        const total = Math.max(0, subtotal - discount) + deliveryCharge;
+        const redeemPoints = getSelectedLoyaltyRedeem(Math.max(0, subtotal - discount) + deliveryCharge);
+        const total = Math.max(0, subtotal - discount - redeemPoints) + deliveryCharge;
         const couponCode = state.couponCode || "";
         const itemsSummary = items.map(i => `${i.name || i.id} x${i.qty}`).join(", ");
 
@@ -3087,7 +3163,7 @@
             const res = await fetch("/api/pay/sslcommerz", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, isPartialCod, payNowAmount: isPartialCod ? codAdvanceAmt : total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
+              body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, redeemPoints, total, isPartialCod, payNowAmount: isPartialCod ? codAdvanceAmt : total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
             });
             const data = await res.json();
             if (!res.ok || !data.gatewayUrl) {
@@ -3101,12 +3177,13 @@
               const res = await fetch("/api/orders/cod", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
+                body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, redeemPoints, total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
               });
               if (!res.ok) throw new Error("Server error saving COD order.");
               const data = await res.json();
               if (data.orderRef) orderRef = data.orderRef;
               trackingCode = data.trackingCode || "";
+              window.__LOYALTY_EARNED_LAST__ = Number(data.loyaltyPointsEarned) || 0;
             } else {
               orderRef = "ORD-LOCAL";
             }
@@ -3115,7 +3192,7 @@
             document.getElementById("checkoutModal").classList.add("hidden");
             e.target.reset();
             const trackMsg = trackingCode ? ` Courier Tracking: ${trackingCode}.` : "";
-            showToast(`Thank you, ${name}! Order ${orderRef} received for Cash on Delivery.${trackMsg}`);
+            const loyMsg = window.__LOYALTY_EARNED_LAST__ > 0 ? ` (+${window.__LOYALTY_EARNED_LAST__} Loyalty Points earned!)` : ""; showToast(`Thank you, ${name}! Order ${orderRef} received for Cash on Delivery.${trackMsg}${loyMsg}`); window.__LOYALTY_EARNED_LAST__ = 0;
           }
         } catch (err) {
           showToast(err.message || "Payment connection failed. Run the backend server or use COD.");
@@ -4075,10 +4152,16 @@
         }
       }).catch(() => {});
 
-      // Payment method change updates checkout total live
+      // Payment method & loyalty change updates checkout total live
       document.querySelectorAll('input[name="paymentMethod"]').forEach(r => {
         r.addEventListener("change", () => renderCart());
       });
+      document.getElementById("orderPhone")?.addEventListener("input", (e) => {
+        clearTimeout(window._loyTimer);
+        window._loyTimer = setTimeout(() => refreshLoyaltyBalance(e.target.value), 350);
+      });
+      document.getElementById("useLoyaltyToggle")?.addEventListener("change", () => renderCart());
+      document.getElementById("loyaltyRedeemInput")?.addEventListener("input", () => renderCart());
 
       // Concern pills click
       document.querySelectorAll(".concern-pill").forEach(btn => {
@@ -4223,7 +4306,7 @@
           const d = await r.json();
           if (!r.ok || !d.ok) throw new Error(d.error || "Failed");
           e.target.reset();
-          showToast("ধন্যবাদ! আপনার রিভিউটি যোগ করা হয়েছে।");
+          showToast(d.loyaltyPointsEarned > 0 ? `ধন্যবাদ! আপনার রিভিউটি যোগ হয়েছে ও +${d.loyaltyPointsEarned} Loyalty Point (৳${d.loyaltyPointsEarned}) যুক্ত হয়েছে!` : "ধন্যবাদ! আপনার রিভিউটি যোগ করা হয়েছে।");
           loadProductReviews(pid);
         } catch (err) {
           showToast(err.message || "রিভিউ সেভ করা যায়নি");
