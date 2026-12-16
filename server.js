@@ -356,34 +356,7 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
   let seoOgType = "website";
   let ogProdPrice = null;
 
-  if (!ogProd) {
-    schemaGraph["@graph"].push({
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Are all Korean skincare products at Aureva 100% authentic?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, every product at Aureva Skincare is 100% original and sourced directly from authorized Korean distributors with verifiable batch codes and barcodes." }
-        },
-        {
-          "@type": "Question",
-          "name": "How long does delivery take across Bangladesh?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Inside Dhaka Metro delivery takes 24 to 48 hours (৳70). Outside Dhaka delivery takes 2 to 4 business days (৳130)." }
-        },
-        {
-          "@type": "Question",
-          "name": "Is Cash on Delivery (COD) and Free Delivery available?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Cash on Delivery and online payment via SSLCommerz (bKash, Nagad, Cards) are available nationwide. Free delivery applies on qualifying orders and prepaid SSLCommerz orders." }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I get a personalized skincare routine before ordering?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Aureva offers free 1-on-1 skin counseling and a 3-Step Routine Builder with bundle discounts." }
-        }
-      ]
-    });
-  }
-    if (ogProd) {
+  if (ogProd) {
     const effPrice = (ogProd.offerPrice && Number(ogProd.offerPrice) > 0 && Number(ogProd.offerPrice) < Number(ogProd.price))
       ? Number(ogProd.offerPrice)
       : Number(ogProd.price || 0);
@@ -472,6 +445,33 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
       }
     ]
   };
+  if (!ogProd) {
+    schemaGraph["@graph"].push({
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Are all Korean skincare products at Aureva 100% authentic?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, every product at Aureva Skincare is 100% original and sourced directly from authorized Korean distributors with verifiable batch codes and barcodes." }
+        },
+        {
+          "@type": "Question",
+          "name": "How long does delivery take across Bangladesh?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Inside Dhaka Metro delivery takes 24 to 48 hours (৳70). Outside Dhaka delivery takes 2 to 4 business days (৳130)." }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Cash on Delivery (COD) and Free Delivery available?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Cash on Delivery and online payment via SSLCommerz (bKash, Nagad, Cards) are available nationwide. Free delivery applies on qualifying orders and prepaid SSLCommerz orders." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I get a personalized skincare routine before ordering?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Aureva offers free 1-on-1 skin counseling and a 3-Step Routine Builder with bundle discounts." }
+        }
+      ]
+    });
+  }
   if (ogProd) {
     const allRevs = readJson(REVIEWS_FILE, []).filter(r => r.productId === ogProd.id);
     const pNode = {
