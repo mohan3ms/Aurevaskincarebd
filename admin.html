@@ -147,6 +147,24 @@
         </div>
       </div>
 
+      <!-- Low Stock & Stock-Out Alert Banner -->
+      <div id="lowStockAlertBanner" class="hidden rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+        <div class="flex items-center gap-2 font-semibold text-amber-950">
+          <span>⚠️</span>
+          <span id="lowStockAlertText">Low Stock Alert</span>
+        </div>
+        <button id="lowStockJumpBtn" type="button" onclick="document.querySelector('[data-tab=\'inventoryTab\']')?.click()" class="px-3 py-1 rounded-full bg-amber-700 text-white font-semibold hover:bg-amber-800">Inventory দেখুন →</button>
+      </div>
+
+      <!-- Product Expiry Alert Banner (<= 60 days or expired) -->
+      <div id="expiryAlertBanner" class="hidden rounded-2xl border border-rose-300 bg-rose-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+        <div class="flex items-center gap-2 font-semibold text-rose-950">
+          <span>⏳</span>
+          <span id="expiryAlertText">Expiry Alert</span>
+        </div>
+        <button type="button" onclick="document.querySelector('[data-tab=\'productsTab\']')?.click()" class="px-3 py-1 rounded-full bg-rose-700 text-white font-semibold hover:bg-rose-800">Products দেখুন →</button>
+      </div>
+
       <!-- TAB 1: ORDERS -->
       <section id="ordersTab" class="tab-panel bg-white rounded-2xl border border-[#E6DEC8] overflow-hidden">
         <div class="px-5 py-4 border-b border-[#E6DEC8] flex flex-wrap items-center justify-between gap-2">
@@ -154,6 +172,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <span id="gatewayStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-[#F2ECE1] text-[#645E56]">Loading...</span>
             <button id="openManualOrderFromOrdersBtn" type="button" class="text-xs px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-semibold hover:bg-amber-700">+ Add Social / Manual Order</button>
+            <button id="exportOrdersCsvBtn" type="button" class="text-xs px-3 py-1.5 rounded-full border border-[#DFD5C3] bg-[#FAF7F2] font-semibold hover:bg-[#EFE8D8]">Export Orders CSV</button>
             <button id="refreshBtn" class="text-xs px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white">Refresh</button>
           </div>
         </div>
@@ -182,6 +201,7 @@
               <option value="ecourier">eCourier</option>
             </select>
             <button id="bulkBookCourierBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Bulk Book Selected</button>
+            <button id="bulkPrintLabelsBtn" type="button" class="px-3.5 py-1.5 rounded-full border border-[#1F1D1A] bg-white text-[#1F1D1A] font-semibold hover:bg-[#F2ECE1]">🖨️ Print Labels</button>
             <button id="bulkDeleteOrdersBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-rose-600 text-white font-semibold hover:bg-rose-700">Delete Selected</button>
           </div>
         </div>
@@ -252,6 +272,8 @@
             <input id="addDiscountPct" type="number" min="0" max="99" placeholder="Discount % (e.g. 20)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-rose-50/40" />
             <input name="costPrice" type="number" min="0" placeholder="Buying / Cost Price (BDT, for Profit)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <input name="stock" type="number" min="0" value="5" placeholder="Stock Qty" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
+            <input name="batchNo" type="text" placeholder="Batch No (Optional)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
+            <input name="expiryDate" type="date" title="Expiry Date (Optional)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <label class="col-span-full flex items-center gap-2 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/50 text-xs text-indigo-950 font-medium cursor-pointer">
               <input name="excludeFromInventory" type="checkbox" class="accent-indigo-700" />
               <span>Pre-Order / স্টক ছাড়া প্রোডাক্ট (বাস্তবে স্টকে নেই, ওয়েবসাইটে দেখাবে ও অর্ডার নেবে — Inventory হিসাবে যোগ হবে না)</span>
@@ -853,6 +875,24 @@
             <tbody id="consultsBody" class="divide-y divide-[#EFE8D8]"></tbody>
           </table>
         </div>
+        <div class="px-5 py-4 border-t border-b border-[#E6DEC8] bg-[#FAF7F2] flex items-center justify-between">
+          <h2 class="font-semibold text-sm">❓ Product Q&amp;A (Customer Questions)</h2>
+          <button id="refreshQaAdminBtn" type="button" class="text-xs px-3 py-1 rounded-full bg-[#1F1D1A] text-white">Refresh Q&amp;A</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#F2ECE1] text-[#645E56] uppercase">
+              <tr>
+                <th class="px-4 py-3">Product</th>
+                <th class="px-4 py-3">Customer</th>
+                <th class="px-4 py-3">Question</th>
+                <th class="px-4 py-3">Answer</th>
+                <th class="px-4 py-3">Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminQaBody" class="divide-y divide-[#EFE8D8]"></tbody>
+          </table>
+        </div>
       </section>
 
             <!-- TAB: FRONTEND DESIGN -->
@@ -1254,6 +1294,33 @@
 
           <button type="submit" class="px-6 py-2.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save Frontend Changes</button>
         </form>
+
+        <div class="pt-5 border-t border-[#E6DEC8] space-y-4 text-xs">
+          <div>
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">🛡️ Authenticity Proof Gallery (টপ নেভিগেশনের ছবি ও ভিডিও)</h3>
+            <p class="text-[11px] text-[#645E56]">কোরিয়ান ইনভয়েস, হলোগ্রাম, ব্যাচ কোড বা আনবক্সিং ছবি/ভিডিও আপলোড করুন অথবা ভিডিও লিংক দিন</p>
+          </div>
+          <form id="authProofAdminForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8]">
+            <input id="apTitleInput" type="text" required placeholder="শিরোনাম (যেমন: Korea Shipment Invoice)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            <select id="apTypeSelect" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+              <option value="image">Image (ছবি)</option>
+              <option value="video">Video (ভিডিও / YouTube)</option>
+            </select>
+            <input id="apCaptionInput" type="text" placeholder="সংক্ষিপ্ত বিবরণ (Optional)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            <div>
+              <label class="block text-[11px] text-[#645E56] mb-1">ফাইল আপলোড (ছবি বা ছোট ভিডিও ≤10MB)</label>
+              <input id="apFileInput" type="file" accept="image/*,video/*" class="w-full px-2.5 py-1.5 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#645E56] mb-1">অথবা সরাসরি URL / YouTube লিংক দিন</label>
+              <input id="apUrlInput" type="text" placeholder="https://... (Image, MP4 or YouTube URL)" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <button id="apSubmitBtn" type="submit" class="px-5 py-2 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">+ Add Authenticity Proof</button>
+            </div>
+          </form>
+          <div id="authProofAdminList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
       </section>
 
       <!-- TAB: REPORTS & STOCK -->
@@ -1373,6 +1440,32 @@
                 <tr><th class="px-4 py-2.5">SKU</th><th class="px-4 py-2.5">Product</th><th class="px-4 py-2.5">Units Sold</th><th class="px-4 py-2.5">Revenue</th></tr>
               </thead>
               <tbody id="repTopProductsBody" class="divide-y divide-[#EFE8D8]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#E6DEC8] overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#E6DEC8] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-sm">Product-wise Profit &amp; Margin Report (Delivered Orders)</h2>
+              <p class="text-[11px] text-[#645E56]">প্রোডাক্ট অনুযায়ী বিক্রয়, ক্রয়মূল্য (Cost), গ্রস লাভ ও মার্জিন %</p>
+            </div>
+            <button id="exportProductProfitCsvBtn" type="button" class="px-3.5 py-1.5 rounded-full border border-[#DFD5C3] bg-[#FAF7F2] text-xs font-semibold hover:bg-[#EFE8D8]">Export Profit CSV</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#F2ECE1] text-[#645E56] uppercase">
+                <tr>
+                  <th class="px-4 py-2.5">SKU</th>
+                  <th class="px-4 py-2.5">Product</th>
+                  <th class="px-4 py-2.5">Units Sold</th>
+                  <th class="px-4 py-2.5">Revenue</th>
+                  <th class="px-4 py-2.5">Total Cost</th>
+                  <th class="px-4 py-2.5">Gross Profit</th>
+                  <th class="px-4 py-2.5">Margin %</th>
+                </tr>
+              </thead>
+              <tbody id="repProductProfitBody" class="divide-y divide-[#EFE8D8]"></tbody>
             </table>
           </div>
         </div>
@@ -1682,6 +1775,53 @@
               </tr>
             </thead>
             <tbody id="customersBody" class="divide-y divide-[#EFE8D8]"></tbody>
+          </table>
+        </div>
+        <div class="px-5 py-4 border-t border-b border-[#E6DEC8] bg-amber-50/70 flex items-center justify-between">
+          <div>
+            <h2 class="font-semibold text-sm text-amber-950">👑 VIP &amp; Repeat Buyers Ranking</h2>
+            <p class="text-[11px] text-amber-800">সর্বোচ্চ অর্ডার ও স্পেন্ডিং অনুযায়ী টপ কাস্টমার (WhatsApp অফার বা কুপন পাঠানোর জন্য)</p>
+          </div>
+          <span id="vipBuyersCountBadge" class="text-xs px-3 py-1 rounded-full bg-amber-200 font-semibold text-amber-950">0 VIPs</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#F2ECE1] text-[#645E56] uppercase">
+              <tr>
+                <th class="px-4 py-3">Rank</th>
+                <th class="px-4 py-3">Customer</th>
+                <th class="px-4 py-3">Phone</th>
+                <th class="px-4 py-3">Orders</th>
+                <th class="px-4 py-3">Total Spent</th>
+                <th class="px-4 py-3">Last Order</th>
+                <th class="px-4 py-3">Action</th>
+              </tr>
+            </thead>
+            <tbody id="vipBuyersBody" class="divide-y divide-[#EFE8D8]"></tbody>
+          </table>
+        </div>
+        <div class="px-5 py-4 border-t border-b border-[#E6DEC8] bg-rose-50/70 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold text-sm text-rose-950">🚫 Blocked Phone Numbers (Fake Order Blocker)</h2>
+            <p class="text-[11px] text-rose-800">ব্লক করা নম্বর থেকে কেউ ওয়েবসাইটে নতুন অর্ডার সাবমিট করতে পারবে না</p>
+          </div>
+          <form id="blockPhoneForm" class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="blockPhoneInput" type="tel" required placeholder="01XXXXXXXXX" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-white w-36" />
+            <input id="blockReasonInput" type="text" placeholder="Reason (optional)" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-white w-44" />
+            <button type="submit" class="px-3 py-1.5 rounded-full bg-rose-700 text-white font-semibold hover:bg-rose-800">+ Block Number</button>
+          </form>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#F2ECE1] text-[#645E56] uppercase">
+              <tr>
+                <th class="px-4 py-2.5">Phone</th>
+                <th class="px-4 py-2.5">Reason</th>
+                <th class="px-4 py-2.5">Blocked On</th>
+                <th class="px-4 py-2.5">Action</th>
+              </tr>
+            </thead>
+            <tbody id="blockedPhonesBody" class="divide-y divide-[#EFE8D8]"></tbody>
           </table>
         </div>
       </section>
@@ -2267,6 +2407,40 @@
             </div>
           </div>
 
+          <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-3">
+            <h3 class="font-semibold text-sm">9. Storefront Offers &amp; Delivery Rules</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[#645E56] mb-1">3-Step Routine Bundle Discount (%)</label>
+                <input name="ROUTINE_BUNDLE_DISCOUNT_PERCENT" type="number" min="0" max="80" step="1" placeholder="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <p class="text-[10px] text-[#645E56] mt-1">0 দিলে বান্ডেল ডিসকাউন্ট বন্ধ থাকবে</p>
+              </div>
+              <div>
+                <label class="block text-[#645E56] mb-1">Free Delivery Threshold (BDT)</label>
+                <input name="FREE_DELIVERY_THRESHOLD" type="number" min="0" step="50" placeholder="2500" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              </div>
+              <div>
+                <label class="block text-[#645E56] mb-1">COD Partial Advance (ফেইক অর্ডার রোধে)</label>
+                <select name="COD_ADVANCE_MODE" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
+                  <option value="none">Disabled (Full Cash on Delivery)</option>
+                  <option value="delivery">Delivery Charge Only Advance</option>
+                  <option value="fixed">Custom Fixed Amount Advance</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[#645E56] mb-1">COD Fixed Advance Amount (BDT)</label>
+                <input name="COD_ADVANCE_FIXED_AMOUNT" type="number" min="0" step="10" placeholder="100" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              </div>
+              <div>
+                <label class="block text-[#645E56] mb-1">SSLCommerz Prepaid Free Delivery</label>
+                <select name="PREPAID_FREE_DELIVERY" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
+                  <option value="true">Enabled (Free Delivery)</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
           <div class="p-4 rounded-xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-2 text-xs">
             <h3 class="font-semibold text-[#1F1D1A]">Control Panel Security (Admin Password)</h3>
             <label class="block text-[#645E56]">Admin Password / Key (Change here &amp; click Save Settings)</label>
@@ -2347,6 +2521,14 @@
         <div>
           <label class="block text-[#645E56] mb-1">Buying / Cost Price (BDT)</label>
           <input name="costPrice" type="number" min="0" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
+        </div>
+        <div>
+          <label class="block text-[#645E56] mb-1">Batch No</label>
+          <input name="batchNo" type="text" placeholder="e.g. B2608" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
+        </div>
+        <div>
+          <label class="block text-[#645E56] mb-1">Expiry Date</label>
+          <input name="expiryDate" type="date" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
         </div>
                 <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#EFE8D8]">
           <div>
@@ -2565,6 +2747,35 @@
         document.getElementById("statProducts").textContent = products.length;
         document.getElementById("statConsults").textContent = consults.length;
 
+        // Low Stock Alert Banner
+        const lowProds = products.filter(p => !p.excludeFromInventory && Number(p.stock) > 0 && Number(p.stock) <= 3);
+        const outProds = products.filter(p => !p.excludeFromInventory && Number(p.stock) <= 0);
+        const lsBanner = document.getElementById("lowStockAlertBanner");
+        const lsText = document.getElementById("lowStockAlertText");
+        if (lsBanner && lsText) {
+          if (lowProds.length || outProds.length) {
+            const topLow = lowProds.slice(0, 3).map(p => `${p.name} (${p.stock} পিস)`).join(", ");
+            lsText.textContent = `স্টক সতর্কতা: ${lowProds.length}টি প্রোডাক্ট কম স্টকে${topLow ? " (" + topLow + ")" : ""} এবং ${outProds.length}টি Stock Out!`;
+            lsBanner.classList.remove("hidden");
+          } else {
+            lsBanner.classList.add("hidden");
+          }
+        }
+
+        // Fake / Return Risk Checker by Phone
+        const normAdminPh = (ph) => String(ph || "").replace(/\D/g, "").slice(-10);
+        const cancelCountByPhone = {};
+        orders.forEach(ord => {
+          const ph = normAdminPh(ord.phone);
+          if (!ph) return;
+          const ds = String(ord.deliveryStatus || "").toUpperCase();
+          const os = String(ord.orderStatus || "").toUpperCase();
+          const cs = String(ord.courier?.status || "");
+          if (ds === "CANCELLED" || os === "CANCELLED" || /cancel|return/i.test(cs)) {
+            cancelCountByPhone[ph] = (cancelCountByPhone[ph] || 0) + 1;
+          }
+        });
+
         const ordersBody = document.getElementById("ordersBody");
         window.__adminOrders = orders;
         ordersBody.innerHTML = orders.length === 0
@@ -2573,7 +2784,7 @@
             <tr class="hover:bg-[#FAF7F2] ${(o.isBotAutoOrder && !o.courier) ? 'bg-purple-50/50' : ''}" data-has-coupon="${o.couponCode ? '1' : '0'}" data-bot-order="${o.isBotAutoOrder ? '1' : '0'}">
               <td class="px-3 py-3"><input type="checkbox" data-ord-cb="${o.orderRef}" class="order-select-cb accent-[#1F1D1A]" /></td>
               <td class="px-4 py-3 font-semibold">${o.orderRef}${o.isBotAutoOrder ? `<br><span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 text-[10px] font-bold">${o.sourceLabel || "🤖 Auto Bot Order"}</span>${!o.courier ? `<br><span class="inline-block mt-0.5 text-[9px] text-amber-700 font-semibold">⏳ কুরিয়ার সিলেক্ট করুন</span>` : ""}` : ""}${o.couponCode ? `<br><span class="text-[10px] text-emerald-700 font-medium">${o.couponCode} (-৳${Number(o.discount || 0)})</span>` : ""}${(!o.isBotAutoOrder && (o.utmSource || o.utmCampaign || (o.sourceLabel && o.sourceLabel !== "Direct"))) ? `<br><span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-semibold">Ad: ${o.utmSource || o.sourceLabel}${o.utmCampaign ? " / " + o.utmCampaign : ""}</span>` : ""}</td>
-              <td class="px-4 py-3"><p class="font-medium">${o.name}</p><p class="text-[#645E56]">${o.phone}</p><p class="text-[#645E56] truncate max-w-[180px]">${o.address}</p></td>
+              <td class="px-4 py-3"><p class="font-medium">${o.name}</p><p class="text-[#645E56]">${o.phone} ${(cancelCountByPhone[normAdminPh(o.phone)] || 0) > 0 ? `<span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-bold">⚠️ Risk: ${cancelCountByPhone[normAdminPh(o.phone)]} Cancelled</span>` : ""}</p><p class="text-[#645E56] truncate max-w-[180px]">${o.address}</p></td>
               <td class="px-4 py-3 max-w-[200px]">${o.itemsSummary || "-"}</td>
               <td class="px-4 py-3 font-bold">৳${Number(o.total || 0).toLocaleString()}</td>
               <td class="px-4 py-3 space-y-1">
@@ -2888,6 +3099,32 @@ ${typed}`)
           document.getElementById("repTopProductsBody").innerHTML = topRows.length === 0
             ? '<tr><td colspan="4" class="px-4 py-6 text-center text-[#645E56]">No delivered sales yet.</td></tr>'
             : topRows.map(tp => `<tr><td class="px-4 py-2.5 font-mono text-[11px]">${tp.id || "-"}</td><td class="px-4 py-2.5 font-medium">${tp.name}</td><td class="px-4 py-2.5 font-bold">${tp.qty}</td><td class="px-4 py-2.5 font-semibold">৳${Number(tp.revenue).toLocaleString()}</td></tr>`).join("");
+                    const prodCatalog = window.__adminProducts || [];
+          const profitRows = topRows.map(tp => {
+            const matched = prodCatalog.find(pr => String(pr.id) === String(tp.id) || String(pr.sku || "") === String(tp.id) || String(pr.name || "").trim().toLowerCase() === String(tp.name || "").trim().toLowerCase());
+            const unitCost = Number(matched?.costPrice || 0);
+            const qty = Number(tp.qty || 0);
+            const rev = Number(tp.revenue || 0);
+            const totalCost = unitCost * qty;
+            const profit = rev - totalCost;
+            const margin = rev > 0 ? ((profit / rev) * 100) : 0;
+            return { id: tp.id || "-", name: tp.name || "-", qty, revenue: rev, totalCost, profit, margin };
+          }).sort((a, b) => b.profit - a.profit);
+          window.__productProfitRows = profitRows;
+          const ppBody = document.getElementById("repProductProfitBody");
+          if (ppBody) {
+            ppBody.innerHTML = profitRows.length === 0
+              ? '<tr><td colspan="7" class="px-4 py-6 text-center text-[#645E56]">No delivered sales yet.</td></tr>'
+              : profitRows.map(r => `<tr>
+                  <td class="px-4 py-2.5 font-mono text-[11px]">${r.id}</td>
+                  <td class="px-4 py-2.5 font-medium">${r.name}</td>
+                  <td class="px-4 py-2.5 font-bold">${r.qty}</td>
+                  <td class="px-4 py-2.5">৳${r.revenue.toLocaleString()}</td>
+                  <td class="px-4 py-2.5 text-[#645E56]">৳${r.totalCost.toLocaleString()}</td>
+                  <td class="px-4 py-2.5 font-bold ${r.profit >= 0 ? "text-emerald-700" : "text-rose-600"}">৳${r.profit.toLocaleString()}</td>
+                  <td class="px-4 py-2.5 font-semibold">${r.margin.toFixed(1)}%</td>
+                </tr>`).join("");
+          }
           renderRepBreakdown("daily");
           document.getElementById("repLowStockBody").innerHTML = lowList.length === 0
             ? '<tr><td colspan="3" class="px-4 py-6 text-center text-[#645E56]">All products are well stocked!</td></tr>'
@@ -4524,6 +4761,8 @@ ${typed}`)
       f.elements.namedItem("size").value = prod.size || "";
       f.elements.namedItem("stock").value = prod.stock ?? 0;
       if (f.elements.namedItem("displayOrder")) f.elements.namedItem("displayOrder").value = prod.displayOrder || "";
+      if (f.elements.namedItem("batchNo")) f.elements.namedItem("batchNo").value = prod.batchNo || "";
+      if (f.elements.namedItem("expiryDate")) f.elements.namedItem("expiryDate").value = prod.expiryDate || "";
       if (f.elements.namedItem("routineSkin")) f.elements.namedItem("routineSkin").value = prod.routineSkin || "";
       if (f.elements.namedItem("routineConcern")) f.elements.namedItem("routineConcern").value = prod.routineConcern || "";
       if (f.elements.namedItem("routineStep")) f.elements.namedItem("routineStep").value = prod.routineStep ? String(prod.routineStep) : "";
@@ -4801,6 +5040,41 @@ ${typed}`)
       btn.disabled = false; btn.textContent = "Sync Courier Delivery Statuses";
       showToast(`Checked ${data.checked || 0} orders • ${data.newlyDelivered || 0} newly delivered.`);
       loadDashboard();
+    });
+
+    document.getElementById("exportOrdersCsvBtn")?.addEventListener("click", () => {
+      const ordersList = window.__adminAllOrders || [];
+      if (!ordersList.length) { showToast("No orders to export."); return; }
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const header = "OrderRef,Date,CustomerName,Phone,District,Address,Items,Subtotal,DeliveryCharge,Discount,Total,PaymentMethod,PaymentStatus,DeliveryStatus,Courier,TrackingCode\n";
+      const body = ordersList.map(o => {
+        const itemsStr = (Array.isArray(o.items) ? o.items : []).map(it => `${it.name || it.id} x${it.qty || 1}`).join("; ");
+        return [
+          esc(o.orderRef), esc(o.createdAt ? new Date(o.createdAt).toLocaleString() : ""),
+          esc(o.name), esc(o.phone), esc(o.district || o.city), esc(o.address),
+          esc(itemsStr), Number(o.subtotal || o.total || 0), Number(o.deliveryCharge || 0),
+          Number(o.discount || 0), Number(o.total || 0), esc(o.paymentMethod),
+          esc(o.paymentStatus), esc(o.deliveryStatus), esc(o.courier), esc(o.trackingCode)
+        ].join(",");
+      }).join("\n");
+      const blob = new Blob(["\uFEFF" + header + body], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `aureva-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    });
+
+    document.getElementById("exportProductProfitCsvBtn")?.addEventListener("click", () => {
+      const rows = window.__productProfitRows || [];
+      if (!rows.length) { showToast("No product profit data to export."); return; }
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const header = "SKU,Product,UnitsSold,Revenue,TotalCost,GrossProfit,MarginPercent\n";
+      const body = rows.map(r => [esc(r.id), esc(r.name), r.qty, r.revenue, r.totalCost, r.profit, r.margin.toFixed(1)].join(",")).join("\n");
+      const blob = new Blob(["\uFEFF" + header + body], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `aureva-product-profit-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
     });
 
     document.getElementById("exportSalesCsvBtn")?.addEventListener("click", () => {
@@ -6346,6 +6620,438 @@ ${typed}`)
       } catch {}
     }, 30000);
 
+  </script>
+
+  <script>
+  (function initV180AdminFeatures() {
+    function renderVipBuyers() {
+      const orders = window.__adminAllOrders || [];
+      const tbody = document.getElementById("vipBuyersBody");
+      const badge = document.getElementById("vipBuyersCountBadge");
+      if (!tbody) return;
+      const map = new Map();
+      orders.forEach(o => {
+        const st = String(o.deliveryStatus || "").toLowerCase();
+        if (/cancel|return/.test(st)) return;
+        const ph = String(o.phone || "").replace(/\D/g, "").slice(-10);
+        if (!ph) return;
+        const cur = map.get(ph) || { name: o.name || "Customer", phone: o.phone || ph, orders: 0, spent: 0, lastAt: "" };
+        cur.orders += 1;
+        cur.spent += Number(o.total || 0);
+        if (o.name && cur.name === "Customer") cur.name = o.name;
+        if (o.createdAt && (!cur.lastAt || o.createdAt > cur.lastAt)) cur.lastAt = o.createdAt;
+        map.set(ph, cur);
+      });
+      const ranked = Array.from(map.values())
+        .filter(x => x.orders >= 2 || x.spent >= 3000)
+        .sort((a, b) => b.spent - a.spent || b.orders - a.orders)
+        .slice(0, 30);
+      if (badge) badge.textContent = `${ranked.length} VIPs`;
+      tbody.innerHTML = ranked.length === 0
+        ? '<tr><td colspan="7" class="px-4 py-6 text-center text-[#645E56]">No repeat/VIP buyers yet.</td></tr>'
+        : ranked.map((v, i) => {
+            const waDigits = String(v.phone || "").replace(/\D/g, "");
+            const waPhone = waDigits.startsWith("880") ? waDigits : ("880" + waDigits.replace(/^0+/, ""));
+            return `<tr>
+              <td class="px-4 py-2.5 font-bold">${i < 3 ? "👑 #" + (i + 1) : "#" + (i + 1)}</td>
+              <td class="px-4 py-2.5 font-semibold">${(v.name || "").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2.5 font-mono">${(v.phone || "").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2.5 font-bold">${v.orders}</td>
+              <td class="px-4 py-2.5 font-bold text-emerald-700">৳${v.spent.toLocaleString()}</td>
+              <td class="px-4 py-2.5 text-[#645E56]">${v.lastAt ? new Date(v.lastAt).toLocaleDateString() : "-"}</td>
+              <td class="px-4 py-2.5 flex items-center gap-1.5">
+                <a href="https://wa.me/${waPhone}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-emerald-700 text-white text-[11px] hover:bg-emerald-800">WhatsApp</a>
+                <button type="button" onclick="navigator.clipboard?.writeText('${v.phone}')" class="px-2 py-1 rounded border border-[#DFD5C3] text-[11px] hover:bg-[#F2ECE1]">Copy</button>
+              </td>
+            </tr>`;
+          }).join("");
+    }
+
+    async function loadAdminQa() {
+      const tbody = document.getElementById("adminQaBody");
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      if (!tbody || !key) return;
+      try {
+        const r = await fetch(`/api/qa?all=1&key=${encodeURIComponent(key)}`);
+        const d = await r.json();
+        const items = d.items || [];
+        tbody.innerHTML = items.length === 0
+          ? '<tr><td colspan="5" class="px-4 py-6 text-center text-[#645E56]">No customer questions yet.</td></tr>'
+          : items.map(q => `<tr>
+              <td class="px-4 py-2.5 font-semibold">${(q.productName || q.productId || "-").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2.5">${(q.name || "Guest").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2.5 max-w-[240px]">${(q.question || "").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2.5"><input type="text" data-qa-ans="${q.id}" value="${(q.answer || "").replace(/"/g, "&quot;")}" placeholder="উত্তর লিখুন..." class="w-full min-w-[180px] px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] text-xs" /></td>
+              <td class="px-4 py-2.5 flex items-center gap-1.5">
+                <button type="button" data-qa-save="${q.id}" class="px-2.5 py-1 rounded bg-[#1F1D1A] text-white text-[11px]">Save</button>
+                <button type="button" data-qa-del="${q.id}" class="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px]">Del</button>
+              </td>
+            </tr>`).join("");
+        tbody.querySelectorAll("[data-qa-save]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-qa-save");
+            const ans = tbody.querySelector(`[data-qa-ans="${id}"]`)?.value || "";
+            await fetch(`/api/qa/${encodeURIComponent(id)}?key=${encodeURIComponent(key)}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ answer: ans })
+            });
+            if (typeof showToast === "function") showToast("Q&A Answer Saved!");
+          });
+        });
+        tbody.querySelectorAll("[data-qa-del]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-qa-del");
+            await fetch(`/api/qa/${encodeURIComponent(id)}?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+            loadAdminQa();
+          });
+        });
+      } catch {}
+    }
+
+    document.getElementById("refreshQaAdminBtn")?.addEventListener("click", loadAdminQa);
+    document.querySelector('[data-tab="customersTab"]')?.addEventListener("click", () => setTimeout(renderVipBuyers, 150));
+    document.querySelector('[data-tab="consultsTab"]')?.addEventListener("click", () => setTimeout(loadAdminQa, 150));
+    setTimeout(() => { renderVipBuyers(); loadAdminQa(); }, 1200);
+  })();
+  </script>
+
+  <script>
+  (function initV182AdminFeatures() {
+    function checkExpiryAlerts() {
+      const prods = window.__adminProducts || [];
+      const banner = document.getElementById("expiryAlertBanner");
+      const textEl = document.getElementById("expiryAlertText");
+      if (!banner || !textEl) return;
+      const now = Date.now();
+      const soonMs = 60 * 24 * 60 * 60 * 1000;
+      const alerts = prods.filter(p => {
+        if (!p.expiryDate || Number(p.stock) <= 0) return false;
+        const ts = Date.parse(p.expiryDate);
+        return Number.isFinite(ts) && (ts - now) <= soonMs;
+      });
+      if (!alerts.length) {
+        banner.classList.add("hidden");
+        return;
+      }
+      const names = alerts.slice(0, 4).map(p => `${p.name} (${p.expiryDate}${p.batchNo ? ", Batch: " + p.batchNo : ""})`).join(" • ");
+      textEl.textContent = `Expiry Alert (${alerts.length}টি প্রোডাক্টের মেয়াদ শেষ বা ৬০ দিনের মধ্যে): ${names}${alerts.length > 4 ? " ..." : ""}`;
+      banner.classList.remove("hidden");
+    }
+
+    async function loadBlockedPhones() {
+      const tbody = document.getElementById("blockedPhonesBody");
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      if (!tbody || !key) return;
+      try {
+        const r = await fetch(`/api/blocked-phones?key=${encodeURIComponent(key)}`);
+        const d = await r.json();
+        const items = d.items || [];
+        tbody.innerHTML = items.length === 0
+          ? '<tr><td colspan="4" class="px-4 py-4 text-center text-[#645E56]">No blocked phone numbers.</td></tr>'
+          : items.map(b => `<tr>
+              <td class="px-4 py-2 font-mono font-semibold text-rose-700">${(b.phone || "").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2">${(b.reason || "-").replace(/</g, "&lt;")}</td>
+              <td class="px-4 py-2 text-[#645E56]">${b.createdAt ? new Date(b.createdAt).toLocaleDateString() : "-"}</td>
+              <td class="px-4 py-2"><button type="button" data-unblock-ph="${encodeURIComponent(b.phone || "")}" class="px-2.5 py-1 rounded bg-[#1F1D1A] text-white text-[11px]">Unblock</button></td>
+            </tr>`).join("");
+        tbody.querySelectorAll("[data-unblock-ph]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const ph = btn.getAttribute("data-unblock-ph");
+            await fetch(`/api/blocked-phones/${ph}?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+            loadBlockedPhones();
+          });
+        });
+      } catch {}
+    }
+
+    document.getElementById("blockPhoneForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      const phone = document.getElementById("blockPhoneInput")?.value.trim();
+      const reason = document.getElementById("blockReasonInput")?.value.trim();
+      if (!phone || !key) return;
+      const r = await fetch(`/api/blocked-phones?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, reason })
+      });
+      if (r.ok) {
+        document.getElementById("blockPhoneInput").value = "";
+        document.getElementById("blockReasonInput").value = "";
+        if (typeof showToast === "function") showToast("Phone number blocked!");
+        loadBlockedPhones();
+      }
+    });
+
+    // Inject 1-click Block button on ordersBody rows
+    function injectOrderBlockButtons() {
+      const tbody = document.getElementById("ordersBody");
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      if (!tbody || !key) return;
+      const orders = window.__adminAllOrders || [];
+      tbody.querySelectorAll("tr").forEach((tr, idx) => {
+        if (tr.querySelector("[data-quick-block]")) return;
+        const ord = orders[idx];
+        const ph = ord?.phone;
+        if (!ph) return;
+        const td = tr.lastElementChild;
+        if (!td) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-quick-block", ph);
+        btn.className = "mt-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-semibold hover:bg-rose-200 block";
+        btn.textContent = "🚫 Block Phone";
+        btn.addEventListener("click", async () => {
+          if (!confirm(`Block ${ph} from placing future orders?`)) return;
+          await fetch(`/api/blocked-phones?key=${encodeURIComponent(key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: ph, reason: "Blocked from Orders (" + (ord.orderRef || "") + ")" })
+          });
+          if (typeof showToast === "function") showToast(`${ph} blocked!`);
+          loadBlockedPhones();
+        });
+        td.appendChild(btn);
+      });
+    }
+
+    const ordersBodyEl = document.getElementById("ordersBody");
+    if (ordersBodyEl) {
+      new MutationObserver(() => injectOrderBlockButtons()).observe(ordersBodyEl, { childList: true });
+    }
+    document.querySelector('[data-tab="customersTab"]')?.addEventListener("click", () => setTimeout(loadBlockedPhones, 150));
+    setTimeout(() => { checkExpiryAlerts(); loadBlockedPhones(); injectOrderBlockButtons(); }, 1400);
+  })();
+  </script>
+
+  <script>
+  (function initV183ShippingLabels() {
+    function escHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function openShippingLabelsWindow(ordersToPrint) {
+      if (!ordersToPrint || !ordersToPrint.length) {
+        if (typeof showToast === "function") showToast("Select at least one order first.");
+        return;
+      }
+      const labelsHtml = ordersToPrint.map(o => {
+        const paySt = String(o.paymentStatus || "").toUpperCase();
+        const isPaid = paySt === "PAID";
+        const isPartial = paySt === "PARTIAL_ADVANCE_PAID" || Boolean(o.isPartialCod && Number(o.codDue) > 0);
+        const codText = isPaid
+          ? "PREPAID (PAID ONLINE) — COLLECT ৳0"
+          : (isPartial
+              ? `ADVANCE PAID ৳${Number(o.advancePaid || 0).toLocaleString()} • COD DUE: ৳${Number(o.codDue || 0).toLocaleString()}`
+              : `CASH ON DELIVERY (COD): ৳${Number(o.total || 0).toLocaleString()}`);
+        const itemsHtml = (Array.isArray(o.items) && o.items.length)
+          ? o.items.map(it => `<li>${escHtml(it.name || it.id)} × <strong>${Number(it.qty) || 1}</strong></li>`).join("")
+          : `<li>${escHtml(o.itemsSummary || "Skincare Order")}</li>`;
+        const tracking = o.trackingCode || (o.courier && o.courier.trackingCode) || "";
+        const courierName = typeof o.courier === "string" ? o.courier : (o.courier?.provider || "");
+        return `
+          <div class="label-card">
+            <div class="lbl-head">
+              <div>
+                <div class="brand">AUREVA SKINCARE</div>
+                <div class="sub">Authentic K-Beauty Bangladesh • aurevaskincarebd.com</div>
+              </div>
+              <div class="ref-box">
+                <div class="ref">${escHtml(o.orderRef)}</div>
+                <div class="date">${o.createdAt ? new Date(o.createdAt).toLocaleDateString() : ""}</div>
+              </div>
+            </div>
+            <div class="cod-banner ${isPaid ? "paid" : ""}">${escHtml(codText)}</div>
+            <div class="to-box">
+              <div class="sec-lbl">DELIVER TO:</div>
+              <div class="cust-name">${escHtml(o.name)}</div>
+              <div class="cust-phone">📞 ${escHtml(o.phone)}</div>
+              <div class="cust-addr">${escHtml(o.address)}</div>
+            </div>
+            <div class="items-box">
+              <div class="sec-lbl">PARCEL ITEMS:</div>
+              <ul>${itemsHtml}</ul>
+            </div>
+            <div class="lbl-foot">
+              <span>${courierName ? "Courier: " + escHtml(courierName.toUpperCase()) : "Standard Parcel"}</span>
+              <span>${tracking ? "Tracking: " + escHtml(tracking) : "Handle with Care • Fragile"}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const w = window.open("", "_blank", "width=520,height=740");
+      if (!w) { alert("Please allow popups to print shipping labels."); return; }
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8" /><title>Aureva Shipping Labels</title>
+        <style>
+          @page { size: 100mm 150mm; margin: 4mm; }
+          * { box-sizing: border-box; font-family: Arial, sans-serif; }
+          body { margin: 0; padding: 10px; background: #f5f5f5; }
+          .no-print { text-align: center; margin-bottom: 10px; }
+          .no-print button { padding: 8px 18px; background: #171311; color: #fff; border: 0; border-radius: 999px; font-weight: bold; cursor: pointer; }
+          .label-card { background: #fff; border: 2px solid #171311; border-radius: 8px; padding: 12px; margin: 0 auto 14px; max-width: 370px; page-break-after: always; }
+          .label-card:last-child { page-break-after: auto; }
+          .lbl-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #171311; padding-bottom: 8px; }
+          .brand { font-size: 15px; font-weight: 800; letter-spacing: 0.5px; }
+          .sub { font-size: 9px; color: #555; margin-top: 2px; }
+          .ref-box { text-align: right; }
+          .ref { font-size: 14px; font-weight: 800; font-family: monospace; }
+          .date { font-size: 9px; color: #555; }
+          .cod-banner { margin: 8px 0; padding: 6px 8px; background: #171311; color: #fff; font-size: 12px; font-weight: 800; text-align: center; border-radius: 4px; }
+          .cod-banner.paid { background: #065f46; }
+          .to-box { border: 1px solid #ccc; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+          .sec-lbl { font-size: 9px; font-weight: 700; color: #666; letter-spacing: 0.5px; margin-bottom: 3px; }
+          .cust-name { font-size: 14px; font-weight: 800; }
+          .cust-phone { font-size: 13px; font-weight: 700; margin: 3px 0; }
+          .cust-addr { font-size: 11px; line-height: 1.4; color: #222; }
+          .items-box { border: 1px dashed #aaa; border-radius: 6px; padding: 7px 8px; margin-bottom: 8px; }
+          .items-box ul { margin: 2px 0 0 16px; padding: 0; font-size: 11px; line-height: 1.4; }
+          .lbl-foot { display: flex; justify-content: space-between; font-size: 9px; font-weight: 700; color: #444; border-top: 1px solid #ddd; padding-top: 6px; }
+          @media print {
+            body { background: #fff; padding: 0; }
+            .no-print { display: none; }
+            .label-card { margin: 0; max-width: none; width: 100%; }
+          }
+        </style>
+      </head><body>
+        <div class="no-print"><button onclick="window.print()">🖨️ Print Shipping Label(s)</button></div>
+        ${labelsHtml}
+      </body></html>`);
+      w.document.close();
+    }
+
+    document.getElementById("bulkPrintLabelsBtn")?.addEventListener("click", () => {
+      const refs = Array.from(document.querySelectorAll(".order-select-cb:checked")).map(cb => cb.dataset.ordCb);
+      const orders = (window.__adminAllOrders || []).filter(o => refs.includes(o.orderRef));
+      openShippingLabelsWindow(orders);
+    });
+
+    function injectRowLabelButtons() {
+      const tbody = document.getElementById("ordersBody");
+      const orders = window.__adminAllOrders || [];
+      if (!tbody) return;
+      tbody.querySelectorAll("tr").forEach((tr, idx) => {
+        if (tr.querySelector("[data-print-label]")) return;
+        const ord = orders[idx];
+        if (!ord) return;
+        const td = tr.lastElementChild;
+        if (!td) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-print-label", ord.orderRef || "");
+        btn.className = "mt-1 px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A] text-[10px] font-semibold hover:bg-[#EFE8D8] block";
+        btn.textContent = "🖨️ Label";
+        btn.addEventListener("click", () => openShippingLabelsWindow([ord]));
+        td.appendChild(btn);
+      });
+    }
+
+    const ordersBodyEl = document.getElementById("ordersBody");
+    if (ordersBodyEl) {
+      new MutationObserver(() => injectRowLabelButtons()).observe(ordersBodyEl, { childList: true });
+    }
+    setTimeout(injectRowLabelButtons, 1400);
+  })();
+  </script>
+
+  <script>
+  (function initV185AuthProofAdmin() {
+    async function loadAdminAuthProofs() {
+      const listEl = document.getElementById("authProofAdminList");
+      if (!listEl) return;
+      try {
+        const r = await fetch("/api/auth-proofs");
+        const d = await r.json();
+        const items = d.items || [];
+        listEl.innerHTML = items.length === 0
+          ? '<p class="text-[#645E56] col-span-full">এখনো কোনো Authenticity Proof যোগ করা হয়নি।</p>'
+          : items.map(it => {
+              const u = String(it.mediaUrl || "");
+              const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+              const fb = /(facebook\.com|fb\.watch)/i.test(u);
+              const ig = u.match(/instagram\.com\/(reel|p)\/([a-zA-Z0-9_-]+)/i);
+              const gd = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+              const mediaHtml = it.mediaType === "video"
+                ? (yt ? `<iframe src="https://www.youtube.com/embed/${yt[1]}" class="w-full h-36 rounded-xl border-0 bg-black" allowfullscreen></iframe>`
+                    : (fb ? `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&width=360" class="w-full h-36 rounded-xl border-0 bg-black" allowfullscreen></iframe>`
+                    : (ig ? `<iframe src="https://www.instagram.com/${ig[1]}/${ig[2]}/embed/" class="w-full h-36 rounded-xl border-0 bg-white" allowfullscreen></iframe>`
+                    : (gd ? `<iframe src="https://drive.google.com/file/d/${gd[1]}/preview" class="w-full h-36 rounded-xl border-0 bg-black" allowfullscreen></iframe>`
+                    : `<video src="${u}" controls playsinline class="w-full h-36 object-cover rounded-xl bg-black"></video>`))))
+                : `<img src="${u}" alt="${(it.title || "").replace(/"/g, "&quot;")}" class="w-full h-36 object-cover rounded-xl" />`;
+              return `<div class="p-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF7F2] space-y-2">
+                ${mediaHtml}
+                <div class="font-semibold text-[#1F1D1A] truncate">${(it.title || "").replace(/</g, "&lt;")}</div>
+                ${it.caption ? `<div class="text-[11px] text-[#645E56] line-clamp-2">${it.caption.replace(/</g, "&lt;")}</div>` : ""}
+                <button type="button" data-del-ap="${it.id}" class="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] hover:bg-rose-700">Delete</button>
+              </div>`;
+            }).join("");
+        const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+        listEl.querySelectorAll("[data-del-ap]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            await fetch(`/api/auth-proofs/${encodeURIComponent(btn.getAttribute("data-del-ap"))}?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+            loadAdminAuthProofs();
+          });
+        });
+      } catch {}
+    }
+
+    document.getElementById("apUrlInput")?.addEventListener("input", (e) => {
+      const v = String(e.target.value || "").trim();
+      const sel = document.getElementById("apTypeSelect");
+      if (sel && /\.(mp4|webm|mov|m4v)(\?|$)|(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com\/(reel|p)\/|tiktok\.com\/|drive\.google\.com\/file\/)/i.test(v)) {
+        sel.value = "video";
+      }
+    });
+    document.getElementById("apFileInput")?.addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      const sel = document.getElementById("apTypeSelect");
+      if (sel && f && /^video\//i.test(f.type)) sel.value = "video";
+      else if (sel && f && /^image\//i.test(f.type)) sel.value = "image";
+    });
+    document.getElementById("authProofAdminForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = typeof adminKey !== "undefined" ? adminKey : (localStorage.getItem("aureva_admin_key") || "");
+      const title = document.getElementById("apTitleInput")?.value.trim();
+      const caption = document.getElementById("apCaptionInput")?.value.trim();
+      const mediaType = document.getElementById("apTypeSelect")?.value || "image";
+      let mediaUrl = document.getElementById("apUrlInput")?.value.trim() || "";
+      const file = document.getElementById("apFileInput")?.files?.[0];
+      if (!mediaUrl && file) {
+        if (file.size > 10 * 1024 * 1024) {
+          alert("ফাইল সাইজ 10MB-এর কম হতে হবে; বড় ভিডিওর জন্য YouTube বা MP4 লিংক দিন।");
+          return;
+        }
+        mediaUrl = await new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result || "");
+          fr.readAsDataURL(file);
+        });
+      }
+      if (!mediaUrl) { alert("ছবি বা ভিডিও ফাইল দিন অথবা লিংক বসান।"); return; }
+      const btn = document.getElementById("apSubmitBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Uploading..."; }
+      try {
+        const r = await fetch(`/api/auth-proofs?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, caption, mediaType, mediaUrl })
+        });
+        if (r.ok) {
+          document.getElementById("apTitleInput").value = "";
+          document.getElementById("apCaptionInput").value = "";
+          document.getElementById("apUrlInput").value = "";
+          document.getElementById("apFileInput").value = "";
+          if (typeof showToast === "function") showToast("Authenticity Proof Added!");
+          loadAdminAuthProofs();
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "+ Add Authenticity Proof"; }
+      }
+    });
+
+    document.querySelector('[data-tab="designTab"]')?.addEventListener("click", () => setTimeout(loadAdminAuthProofs, 150));
+    setTimeout(loadAdminAuthProofs, 1500);
+  })();
   </script>
 </body>
 </html>

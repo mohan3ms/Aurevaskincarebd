@@ -6,6 +6,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aureva — Authentic Korean Skincare &amp; Personalized Routine</title>
+  <script type="application/ld+json" id="productJsonLd">{}</script>
   <link id="siteFavicon" rel="icon" href="/assets/hero.jpg" />
   <link id="siteAppleIcon" rel="apple-touch-icon" href="/assets/hero.jpg" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -37,6 +38,7 @@
       font-family: 'Cormorant Garamond', 'Hind Siliguri', serif;
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
+    #authenticity, #contact, footer { content-visibility: auto; contain-intrinsic-size: 1px 450px; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     html.aureva-loading body { opacity: 0 !important; visibility: hidden !important; }
     body { transition: opacity 0.12s ease-out; }
@@ -74,6 +76,8 @@
           <a href="#routine" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
           <a href="#authenticity" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
           <a href="#contact" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
+          <button type="button" class="open-auth-proof-btn hover:text-[#1F1D1A] transition-colors font-semibold text-[#2F5241]">🛡️ Authenticity Proof</button>
+          <button type="button" class="open-track-order-btn hover:text-[#1F1D1A] transition-colors">Track Order</button>
         </nav>
 
         <!-- Actions -->
@@ -101,6 +105,8 @@
         <a href="#routine" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
         <a href="#authenticity" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
         <a href="#contact" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
+        <button type="button" class="open-auth-proof-btn shrink-0 hover:text-[#1F1D1A] transition-colors font-semibold text-[#2F5241]">🛡️ Authenticity Proof</button>
+        <button type="button" class="open-track-order-btn shrink-0 hover:text-[#1F1D1A] transition-colors">Track Order</button>
       </nav>
     </div>
   </header>
@@ -281,8 +287,49 @@
             <button id="pdBuyNowBtn" type="button" class="flex-1 bg-gradient-to-r from-[#B8533E] to-[#9B3F2C] text-white py-3.5 px-6 rounded-full text-sm font-bold hover:opacity-95 shadow-md transition-all">
               Order Now
             </button>
+            <button id="pdWishlistBtn" type="button" title="Save to Wishlist" class="px-4 py-3.5 rounded-full border border-[#D8C9B8] bg-[#FCF9F5] hover:bg-rose-50 text-sm font-bold text-[#171311] transition-all">🤍</button>
+            <button id="pdCompareBtn" type="button" class="px-3.5 py-2.5 rounded-full border border-[#DFD5C3] text-xs font-semibold hover:bg-[#FAF7F2] transition whitespace-nowrap">⚖️ Compare</button>
+          </div>
+
+          <!-- Back-in-Stock Notify Box (shown when Sold Out) -->
+          <div id="pdStockAlertBox" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5 text-xs">
+            <p class="font-bold text-amber-950">🔔 স্টকে এলে সবার আগে জানতে চান?</p>
+            <p class="text-amber-800">আপনার WhatsApp / মোবাইল নম্বর দিয়ে রাখুন—প্রোডাক্ট রিস্টক হওয়ামাত্রই অটো মেসেজ পেয়ে যাবেন।</p>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="pdStockAlertName" type="text" placeholder="আপনার নাম (Optional)" class="px-3 py-2 rounded-xl bg-white border border-amber-300 flex-1" />
+              <input id="pdStockAlertPhone" type="tel" placeholder="01XXXXXXXXX" class="px-3 py-2 rounded-xl bg-white border border-amber-300 flex-1" />
+              <button id="pdStockAlertSubmit" type="button" class="px-4 py-2 rounded-xl bg-[#171311] text-white font-bold hover:bg-[#2E2723]">Notify Me</button>
+            </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Customer Reviews Section -->
+    <div id="pdReviewsSection" class="bg-white rounded-3xl border border-[#EADFD2] p-5 sm:p-7 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2ECE1] pb-3">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-[#A0412E]">Verified Reviews • কাস্টমার রিভিউ</p>
+          <h3 id="pdReviewsHeading" class="font-serif-editorial text-2xl font-bold text-[#171311] mt-0.5">Customer Reviews</h3>
+        </div>
+        <span id="pdAvgRatingBadge" class="hidden px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900"></span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <form id="pdReviewForm" class="lg:col-span-5 space-y-2.5 p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] text-xs h-fit">
+          <p class="font-bold text-sm text-[#171311]">আপনার অভিজ্ঞতা শেয়ার করুন</p>
+          <input id="revName" type="text" required placeholder="আপনার নাম *" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+          <input id="revPhone" type="tel" placeholder="অর্ডার করা ফোন নম্বর (Verified Buyer ব্যাজের জন্য)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+          <select id="revRating" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold">
+            <option value="5">★★★★★ (5/5 - চমৎকার)</option>
+            <option value="4">★★★★☆ (4/5 - ভালো)</option>
+            <option value="3">★★★☆☆ (3/5 - মোটামুটি)</option>
+            <option value="2">★★☆☆☆ (2/5)</option>
+            <option value="1">★☆☆☆☆ (1/5)</option>
+          </select>
+          <textarea id="revComment" rows="3" required placeholder="প্রোডাক্টটি ব্যবহার করে আপনার ত্বকে কেমন কাজ করেছে লিখুন..." class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]"></textarea>
+          <button type="submit" class="w-full py-2.5 rounded-full bg-[#171311] text-white font-bold hover:bg-[#2E2723]">রিভিউ সাবমিট করুন</button>
+        </form>
+        <div id="pdReviewsList" class="lg:col-span-7 space-y-3 max-h-80 overflow-y-auto pr-1"></div>
       </div>
     </div>
 
@@ -296,6 +343,29 @@
         <button id="pdBrowseAllBtn" type="button" class="text-xs font-bold text-[#171311] underline hover:text-[#A0412E]">View All Products</button>
       </div>
       <div id="relatedProductsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5"></div>
+    </div>
+
+    <!-- Recently Viewed Products -->
+    <div id="pdQaSection" class="bg-white rounded-3xl border border-[#EADFD2] p-5 sm:p-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="font-serif-editorial text-xl font-bold text-[#171311]">❓ Customer Q&amp;A</h4>
+              <p class="text-xs text-[#645E56]">প্রোডাক্ট সম্পর্কে কোনো প্রশ্ন থাকলে জিজ্ঞাসা করুন</p>
+            </div>
+          </div>
+          <div id="pdQaList" class="space-y-2.5 text-xs"></div>
+          <form id="pdQaForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-[#EFE8D8]">
+            <input id="pdQaName" type="text" placeholder="আপনার নাম" required class="sm:col-span-3 px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
+            <input id="pdQaQuestion" type="text" placeholder="প্রশ্ন লিখুন (যেমন: অয়েলি স্কিনে যাবে?)" required class="sm:col-span-7 px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
+            <button type="submit" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#171311] text-white text-xs font-semibold hover:bg-[#2F5241]">Ask</button>
+          </form>
+        </div>
+        <div id="recentlyViewedWrap" class="hidden space-y-5 pt-4 border-t border-[#EADFD2]">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-[#6E563B]">Recently Viewed • সম্প্রতি দেখেছেন</p>
+        <h2 class="font-serif-editorial text-2xl font-bold text-[#171311] mt-1">Recently Viewed Products</h2>
+      </div>
+      <div id="recentlyViewedGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5"></div>
     </div>
   </section>
 
@@ -327,7 +397,22 @@
       </div>
 
       <!-- Category Pills -->
-      <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6"></div>
+      <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2"></div>
+      <!-- Skin Concern Quick-Filters & Wishlist -->
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6DEC8] bg-[#FAF7F2] px-4 py-2.5">
+        <div class="text-xs text-[#463E38]"><strong class="text-[#171311]">✨ Build Your Own 3-Step Routine:</strong> যেকোনো Cleanser + Serum + Sunscreen বেছে নিলেই <span id="rbBannerPctText" class="font-bold text-emerald-700">৫% বান্ডেল ডিসকাউন্ট!</span></div>
+        <button id="openRoutineBuilderBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#2F5241] text-white text-xs font-semibold hover:bg-[#233F32] transition whitespace-nowrap">Build Routine (<span class="rb-pct-num">5</span>% Off)</button>
+      </div>
+      <div id="concernPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-4 mb-5">
+        <button type="button" data-concern="All" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-[#EFE5D8] text-[#1F1D1A] border-[#D8C9B8]">সব সমস্যা (All Concerns)</button>
+        <button type="button" data-concern="acne" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">ব্রণ / Acne</button>
+        <button type="button" data-concern="spot" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">দাগ ও মেছতা</button>
+        <button type="button" data-concern="oily" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">তৈলাক্ত ত্বক</button>
+        <button type="button" data-concern="dry" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">শুষ্ক ত্বক</button>
+        <button type="button" data-concern="sensitive" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">সেনসিটিভ ত্বক</button>
+        <button type="button" data-concern="sun" class="concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]">সান প্রোটেকশন</button>
+        <button type="button" id="wishlistFilterBtn" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100">❤️ Wishlist (<span id="wishlistCountBadge">0</span>)</button>
+      </div>
 
       <!-- Results Count -->
       <div class="flex items-center justify-between text-xs text-[#463E38] mb-4">
@@ -513,6 +598,32 @@
       </div>
     </section>
 
+    <!-- Frequently Asked Questions (SEO + Customer Clarity) -->
+    <section id="faq" class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div class="text-center max-w-2xl mx-auto mb-5">
+        <span class="text-xs font-semibold uppercase tracking-[0.2em] text-[#6E563B]">FAQ</span>
+        <h2 class="font-serif-editorial text-2xl sm:text-3xl font-semibold text-[#1F1D1A] mt-1">Frequently Asked Questions</h2>
+      </div>
+      <div class="space-y-2.5 text-xs sm:text-sm">
+        <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4" open>
+          <summary class="font-semibold text-[#171311] cursor-pointer">Are all Korean skincare products at Aureva 100% authentic?</summary>
+          <p class="text-[#463E38] mt-2 leading-relaxed">হ্যাঁ, Aureva Skincare-এর প্রতিটি প্রোডাক্ট ১০০% অরিজিনাল এবং সরাসরি অনুমোদিত কোরিয়ান সোর্স থেকে আনা। প্রতিটি প্রোডাক্টে ভেরিফায়েবল ব্যাচ কোড ও বারকোড থাকে—এবং টপ মেনুর <strong>Authenticity Proof</strong> থেকে আসল ছবি ও ভিডিও দেখতে পারবেন।</p>
+        </details>
+        <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+          <summary class="font-semibold text-[#171311] cursor-pointer">How long does delivery take across Bangladesh?</summary>
+          <p class="text-[#463E38] mt-2 leading-relaxed">ঢাকা মেট্রোর ভেতরে ২৪–৪৮ ঘণ্টার মধ্যে (৳৭০) এবং ঢাকার বাইরে সারাদেশে ২–৪ কর্মদিবসের মধ্যে (৳১৩০) ডেলিভারি করা হয়।</p>
+        </details>
+        <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+          <summary class="font-semibold text-[#171311] cursor-pointer">Is Cash on Delivery (COD) and Free Delivery available?</summary>
+          <p class="text-[#463E38] mt-2 leading-relaxed">জি, সারাদেশে Cash on Delivery এবং SSLCommerz (bKash, Nagad, Visa/Mastercard) অনলাইন পেমেন্ট সুবিধা রয়েছে। নির্ধারিত অর্ডার অ্যামাউন্টের ওপর ও প্রিপেইড অর্ডারে ফ্রি ডেলিভারি পাওয়া যায়।</p>
+        </details>
+        <details class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+          <summary class="font-semibold text-[#171311] cursor-pointer">Can I get a personalized skincare routine before ordering?</summary>
+          <p class="text-[#463E38] mt-2 leading-relaxed">অবশ্যই! আমাদের ফ্রি স্কিন কাউন্সেলিং অথবা শপ সেকশনের <strong>Build 3-Step Routine</strong> ব্যবহার করে আপনার ত্বকের ধরন অনুযায়ী রুটিন ও বান্ডেল ডিসকাউন্ট নিতে পারবেন।</p>
+        </details>
+      </div>
+    </section>
+
     <!-- Free Consultation & Contact -->
     <section id="contact" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
       <div class="bg-[#1F1D1A] text-[#FAF7F2] rounded-2xl sm:rounded-3xl p-4 sm:p-10 lg:p-12 grid grid-cols-12 gap-3 sm:gap-8 items-center">
@@ -634,6 +745,13 @@
       <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
 
       <div id="cartFooter" class="p-5 border-t border-[#E6DEC8] bg-[#F2ECE1] space-y-4">
+        <!-- Free Delivery Progress Bar -->
+        <div id="freeDeliveryProgressBox" class="p-2.5 rounded-xl bg-white border border-[#DFD5C3] space-y-1.5 text-[11px]">
+          <p id="freeDeliveryProgressText" class="font-semibold text-[#1F1D1A]"></p>
+          <div class="w-full h-1.5 rounded-full bg-[#EFE5D8] overflow-hidden">
+            <div id="freeDeliveryProgressBar" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
         <div class="space-y-2 text-xs">
           <p class="font-semibold uppercase tracking-wider text-[#463E38]">Delivery Zone (Cash on Delivery)</p>
           <div class="grid grid-cols-2 gap-2">
@@ -718,13 +836,16 @@
         <div>
           <label class="block text-xs font-medium text-[#463E38] mb-1">Full Delivery Address</label>
           <textarea id="orderAddress" rows="2" required placeholder="House, Road, Area, District" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#DFD5C3] text-sm focus:outline-none focus:border-[#8C7355]"></textarea>
+          <div id="estDeliveryTimeBox" class="mt-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-900">
+            🚚 আনুমানিক ডেলিভারি: ঢাকার ভেতরে ২৪–৪৮ ঘণ্টা • ঢাকার বাইরে ২–৪ কর্মদিবস
+          </div>
         </div>
         <div class="space-y-2">
           <label class="block text-xs font-medium text-[#463E38]">Payment Method</label>
           <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-[#DFD5C3] cursor-pointer hover:border-[#8C7355]">
             <input type="radio" name="paymentMethod" value="sslcommerz" checked class="mt-0.5 accent-[#1F1D1A]" />
             <div class="text-xs">
-              <p class="font-semibold text-[#1F1D1A]">Online Payment (SSLCommerz)</p>
+              <p class="font-semibold text-[#1F1D1A]">Online Payment (SSLCommerz) <span id="prepaidFreeBadge" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">ফ্রি ডেলিভারি!</span></p>
               <p class="text-[#463E38]">Visa, Mastercard, bKash, Nagad, Rocket, Upay</p>
             </div>
           </label>
@@ -733,6 +854,7 @@
             <div class="text-xs">
               <p class="font-semibold text-[#1F1D1A]">Cash on Delivery (COD)</p>
               <p class="text-[#463E38]">Pay in cash when you receive your parcel</p>
+              <p id="codPartialAdvanceNote" class="hidden text-[11px] font-semibold text-amber-800 mt-0.5"></p>
             </div>
           </label>
         </div>
@@ -1184,13 +1306,45 @@
       }
     }
 
+    window.__aurevaConcern = "All";
+    window.__aurevaWishlistOnly = false;
+    function getWishlistIds() {
+      try { return JSON.parse(localStorage.getItem("aureva_wishlist") || "[]"); } catch { return []; }
+    }
+    function toggleWishlistId(id) {
+      const ids = getWishlistIds();
+      const idx = ids.indexOf(id);
+      if (idx === -1) ids.unshift(id);
+      else ids.splice(idx, 1);
+      localStorage.setItem("aureva_wishlist", JSON.stringify(ids.slice(0, 50)));
+      updateWishlistBadge();
+      return idx === -1;
+    }
+    function updateWishlistBadge() {
+      const el = document.getElementById("wishlistCountBadge");
+      if (el) el.textContent = String(getWishlistIds().length);
+    }
     function getFilteredProducts() {
+      const wishIds = window.__aurevaWishlistOnly ? new Set(getWishlistIds()) : null;
+      const cKey = window.__aurevaConcern || "All";
+      const concernMap = {
+        acne: /acne|pimple|salicylic|bha|tea tree|centella|cica|azelaic|patch|ব্রণ/i,
+        spot: /spot|bright|niacinamide|txa|tranexamic|arbutin|vitamin c|glutathione|rice|melasma|দাগ|মেছতা/i,
+        oily: /oily|oil control|gel|salicylic|bha|foam|niacinamide|tea tree|তৈলাক্ত/i,
+        dry: /dry|hydrat|moisture|hyaluronic|ceramide|snail|cream|rice|শুষ্ক/i,
+        sensitive: /sensitive|calm|sooth|centella|cica|panthenol|azelaic|aloe|madecassoside|সেনসিটিভ/i,
+        sun: /sun|spf|pa\+\+\+\+|uv/i
+      };
       let list = PRODUCTS.filter(p => {
+        if (wishIds && !wishIds.has(p.id)) return false;
         const matchCat = state.category === "All" || p.category === state.category;
         const matchBrand = state.brand === "All" || p.brand === state.brand;
         const q = state.search.trim().toLowerCase();
         const matchSearch = !q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-        return matchCat && matchBrand && matchSearch;
+        const guide = PRODUCT_GUIDES[p.id] || {};
+        const hay = `${p.name || ""} ${p.category || ""} ${p.desc || ""} ${p.skinType || ""} ${p.concern || ""} ${guide.ingredients || ""} ${guide.skinType || ""}`;
+        const matchConcern = cKey === "All" || (concernMap[cKey] && concernMap[cKey].test(hay));
+        return matchCat && matchBrand && matchSearch && matchConcern;
       });
       if (state.sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
       if (state.sort === "price-desc") list = [...list].sort((a, b) => b.price - a.price);
@@ -1299,7 +1453,8 @@
                 ${getEffectivePrice(p) < p.price ? `<span class="card-disc-badge absolute bottom-2.5 left-2.5 z-10 px-2.5 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-[#DC2626] text-white shadow-md tracking-wide">${Math.round(((p.price - getEffectivePrice(p)) / p.price) * 100)}% OFF</span>` : ""}
                 ${imgs.length > 1 ? `<span class="absolute top-10 left-3 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/90 text-[#171311] shadow-sm">${imgs.length} photos</span>` : ""}
                 <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 text-[#171311] shadow-sm">${p.brand}</span>
-                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold shadow-sm ${inStock ? "bg-[#E6F4EA] text-[#1E5631]" : "bg-rose-100 text-rose-800"}">
+                <button type="button" data-wish-id="${p.id}" title="Save to Wishlist" class="wish-card-btn absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-xs hover:scale-110 transition-transform">${getWishlistIds().includes(p.id) ? "❤️" : "🤍"}</button>
+                <span class="absolute top-11 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${inStock ? "bg-[#E6F4EA] text-[#1E5631]" : "bg-rose-100 text-rose-800"}">
                   ${Number(p.stock) > 0 ? "In Stock" : (p.excludeFromInventory ? "Pre-Order" : "Out of Stock")}
                 </span>
                 <span class="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1 rounded-full text-[11px] font-semibold bg-[#171311]/85 text-white backdrop-blur-sm">View Details →</span>
@@ -1310,6 +1465,7 @@
                   <span class="text-[#5C524B]">${p.size}</span>
                 </div>
                 <h3 class="font-semibold text-xs sm:text-sm text-[#171311] mt-1 sm:mt-1.5 line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem] cursor-pointer group-hover:text-[#A0412E] transition-colors qv-trigger" data-id="${p.id}">${p.name}</h3>
+                ${(window.__productRatings && window.__productRatings[p.id]) ? `<p class="text-[10px] font-bold text-amber-700 mt-0.5">★ ${window.__productRatings[p.id].avg} (${window.__productRatings[p.id].count})</p>` : ""}
                 ${sizePillsHtml}
               </div>
             </div>
@@ -1319,10 +1475,10 @@
                 ${getEffectivePrice(p) < p.price ? `<span style="text-decoration-thickness:2px;text-decoration-color:#DC2626;" class="text-xs sm:text-sm line-through text-[#362F2A] font-semibold">৳${p.price.toLocaleString()}</span>` : ""}
                 ${p.isCombo ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">${p.comboTag || "Combo Offer"}</span>` : ""}
               </div>
-              <button type="button" data-add="${p.id}" ${inStock ? "" : "disabled"} class="add-cart-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium transition-colors ${inStock ? "bg-[#1F1D1A] text-[#FAF7F2] hover:bg-[#36322D]" : "bg-[#E6DEC8] text-[#6E563B] cursor-not-allowed"}">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                ${inStock ? "Add" : "Sold Out"}
-              </button>
+              ${inStock
+                ? `<button type="button" data-add="${p.id}" class="add-cart-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium transition-colors bg-[#1F1D1A] text-[#FAF7F2] hover:bg-[#36322D]"><i data-lucide="plus" class="w-3.5 h-3.5"></i>Add</button>`
+                : `<button type="button" data-notify-id="${p.id}" class="notify-stock-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10px] sm:text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200">🔔 Notify Me</button>`
+              }
             </div>
           </article>
         `;
@@ -1777,7 +1933,25 @@
       }
       state.extraDiscount = extraDisc;
 
-      const total = Math.max(0, afterPromo - extraDisc) + state.deliveryCharge;
+      const freeThresh = Number(window.__FREE_DELIVERY_THRESHOLD__ ?? 2500);
+      const prepaidFree = window.__PREPAID_FREE_DELIVERY__ !== false;
+      const selectedPay = document.querySelector('input[name="paymentMethod"]:checked')?.value || "sslcommerz";
+      const isFreeThreshold = freeThresh > 0 && subtotal >= freeThresh;
+      const effDelivery = (subtotal <= 0 || isFreeThreshold) ? 0 : state.deliveryCharge;
+      const checkoutDelivery = (subtotal <= 0 || isFreeThreshold || (prepaidFree && selectedPay === "sslcommerz")) ? 0 : state.deliveryCharge;
+
+      const fdText = document.getElementById("freeDeliveryProgressText");
+      const fdBar = document.getElementById("freeDeliveryProgressBar");
+      if (fdText && fdBar && freeThresh > 0) {
+        const pct = Math.min(100, Math.round((subtotal / freeThresh) * 100));
+        fdBar.style.width = `${pct}%`;
+        fdText.textContent = subtotal >= freeThresh
+          ? "🎉 অভিনন্দন! আপনি ফ্রি ডেলিভারি পেয়েছেন!"
+          : `আর ৳${(freeThresh - subtotal).toLocaleString()}-এর প্রোডাক্ট যোগ করলে ফ্রি ডেলিভারি!`;
+      }
+
+      const total = Math.max(0, afterPromo - extraDisc) + effDelivery;
+      const checkoutTotal = Math.max(0, afterPromo - extraDisc) + checkoutDelivery;
       const discRow = document.getElementById("cartDiscountRow");
       const discVal = document.getElementById("cartDiscountVal");
       if (discRow && discVal) {
@@ -1785,9 +1959,9 @@
         discVal.textContent = `-৳${disc.toLocaleString()}`;
       }
       document.getElementById("cartSubtotal").textContent = `৳${subtotal.toLocaleString()}`;
-      document.getElementById("cartDelivery").textContent = `৳${state.deliveryCharge}`;
+      document.getElementById("cartDelivery").textContent = effDelivery === 0 ? "৳0 (Free)" : `৳${effDelivery}`;
       document.getElementById("cartTotal").textContent = `৳${total.toLocaleString()}`;
-      document.getElementById("checkoutTotalLabel").textContent = `৳${total.toLocaleString()}`;
+      document.getElementById("checkoutTotalLabel").textContent = checkoutDelivery === 0 && subtotal > 0 ? `৳${checkoutTotal.toLocaleString()} (Free Delivery)` : `৳${checkoutTotal.toLocaleString()}`;
     }
 
     const PRODUCT_GUIDES = {"AUR-COS-001": {"ingredients": "Tea Tree Leaf Oil, Betaine Salicylate (0.5% BHA), Allantoin — ত্বকের প্রাকৃতিক pH ব্যালেন্স ঠিক রাখে ও অতিরিক্ত তেল পরিষ্কার করে।", "howToUse": "সকাল ও রাতে ভেজা মুখে পরিমাণমতো নিয়ে হালকা ফেনা তৈরি করে ৩০ সেকেন্ড ম্যাসাজ করুন, তারপর কুসুম গরম বা সাধারণ পানি দিয়ে ধুয়ে ফেলুন।", "skinType": "Oily, Combination, Acne-prone এবং Sensitive সব ধরনের ত্বকের জন্য উপযোগী।"}, "AUR-COS-002": {"ingredients": "Salicylic Acid (0.5% BHA), Tea Tree Leaf Oil, Willow Bark Water — পোরস গভীর থেকে পরিষ্কার করে এবং ব্রণ ও ব্ল্যাকহেডস কমায়।", "howToUse": "হাতে অল্প পানি দিয়ে ফেনা করে টি-জোন বা ব্রণপ্রবণ জায়গায় আলতোভাবে ম্যাসাজ করুন এবং ভালোভাবে ধুয়ে ফেলুন। প্রতিদিন ১–২ বার ব্যবহারযোগ্য।", "skinType": "Oily, Combination এবং Acne-prone (ব্রণ ও হোয়াইটহেডস যুক্ত) ত্বকের জন্য সেরা।"}, "AUR-TFS-003": {"ingredients": "Rice Extract (Oryza Sativa), Soapwort Extract, Moringa Oil — ত্বক শুষ্ক না করেই উজ্জ্বলতা (brightening) বাড়ায়।", "howToUse": "অল্প পরিমাণে নিয়ে পানির সাথে ফেনা তৈরি করে পুরো মুখে ১ মিনিট ম্যাসাজ করে ধুয়ে নিন।", "skinType": "Normal, Dry এবং Combination ত্বকের জন্য উপযোগী (Dull skin উজ্জ্বল করতে দারুণ)।"}, "AUR-TFS-004": {"ingredients": "Rice Extract, Rice Bran Oil, Ceramide NP, Shea Butter — ত্বকের ময়েশ্চার ব্যারিয়ার মজবুত করে ও দীর্ঘক্ষণ হাইড্রেটেড রাখে।", "howToUse": "টোনার ও সিরাম ব্যবহারের পর সকাল ও রাতে পরিমাণমতো ক্রিম মুখে ও গলায় আলতো করে লাগিয়ে নিন।", "skinType": "Dry, Normal এবং Dehydrated (রুক্ষ ও টানটান) ত্বকের জন্য উপযোগী।"}, "AUR-ANU-005": {"ingredients": "Rice Extract (70%+), Niacinamide, Ceramides, Panthenol — ত্বককে তাৎক্ষণিক হাইড্রেশন দেয় এবং গ্লাস-স্কিন গ্লো আনে।", "howToUse": "মুখ ধোয়ার পর হাতে বা কটন প্যাডে নিয়ে পুরো মুখে হালকা চাপ দিয়ে (pat করে) শোষণ করান। সকাল ও রাতে ব্যবহার করুন।", "skinType": "All Skin Types — বিশেষ করে Dry, Combination ও Sensitive ত্বকের জন্য চমৎকার।"}, "AUR-IMF-006": {"ingredients": "77.78% Yeoju Rice Extract, Niacinamide, Adenosine — মরা কোষ দূর করে ত্বককে নরম, মসৃণ ও উজ্জ্বল করে।", "howToUse": "ব্যবহারের আগে বোতল ভালো করে ঝাঁকিয়ে নিন (shake well)। ফেসওয়াশের পর হাতে নিয়ে মুখে আলতোভাবে চেপে লাগান।", "skinType": "Dry, Normal, Combination এবং Dull (মলিন) ত্বকের জন্য উপযোগী।"}, "AUR-COS-007": {"ingredients": "92% Snail Secretion Filtrate, Hyaluronic Acid, Panthenol, Allantoin — ক্ষতিগ্রস্ত ত্বক রিপেয়ার করে ও হাইড্রেশন দেয়।", "howToUse": "সকাল ও রাতে সিরামের পর অল্প পরিমাণ নিয়ে মুখে ও গলায় লাগিয়ে হালকা ট্যাপ করে মিশিয়ে নিন।", "skinType": "All Skin Types — Oily, Acne-prone, Dry এবং Sensitive সব ত্বকেই ব্যবহার করা যায়।"}, "AUR-COS-008": {"ingredients": "92% Snail Secretion Filtrate, Sodium Hyaluronate, Betaine, Allantoin — ব্রণের দাগ হালকা করে ও স্কিন ব্যারিয়ার রিপেয়ার করে।", "howToUse": "রুটিনের শেষ ধাপে (ময়েশ্চারাইজার হিসেবে) পরিমাণমতো মুখে লাগিয়ে আঙুলের ডগা দিয়ে হালকা থपथপ করে মিশিয়ে দিন।", "skinType": "All Skin Types — বিশেষ করে Acne-scarred, Combination ও Dehydrated ত্বকের জন্য।"}, "AUR-BOJ-009": {"ingredients": "Rice Bran Water (29%), Ginseng Root Water (5%), Squalane (2%), Niacinamide (2%) — ত্বকে গভীর পুষ্টি ও ন্যাচারাল গ্লো দেয়।", "howToUse": "সকাল ও রাতে ময়েশ্চারাইজার হিসেবে পরিমাণমতো মুখে লাগান। সকালে এর পর অবশ্যই সানস্ক্রিন ব্যবহার করুন।", "skinType": "Dry, Normal এবং Combination ত্বকের জন্য দারুণ উপযোগী।"}, "AUR-BOJ-010": {"ingredients": "Rice Seed Water (30%), Panthenol (Vitamin B5), Hyaluronic Acid, Modern UV Filters (SPF50+ PA++++) — কোনো white cast বা তেলতেলে ভাব ছাড়াই রোদ থেকে সুরক্ষা দেয়।", "howToUse": "সকালে স্কিনকেয়ারের শেষ ধাপে (বাইরে যাওয়ার ১৫ মিনিট আগে) দুই আঙুল পরিমাণ নিয়ে মুখ ও গলায় সমানভাবে লাগান। প্রতি ২–৩ ঘণ্টা পর পুনরায় লাগান।", "skinType": "Oily, Combination, Normal এবং Humid আবহাওয়ায় সব ত্বকের জন্য সেরা।"}, "AUR-SKI-011": {"ingredients": "Madagascar Centella Asiatica Extract, Hyaluronic Acid, Niacinamide, Adenosine (SPF50+ PA++++) — সিরামের মতো হালকা ও আরামদায়ক সান প্রোটেকশন।", "howToUse": "সকালের রুটিনের একদম শেষে মুখ ও গলায় পর্যাপ্ত পরিমাণে লাগান। মেকআপের নিচেও প্রাইমার হিসেবে দারুণ কাজ করে।", "skinType": "All Skin Types — বিশেষ করে Oily, Sensitive ও Acne-prone ত্বকের জন্য।"}, "AUR-SKI-012": {"ingredients": "Madagascar Centella Asiatica Extract, Hyaluronic Acid, Niacinamide (SPF50+ PA++++) — ট্রাভেল-ফ্রেন্ডলি মিনি সাইজ, কোনো white cast নেই।", "howToUse": "বাইরে বের হওয়ার ১৫–২০ মিনিট আগে মুখ ও গলায় লাগিয়ে নিন। ব্যাগে রেখে প্রয়োজনে দিনের বেলা রি-অ্যাপ্লাই করুন।", "skinType": "All Skin Types — Sensitive ও Oily ত্বকের জন্য অত্যন্ত উপযোগী।"}, "AUR-APL-013": {"ingredients": "Glutathione, Niacinamide, Centella Asiatica 3X Complex, Squalane — শরীরের ত্বক উজ্জ্বল, মসৃণ ও ময়েশ্চারাইজড রাখে।", "howToUse": "গোসলের পর হালকা ভেজা শরীরে পরিমাণমতো লোশন নিয়ে ভালোভাবে ম্যাসাজ করুন। প্রতিদিন ব্যবহারে ভালো ফল পাওয়া যায়।", "skinType": "All Skin Types — শরীরের শুষ্ক বা অসম রঙের ত্বকের জন্য উপযোগী।"}, "AUR-APL-014": {"ingredients": "Glutathione, Niacinamide, Centella Asiatica, Collagen, Hyaluronic Acid — কালচে দাগ কমিয়ে ত্বককে উজ্জ্বল ও টানটান করে।", "howToUse": "সকাল ও রাতে মুখ পরিষ্কার ও সিরাম লাগানোর পর ময়েশ্চারাইজার হিসেবে মুখে ও গলায় ব্যবহার করুন।", "skinType": "Normal, Dry, Combination এবং Dull বা Pigmented ত্বকের জন্য।"}, "AUR-COS-015": {"ingredients": "100% Medical-grade Hydrocolloid — পেকে যাওয়া ব্রণের পুঁজ ও তেল শুষে নেয় এবং ব্যাকটেরিয়া থেকে রক্ষা করে।", "howToUse": "মুখ ধুয়ে শুকিয়ে নেওয়ার পর (কোনো ক্রিম বা সিরাম লাগানোর আগে) ব্রণের ওপর একটি প্যাচ লাগিয়ে রাখুন। প্যাচ সাদা হয়ে গেলে বদলে ফেলুন।", "skinType": "All Skin Types — বিশেষ করে সক্রিয় ব্রণ বা পিম্পল যুক্ত ত্বকের জন্য।"}, "AUR-ALH-016": {"ingredients": "Niacinamide, Panthenol (10,000ppm), Madecassoside, Resveratrol, Centella Asiatica — ব্রণ-পরবর্তী লালচে ভাব, দাগ ও দুর্বল ব্যারিয়ার দ্রুত সারিয়ে তোলে।", "howToUse": "রাতে বা সকালে টোনার ও সিরামের পর পরিমাণমতো ক্রিম মুখে লাগান। নন-গ্রীসি হওয়ায় সহজেই মিশে যায়।", "skinType": "Acne-prone, Sensitive, Oily এবং Combination ত্বকের জন্য অত্যন্ত জনপ্রিয়।"}, "AUR-SKI-017": {"ingredients": "Madagascar Centella Asiatica Oil, Jojoba Seed Oil, Sunflower Seed Oil, Olive Oil — ওয়াটারপ্রুফ মেকআপ, সানস্ক্রিন ও ব্ল্যাকহেডস গলিয়ে পরিষ্কার করে।", "howToUse": "শুকনো হাতে ২–৩ পাম্প তেল নিয়ে শুকনো মুখে ১ মিনিট ম্যাসাজ করুন। এরপর হাতে সামান্য পানি নিয়ে মুখ দুধের মতো সাদা হলে ধুয়ে ফেলুন এবং ফেসওয়াশ ব্যবহার করুন।", "skinType": "All Skin Types — Oily, Combination, Dry ও Sensitive ত্বকের ডাবল ক্লিনজিংয়ের জন্য।"}, "AUR-SKI-018": {"ingredients": "Madagascar Centella Asiatica Extract, 6 Botanical Oils (Jojoba, Olive, Sunflower, Bergamot, Pelargonium, Damask Rose) — পোরস ক্লগ না করে গভীর পরিষ্কার করে।", "howToUse": "রাতে শুকনো মুখে ম্যাসাজ করে অল্প পানিতে ইমালসিফাই (সাদা ফেনা) করে ধুয়ে নিন। এরপর আপনার রেগুলার ফেসওয়াশ দিয়ে মুখ ধুয়ে ফেলুন।", "skinType": "All Skin Types — বিশেষ করে সানস্ক্রিন/মেকআপ ব্যবহারকারী ও Blackhead যুক্ত ত্বকের জন্য।"}, "AUR-SKI-019": {"ingredients": "Madewhite™ (Madecassoside), Niacinamide (4%), Tranexamic Acid (2%), Madagascar Centella — জ্বালাপোড়া ছাড়াই কালো দাগ ও মেছতার দাগ হালকা করে।", "howToUse": "টোনার লাগানোর পর ২–৩ ফোঁটা অ্যাম্পুল মুখ ও গলায় লাগিয়ে আলতো করে চেপে দিন। সকাল ও রাতে ব্যবহার করা যায়।", "skinType": "All Skin Types — Sensitive, Acne-mark ও Uneven skin tone-এর জন্য দারুণ।"}, "AUR-APL-020": {"ingredients": "Glutathione, Niacinamide, Centella Asiatica, Panthenol — ত্বকের ময়লা পরিষ্কারের পাশাপাশি ন্যাচারাল ব্রাইটনিং লুক দেয়।", "howToUse": "সকাল ও রাতে ভেজা মুখে অল্প পরিমাণে নিয়ে ফেনা তৈরি করে ৩০–৪৫ সেকেন্ড ম্যাসাজ করে ধুয়ে ফেলুন।", "skinType": "All Skin Types — Normal, Combination এবং Dull ত্বকের জন্য উপযোগী।"}, "AUR-APL-021": {"ingredients": "Glutathione, Niacinamide, Centella 3X Complex, Tea Tree & Lotus Extract — শরীরের ঘাম, ময়লা ও বডি অ্যাকনে কমিয়ে ত্বক উজ্জ্বল রাখে।", "howToUse": "গোসলের সময় ভেজা শরীর বা লুফাতে পরিমাণমতো নিয়ে ফেনা তৈরি করে ম্যাসাজ করুন, তারপর পরিষ্কার পানি দিয়ে ধুয়ে ফেলুন।", "skinType": "All Skin Types — প্রতিদিনের ব্যবহারের জন্য নিরাপদ।"}, "AUR-APL-022": {"ingredients": "Low-molecular Fish Collagen Peptide, Vitamin C, Hyaluronic Acid, Biotin — ভেতর থেকে ত্বকের ইলাস্টিসিটি, গ্লো ও চুল-নখের স্বাস্থ্য ভালো রাখে।", "howToUse": "প্রতিদিন ১–২টি ট্যাবলেট পর্যাপ্ত পানির সাথে সেবন করুন (প্যাকেটের নির্দেশনা অনুযায়ী)।", "skinType": "সব ধরনের ত্বকের ভেতর থেকে পুষ্টি ও অ্যান্টি-এজিং কেয়ারের জন্য।"}, "AUR-ANU-023": {"ingredients": "Niacinamide (10%), Tranexamic Acid (4%), Alpha Arbutin (2%), Hyaluronic Acid, Ceramides — পুরনো ব্রণের কালো দাগ ও হাইপারপিগমেন্টেশন দ্রুত হালকা করে।", "howToUse": "টোনারের পর ২–৩ ফোঁটা সিরাম মুখে লাগান (প্রথম সপ্তাহে শুধু রাতে ব্যবহার করা ভালো, পরে সকাল-রাত)। সকালে অবশ্যই সানস্ক্রিন লাগাবেন।", "skinType": "Oily, Combination, Normal এবং Dark spots/PIH যুক্ত ত্বকের জন্য।"}, "AUR-ANU-024": {"ingredients": "Azelaic Acid (10%), Hyaluronic Acid, Panthenol, Gentle Centella Complex — লালচে ভাব (redness), ব্রণ ও পোরস শান্ত করে।", "howToUse": "মুখ পরিষ্কার ও টোনারের পর ১–২ ফোঁটা সিরাম পুরো মুখে বা শুধু লালচে/ব্রণযুক্ত অংশে লাগান। এরপর ময়েশ্চারাইজার ব্যবহার করুন।", "skinType": "Sensitive, Rosacea-prone, Redness এবং Acne-prone ত্বকের জন্য।"}, "AUR-KSC-025": {"ingredients": "Retinal Liposome (2%), Fermented Bean Extract, Peptides, Niacinamide — চোখের নিচের কালো দাগ, ফোলাভাব ও সূক্ষ্ম বলিরেখা কমায়।", "howToUse": "শুধু রাতে মুখ ধোয়ার পর মটরদানার সমান অল্প পরিমাণ নিয়ে অনামিকা (ring finger) দিয়ে চোখের চারপাশে আলতো করে ট্যাপ করে লাগান।", "skinType": "All Skin Types — Dark circles ও Fine lines যুক্ত ত্বকের জন্য।"}, "AUR-ARE-026": {"ingredients": "Stabilized Vitamin C, Niacinamide, Glutathione, Ferulic Acid — রোদে পোড়া কালচে ভাব দূর করে ও ত্বকে ইনস্ট্যান্ট গ্লো আনে।", "howToUse": "সকালে (সানস্ক্রিনের আগে) বা রাতে টোনারের পর ২–৩ ফোঁটা সিরাম মুখে লাগিয়ে মিশিয়ে নিন।", "skinType": "Normal, Combination, Dry এবং Dull skin-এর জন্য উপযোগী।"}, "AUR-COS-027": {"ingredients": "96.3% Snail Secretion Filtrate, Sodium Hyaluronate, Panthenol, Arginine — ত্বকে গভীর আর্দ্রতা দেয়, লালচে ভাব কমায় এবং গ্লাস-স্কিন এফেক্ট তৈরি করে।", "howToUse": "হালকা ভেজা মুখে টোনারের পর ২ পাম্প এসেন্স নিয়ে আলতোভাবে থপথপ করে লাগান, এরপর ময়েশ্চারাইজার দিয়ে সিল করুন।", "skinType": "All Skin Types — Dry, Oily, Acne-prone ও Sensitive সবার জন্য নিরাপদ।"}, "AUR-SKI-028": {"ingredients": "Fermented Centella (Probio-Cica), Ceramide NP, Macadamia Seed Oil, Shea Butter — অতি সংবেদনশীল ও ক্ষতিগ্রস্ত স্কিন ব্যারিয়ার গভীরভাবে সারিয়ে তোলে।", "howToUse": "সকাল ও রাতে সিরামের পর পরিমাণমতো ক্রিম মুখে ও গলায় লাগিয়ে হালকা ম্যাসাজ করুন।", "skinType": "Dry, Very Sensitive, Compromised barrier এবং শীতকালীন রুক্ষ ত্বকের জন্য।"}, "AUR-NEL-029": {"ingredients": "Fermented Extracts, Niacinamide, Alpha Arbutin, Vitamin E — আন্ডারআর্ম, হাঁটু ও কনুইয়ের কালচে দাগ হালকা করে ও ত্বক মসৃণ রাখে।", "howToUse": "পরিষ্কার ও শুষ্ক আন্ডারআর্ম বা কাঙ্ক্ষিত জায়গায় দিনে ১–২ বার অল্প পরিমাণ ক্রিম হালকা ম্যাসাজ করে লাগান।", "skinType": "All Skin Types — সেনসিটিভ আন্ডারআর্ম এরিয়ার জন্যও কোমল।"}};
@@ -1846,6 +2020,7 @@
       document.getElementById("shop")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    window.openProductPage = openProductPage;
     function openProductPage(id, skipHistory) {
       const p = PRODUCTS.find(item => item.id === id);
       if (!p) return;
@@ -2878,7 +3053,9 @@
         });
         const subtotal = items.reduce((sum, item) => sum + (item.lineTotal || 0), 0);
         const discount = Math.min(subtotal, (Number(state.routineComboDiscount) || 0) + (Number(state.couponDiscount) || 0) + (Number(state.extraDiscount) || 0));
-        const deliveryCharge = Number(state.deliveryCharge) || 0;
+        const freeThresh = Number(window.__FREE_DELIVERY_THRESHOLD__ ?? 2500);
+        const prepaidFree = window.__PREPAID_FREE_DELIVERY__ !== false;
+        const deliveryCharge = ((freeThresh > 0 && subtotal >= freeThresh) || (prepaidFree && selectedMethod === "sslcommerz")) ? 0 : (Number(state.deliveryCharge) || 0);
         const total = Math.max(0, subtotal - discount) + deliveryCharge;
         const couponCode = state.couponCode || "";
         const itemsSummary = items.map(i => `${i.name || i.id} x${i.qty}`).join(", ");
@@ -2888,15 +3065,22 @@
         orderSubmitBtn.textContent = selectedMethod === "sslcommerz" ? "Connecting to SSLCommerz..." : "Confirming Order...";
 
         const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+        const codAdvMode = String(window.__COD_ADVANCE_MODE__ || "none").toLowerCase();
+        const codAdvFixed = Math.max(0, Number(window.__COD_ADVANCE_FIXED__ || 0));
+        const codAdvanceAmt = selectedMethod === "cod"
+          ? (codAdvMode === "delivery" ? deliveryCharge : (codAdvMode === "fixed" ? Math.min(total, codAdvFixed) : 0))
+          : 0;
+        const isPartialCod = selectedMethod === "cod" && codAdvanceAmt > 0 && codAdvanceAmt < total;
+
         try {
-          if (selectedMethod === "sslcommerz") {
+          if (selectedMethod === "sslcommerz" || isPartialCod) {
             if (!isHttp) {
               throw new Error("Start the Node.js server (npm start) to connect to SSLCommerz.");
             }
             const res = await fetch("/api/pay/sslcommerz", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
+              body: JSON.stringify({ orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, isPartialCod, payNowAmount: isPartialCod ? codAdvanceAmt : total, cartSessionId: AUREVA_CART_SID, utmSource: AUREVA_ATTR.utmSource, utmMedium: AUREVA_ATTR.utmMedium, utmCampaign: AUREVA_ATTR.utmCampaign, utmContent: AUREVA_ATTR.utmContent, sourceLabel: AUREVA_ATTR.sourceLabel })
             });
             const data = await res.json();
             if (!res.ok || !data.gatewayUrl) {
@@ -3053,6 +3237,10 @@
                   <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#645E56] pt-1 border-t border-[#F5ECE3]">
                     <span>${o.paymentMethod || "COD"} • ${o.paymentStatus || ""}</span>
                     <span class="font-bold text-[#1F1D1A]">Total: ৳${Number(o.total || 0).toLocaleString()}</span>
+                  </div>
+                  <div class="flex items-center justify-end gap-2 pt-1.5">
+                    <button type="button" data-cust-inv="${o.orderRef}" class="cust-inv-btn px-2.5 py-1 rounded-full border border-[#DFD5C3] text-[10px] font-semibold hover:bg-[#F2ECE1]">📄 Invoice</button>
+                    <button type="button" data-cust-reorder="${o.orderRef}" class="cust-reorder-btn px-2.5 py-1 rounded-full bg-[#1F1D1A] text-white text-[10px] font-semibold hover:bg-[#36322D]">↻ Reorder</button>
                   </div>
                   ${o.couponCode ? `<p class="text-[11px] text-emerald-700 font-semibold">Coupon Used: ${o.couponCode} (-৳${Number(o.discount || 0).toLocaleString()})</p>` : ""}
                   ${o.courier ? `<p class="text-[11px] text-emerald-700">Courier: ${o.courier.provider} (${o.courier.trackingCode}) ${o.courier.trackingUrl ? `<a href="${o.courier.trackingUrl}" target="_blank" class="underline font-semibold">Track →</a>` : ""}</p>` : ""}
@@ -3854,6 +4042,1001 @@
         }).catch(() => {});
       } catch {}
     })();
+
+    // ============================================================
+    // STOREFRONT ENHANCEMENTS: Concern, Wishlist, Reviews, Notify, Reorder, Invoice, Recently Viewed
+    // ============================================================
+    (function initStorefrontEnhancements() {
+      updateWishlistBadge();
+
+      // Load ratings summary
+      fetch("/api/reviews").then(r => r.ok ? r.json() : null).then(d => {
+        if (d && d.ratings) {
+          window.__productRatings = d.ratings;
+          renderProducts();
+        }
+      }).catch(() => {});
+
+      // Load site config delivery thresholds
+      fetch("/api/site-config").then(r => r.ok ? r.json() : null).then(cfg => {
+        if (cfg) {
+          if (cfg.freeDeliveryThreshold !== undefined) window.__FREE_DELIVERY_THRESHOLD__ = Number(cfg.freeDeliveryThreshold);
+          if (cfg.prepaidFreeDelivery !== undefined) window.__PREPAID_FREE_DELIVERY__ = Boolean(cfg.prepaidFreeDelivery);
+          const badge = document.getElementById("prepaidFreeBadge");
+          if (badge) badge.classList.toggle("hidden", window.__PREPAID_FREE_DELIVERY__ === false);
+          renderCart();
+        }
+      }).catch(() => {});
+
+      // Payment method change updates checkout total live
+      document.querySelectorAll('input[name="paymentMethod"]').forEach(r => {
+        r.addEventListener("change", () => renderCart());
+      });
+
+      // Concern pills click
+      document.querySelectorAll(".concern-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          window.__aurevaConcern = btn.dataset.concern || "All";
+          document.querySelectorAll(".concern-pill").forEach(b => {
+            const act = b === btn;
+            b.className = `concern-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold border ${act ? "bg-[#EFE5D8] text-[#1F1D1A] border-[#D8C9B8]" : "bg-white text-[#4A453E] border-[#DFD5C3] hover:bg-[#F2ECE1]"}`;
+          });
+          state.visibleCount = 12;
+          renderProducts();
+        });
+      });
+
+      // Wishlist filter toggle
+      document.getElementById("wishlistFilterBtn")?.addEventListener("click", (e) => {
+        window.__aurevaWishlistOnly = !window.__aurevaWishlistOnly;
+        e.currentTarget.classList.toggle("ring-2", window.__aurevaWishlistOnly);
+        e.currentTarget.classList.toggle("ring-rose-500", window.__aurevaWishlistOnly);
+        state.visibleCount = 12;
+        renderProducts();
+      });
+
+      // Delegated clicks on productGrid: Wishlist heart & Notify Me
+      document.getElementById("productGrid")?.addEventListener("click", (e) => {
+        const wBtn = e.target.closest("[data-wish-id]");
+        if (wBtn) {
+          e.stopPropagation();
+          const added = toggleWishlistId(wBtn.dataset.wishId);
+          wBtn.textContent = added ? "❤️" : "🤍";
+          showToast(added ? "Wishlist-এ সেভ করা হয়েছে ❤️" : "Wishlist থেকে সরানো হয়েছে");
+          return;
+        }
+        const nBtn = e.target.closest("[data-notify-id]");
+        if (nBtn) {
+          e.stopPropagation();
+          openProductPage(nBtn.dataset.notifyId);
+          setTimeout(() => document.getElementById("pdStockAlertPhone")?.focus(), 250);
+        }
+      });
+
+      // Product Detail Page hooks (wrap openProductPage)
+      const origOpenPd = window.openProductPage;
+      if (typeof origOpenPd === "function") {
+        window.openProductPage = function(id, skipHistory) {
+          origOpenPd(id, skipHistory);
+          const p = PRODUCTS.find(x => x.id === id);
+          if (!p) return;
+          const inStock = Number(p.stock) > 0 || Boolean(p.excludeFromInventory);
+
+          // Stock Alert box
+          const saBox = document.getElementById("pdStockAlertBox");
+          if (saBox) saBox.classList.toggle("hidden", inStock);
+
+          // Wishlist button
+          const wb = document.getElementById("pdWishlistBtn");
+          if (wb) {
+            wb.textContent = getWishlistIds().includes(p.id) ? "❤️" : "🤍";
+            wb.onclick = () => {
+              const added = toggleWishlistId(p.id);
+              wb.textContent = added ? "❤️" : "🤍";
+              showToast(added ? "Wishlist-এ সেভ হয়েছে ❤️" : "Wishlist থেকে সরানো হয়েছে");
+              renderProducts();
+            };
+          }
+
+          // Recently Viewed
+          try {
+            let rec = JSON.parse(localStorage.getItem("aureva_recent") || "[]").filter(x => x !== p.id);
+            rec.unshift(p.id);
+            rec = rec.slice(0, 8);
+            localStorage.setItem("aureva_recent", JSON.stringify(rec));
+            const others = rec.slice(1).map(rid => PRODUCTS.find(x => x.id === rid)).filter(Boolean).slice(0, 4);
+            const rvWrap = document.getElementById("recentlyViewedWrap");
+            const rvGrid = document.getElementById("recentlyViewedGrid");
+            if (rvWrap && rvGrid) {
+              if (others.length) {
+                rvWrap.classList.remove("hidden");
+                rvGrid.innerHTML = others.map(rp => `
+                  <div class="bg-white rounded-2xl border border-[#EADFD2] overflow-hidden cursor-pointer hover:shadow-md transition-all" onclick="openProductPage('${rp.id}')">
+                    <div class="aspect-[4/3] bg-[#F5ECE3]"><img src="${getProductImages(rp)[0]}" alt="${rp.name}" class="w-full h-full object-cover" /></div>
+                    <div class="p-2.5">
+                      <p class="text-[10px] font-bold text-[#A0412E] uppercase">${rp.brand}</p>
+                      <p class="text-xs font-semibold text-[#171311] line-clamp-1">${rp.name}</p>
+                      <p class="text-xs font-bold text-[#1F1D1A] mt-0.5">৳${getEffectivePrice(rp).toLocaleString()}</p>
+                    </div>
+                  </div>`).join("");
+              } else {
+                rvWrap.classList.add("hidden");
+              }
+            }
+          } catch {}
+
+          // Load Product Reviews
+          loadProductReviews(p.id);
+        };
+      }
+
+      function loadProductReviews(productId) {
+        const listEl = document.getElementById("pdReviewsList");
+        const badgeEl = document.getElementById("pdAvgRatingBadge");
+        if (!listEl) return;
+        listEl.innerHTML = '<p class="text-xs text-[#645E56]">Loading reviews...</p>';
+        fetch(`/api/reviews?productId=${encodeURIComponent(productId)}`).then(r => r.json()).then(d => {
+          const revs = d.reviews || [];
+          if (badgeEl) {
+            if (revs.length) {
+              badgeEl.textContent = `★ ${d.avg} / 5 (${revs.length} টি রিভিউ)`;
+              badgeEl.classList.remove("hidden");
+            } else {
+              badgeEl.classList.add("hidden");
+            }
+          }
+          listEl.innerHTML = revs.length === 0
+            ? '<p class="text-xs text-[#645E56] py-3">এখনো কোনো রিভিউ নেই। আপনিই প্রথম রিভিউ দিন!</p>'
+            : revs.map(r => `
+              <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-1 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[#171311]">${r.name} ${r.verifiedBuyer ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">✓ Verified Buyer</span>' : ""}</span>
+                  <span class="text-amber-600 font-bold">${"★".repeat(Number(r.rating) || 5)}${"☆".repeat(5 - (Number(r.rating) || 5))}</span>
+                </div>
+                <p class="text-[#362F2A] leading-relaxed">${r.comment}</p>
+              </div>`).join("");
+        }).catch(() => {});
+      }
+
+      // Submit Review
+      document.getElementById("pdReviewForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pid = state.quickViewId;
+        if (!pid) return;
+        const name = document.getElementById("revName")?.value.trim();
+        const phone = document.getElementById("revPhone")?.value.trim();
+        const rating = document.getElementById("revRating")?.value || 5;
+        const comment = document.getElementById("revComment")?.value.trim();
+        try {
+          const r = await fetch("/api/reviews", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productId: pid, name, phone, rating, comment })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || "Failed");
+          e.target.reset();
+          showToast("ধন্যবাদ! আপনার রিভিউটি যোগ করা হয়েছে।");
+          loadProductReviews(pid);
+        } catch (err) {
+          showToast(err.message || "রিভিউ সেভ করা যায়নি");
+        }
+      });
+
+      // Submit Stock Alert
+      document.getElementById("pdStockAlertSubmit")?.addEventListener("click", async () => {
+        const pid = state.quickViewId;
+        const p = PRODUCTS.find(x => x.id === pid);
+        const phone = document.getElementById("pdStockAlertPhone")?.value.trim();
+        const name = document.getElementById("pdStockAlertName")?.value.trim();
+        if (!pid || !phone) return showToast("আপনার মোবাইল/WhatsApp নম্বর দিন");
+        try {
+          const r = await fetch("/api/stock-alerts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productId: pid, productName: p?.name || "", phone, name })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || "Failed");
+          document.getElementById("pdStockAlertPhone").value = "";
+          showToast("সেভ হয়েছে! স্টকে আসলেই আপনাকে WhatsApp-এ জানানো হবে 🔔");
+        } catch (err) {
+          showToast(err.message || "সেভ করা যায়নি");
+        }
+      });
+
+      // Reorder & Invoice in Customer Order History
+      document.getElementById("custOrdersList")?.addEventListener("click", async (e) => {
+        const reBtn = e.target.closest("[data-cust-reorder]");
+        if (reBtn) {
+          const ref = reBtn.dataset.custReorder;
+          const res = await fetch("/api/customers/orders", { headers: { Authorization: `Bearer ${custToken}` } });
+          const data = await res.json();
+          const ord = (data.orders || []).find(o => o.orderRef === ref);
+          if (!ord || !Array.isArray(ord.items)) return;
+          let addedCount = 0;
+          ord.items.forEach(it => {
+            const p = PRODUCTS.find(x => x.id === it.id);
+            if (p && (Number(p.stock) > 0 || p.excludeFromInventory)) {
+              state.cart[p.id] = (state.cart[p.id] || 0) + (Number(it.qty) || 1);
+              addedCount++;
+            }
+          });
+          if (addedCount > 0) {
+            renderCart();
+            document.getElementById("customerModal")?.classList.add("hidden");
+            document.getElementById("cartDrawer")?.classList.remove("hidden");
+            showToast(`${addedCount}টি প্রোডাক্ট কার্টে যোগ হয়েছে!`);
+          } else {
+            showToast("দুঃখিত, এই অর্ডারের প্রোডাক্টগুলো বর্তমানে স্টকে নেই।");
+          }
+          return;
+        }
+        const invBtn = e.target.closest("[data-cust-inv]");
+        if (invBtn) {
+          const ref = invBtn.dataset.custInv;
+          const res = await fetch("/api/customers/orders", { headers: { Authorization: `Bearer ${custToken}` } });
+          const data = await res.json();
+          const o = (data.orders || []).find(x => x.orderRef === ref);
+          if (!o) return;
+          const win = window.open("", "_blank", "width=720,height=850");
+          if (!win) return showToast("Pop-up ব্লক করা আছে, অনুগ্রহ করে Allow করুন");
+          const rowsHtml = (o.items || []).map((it, idx) => `<tr><td style="padding:8px;border-bottom:1px solid #eee;">${idx + 1}. ${it.name || it.id}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:center;">${it.qty || 1}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">৳${Number(it.price || 0).toLocaleString()}</td></tr>`).join("");
+          win.document.write(`<!doctype html><html><head><title>Invoice ${o.orderRef}</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#1F1D1A;max-width:680px;margin:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F1D1A;padding-bottom:12px;">
+              <div><h1 style="margin:0;letter-spacing:2px;">AUREVA SKINCARE</h1><p style="margin:4px 0 0;font-size:12px;color:#645E56;">Authentic K-Beauty Bangladesh • www.aurevaskincarebd.com</p></div>
+              <div style="text-align:right;"><p style="margin:0;font-weight:bold;">INVOICE</p><p style="margin:4px 0 0;font-size:13px;">#${o.orderRef}</p></div>
+            </div>
+            <div style="margin:20px 0;font-size:13px;line-height:1.6;">
+              <strong>Customer:</strong> ${o.name || ""}<br>
+              <strong>Phone:</strong> ${o.phone || ""}<br>
+              <strong>Address:</strong> ${o.address || ""}<br>
+              <strong>Payment:</strong> ${o.paymentMethod || "COD"} (${o.paymentStatus || ""})
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;">
+              <thead><tr style="background:#FAF7F2;"><th style="padding:8px;text-align:left;">Product</th><th style="padding:8px;text-align:center;">Qty</th><th style="padding:8px;text-align:right;">Price</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <div style="margin-top:16px;text-align:right;font-size:14px;line-height:1.7;">
+              Delivery Charge: ৳${Number(o.deliveryCharge || 0).toLocaleString()}<br>
+              ${o.discount ? `Discount: -৳${Number(o.discount).toLocaleString()}<br>` : ""}
+              <strong style="font-size:17px;">Total: ৳${Number(o.total || 0).toLocaleString()}</strong>
+            </div>
+            <div style="margin-top:28px;text-align:center;">
+              <button onclick="window.print()" style="padding:10px 24px;background:#1F1D1A;color:#fff;border:none;border-radius:99px;cursor:pointer;font-weight:bold;">Print / Save as PDF</button>
+            </div>
+          </body></html>`);
+          win.document.close();
+        }
+      });
+    })();
+  </script>
+
+  <!-- Product Comparison Floating Bar -->
+  <div id="compareFloatingBar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 bg-[#171311] text-white px-4 py-2.5 rounded-full shadow-2xl border border-white/15 flex items-center gap-3 max-w-[94vw]">
+    <span class="text-xs font-semibold whitespace-nowrap">⚖️ Compare (<span id="compareCountNum">0</span>/3)</span>
+    <div id="compareBarThumbs" class="flex items-center gap-1.5 overflow-x-auto max-w-[180px] sm:max-w-[280px]"></div>
+    <button id="openCompareModalBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#B8533E] hover:bg-[#9E4330] text-white text-xs font-bold whitespace-nowrap">Compare Now</button>
+    <button id="clearCompareBtn" type="button" class="text-[11px] text-white/75 hover:text-white underline whitespace-nowrap">Clear</button>
+  </div>
+
+  <!-- Product Comparison Modal -->
+  <div id="compareModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-[#FCF9F5] w-full max-w-4xl max-h-[90vh] rounded-3xl border border-[#E6DEC8] shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6DEC8] flex items-center justify-between bg-white">
+        <div>
+          <h3 class="font-serif-editorial text-xl sm:text-2xl font-bold text-[#171311]">⚖️ Product Comparison</h3>
+          <p class="text-xs text-[#645E56]">Compare up to 3 skincare products side by side</p>
+        </div>
+        <button id="closeCompareModalBtn" type="button" class="w-8 h-8 rounded-full border border-[#DFD5C3] flex items-center justify-center text-sm font-bold hover:bg-[#F5ECE3]">✕</button>
+      </div>
+      <div id="compareModalBody" class="p-4 sm:p-5 overflow-auto flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+  (function initCompareAndSeo() {
+    const COMPARE_KEY = "aureva_compare_ids";
+    function getCompareIds() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(COMPARE_KEY) || "[]");
+        return Array.isArray(arr) ? arr.slice(0, 3) : [];
+      } catch { return []; }
+    }
+    function setCompareIds(ids) {
+      localStorage.setItem(COMPARE_KEY, JSON.stringify((ids || []).slice(0, 3)));
+      renderCompareBar();
+      syncCompareCardButtons();
+    }
+    function toggleCompare(pid) {
+      if (!pid) return;
+      const ids = getCompareIds();
+      const idx = ids.indexOf(pid);
+      if (idx >= 0) {
+        ids.splice(idx, 1);
+      } else {
+        if (ids.length >= 3) {
+          if (typeof showToast === "function") showToast("একসাথে সর্বোচ্চ ৩টি প্রোডাক্ট তুলনা করা যাবে।");
+          else alert("You can compare up to 3 products at a time.");
+          return;
+        }
+        ids.push(pid);
+      }
+      setCompareIds(ids);
+    }
+
+    function getAllStoreProducts() {
+      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+    }
+
+    function renderCompareBar() {
+      const bar = document.getElementById("compareFloatingBar");
+      const countEl = document.getElementById("compareCountNum");
+      const thumbsEl = document.getElementById("compareBarThumbs");
+      if (!bar || !countEl || !thumbsEl) return;
+      const ids = getCompareIds();
+      if (ids.length === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+      countEl.textContent = String(ids.length);
+      const prods = getAllStoreProducts();
+      thumbsEl.innerHTML = ids.map(id => {
+        const p = prods.find(x => String(x.id) === String(id));
+        if (!p) return "";
+        const img = p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "/assets/hero.jpg";
+        return `<img src="${img}" alt="${(p.name || "").replace(/"/g, "&quot;")}" title="${(p.name || "").replace(/"/g, "&quot;")}" class="w-7 h-7 rounded-full object-cover border border-white/40 shrink-0" />`;
+      }).join("");
+    }
+
+    function syncCompareCardButtons() {
+      const ids = getCompareIds();
+      document.querySelectorAll("[data-compare-btn]").forEach(btn => {
+        const pid = btn.getAttribute("data-compare-btn");
+        const active = ids.includes(pid);
+        btn.textContent = active ? "⚖️ Added" : "⚖️ Compare";
+        btn.classList.toggle("bg-[#171311]", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("bg-white/90", !active);
+        btn.classList.toggle("text-[#171311]", !active);
+      });
+      const pdBtn = document.getElementById("pdCompareBtn");
+      if (pdBtn && pdBtn.dataset.pid) {
+        const active = ids.includes(pdBtn.dataset.pid);
+        pdBtn.textContent = active ? "⚖️ In Compare" : "⚖️ Compare";
+      }
+    }
+
+    function injectCardCompareButtons() {
+      document.querySelectorAll("#productGrid [data-pid], #productGrid .product-card").forEach(card => {
+        const pid = card.getAttribute("data-pid") || (card.querySelector("[data-add-cart]") && card.querySelector("[data-add-cart]").getAttribute("data-add-cart")) || (card.querySelector("[data-wish-btn]") && card.querySelector("[data-wish-btn]").getAttribute("data-wish-btn"));
+        if (!pid || card.querySelector("[data-compare-btn]")) return;
+        const imgWrap = card.querySelector(".relative") || card.firstElementChild;
+        if (!imgWrap) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-compare-btn", pid);
+        btn.className = "absolute bottom-2 left-2 z-10 px-2 py-1 rounded-full bg-white/90 text-[#171311] text-[10px] font-semibold border border-[#E6DEC8] shadow-sm hover:bg-[#171311] hover:text-white transition";
+        btn.textContent = "⚖️ Compare";
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleCompare(pid);
+        });
+        imgWrap.appendChild(btn);
+      });
+      syncCompareCardButtons();
+    }
+
+    function openCompareModal() {
+      const modal = document.getElementById("compareModal");
+      const body = document.getElementById("compareModalBody");
+      if (!modal || !body) return;
+      const ids = getCompareIds();
+      const prods = getAllStoreProducts();
+      const selected = ids.map(id => prods.find(x => String(x.id) === String(id))).filter(Boolean);
+      if (selected.length < 2) {
+        body.innerHTML = '<p class="text-center text-sm text-[#645E56] py-10">তুলনা করার জন্য কমপক্ষে ২টি প্রোডাক্ট সিলেক্ট করুন।</p>';
+        modal.classList.remove("hidden");
+        return;
+      }
+      const reviewsMap = window.__reviewsSummaryMap || {};
+      const rows = [
+        { label: "Price", render: p => {
+          const eff = (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price);
+          return (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price))
+            ? `<span class="font-bold text-[#B8533E]">৳${eff.toLocaleString()}</span> <span class="line-through text-[11px] text-[#645E56]">৳${Number(p.price).toLocaleString()}</span>`
+            : `<span class="font-bold">৳${eff.toLocaleString()}</span>`;
+        }},
+        { label: "Size / Volume", render: p => p.size || "-" },
+        { label: "Stock", render: p => Number(p.stock) > 0 ? '<span class="text-emerald-700 font-semibold">In Stock</span>' : '<span class="text-rose-600 font-semibold">Out of Stock</span>' },
+        { label: "Rating", render: p => {
+          const r = reviewsMap[p.id];
+          return r && r.count ? `★ ${Number(r.avg).toFixed(1)} (${r.count})` : "No reviews yet";
+        }},
+        { label: "Skin Type", render: p => p.skinType || p.routineSkin || "All Skin Types" },
+        { label: "Skin Concern", render: p => p.routineConcern || "-" },
+        { label: "Key Ingredients", render: p => `<div class="text-[11px] leading-relaxed max-h-28 overflow-y-auto">${(p.ingredients || "-").replace(/</g, "&lt;")}</div>` },
+        { label: "How to Use", render: p => `<div class="text-[11px] leading-relaxed max-h-28 overflow-y-auto">${(p.howToUse || "-").replace(/</g, "&lt;")}</div>` }
+      ];
+
+      body.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse min-w-[540px]">
+            <thead>
+              <tr class="border-b border-[#E6DEC8]">
+                <th class="p-3 w-32 text-[#645E56] uppercase text-[10px]">Attribute</th>
+                ${selected.map(p => {
+                  const img = p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "/assets/hero.jpg";
+                  return `<th class="p-3 align-top min-w-[160px]">
+                    <div class="flex flex-col items-start gap-2">
+                      <img src="${img}" alt="${(p.name || "").replace(/"/g, "&quot;")}" class="w-16 h-16 rounded-xl object-cover border border-[#E6DEC8]" />
+                      <div class="text-[10px] uppercase tracking-wider text-[#645E56]">${p.brand || "Aureva"}</div>
+                      <div class="font-bold text-sm text-[#171311]">${p.name}</div>
+                    </div>
+                  </th>`;
+                }).join("")}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#EFE8D8]">
+              ${rows.map(r => `<tr>
+                <td class="p-3 font-semibold text-[#463E38] bg-[#FAF7F2]/60">${r.label}</td>
+                ${selected.map(p => `<td class="p-3 align-top">${r.render(p)}</td>`).join("")}
+              </tr>`).join("")}
+              <tr>
+                <td class="p-3 font-semibold text-[#463E38] bg-[#FAF7F2]/60">Action</td>
+                ${selected.map(p => `<td class="p-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    ${Number(p.stock) > 0 ? `<button type="button" data-cmp-add="${p.id}" class="px-3 py-1.5 rounded-full bg-[#171311] text-white text-[11px] font-semibold hover:bg-[#2F5241]">Add to Cart</button>` : ""}
+                    <button type="button" data-cmp-rm="${p.id}" class="px-2.5 py-1.5 rounded-full border border-[#DFD5C3] text-[11px] hover:bg-rose-50">Remove</button>
+                  </div>
+                </td>`).join("")}
+              </tr>
+            </tbody>
+          </table>
+        </div>`;
+
+      body.querySelectorAll("[data-cmp-add]").forEach(b => {
+        b.addEventListener("click", () => {
+          const pid = b.getAttribute("data-cmp-add");
+          if (typeof window.addToCart === "function") window.addToCart(pid);
+        });
+      });
+      body.querySelectorAll("[data-cmp-rm]").forEach(b => {
+        b.addEventListener("click", () => {
+          toggleCompare(b.getAttribute("data-cmp-rm"));
+          if (getCompareIds().length < 2) modal.classList.add("hidden");
+          else openCompareModal();
+        });
+      });
+      modal.classList.remove("hidden");
+    }
+
+    document.getElementById("openCompareModalBtn")?.addEventListener("click", openCompareModal);
+    document.getElementById("clearCompareBtn")?.addEventListener("click", () => setCompareIds([]));
+    document.getElementById("closeCompareModalBtn")?.addEventListener("click", () => {
+      document.getElementById("compareModal")?.classList.add("hidden");
+    });
+    document.getElementById("pdCompareBtn")?.addEventListener("click", () => {
+      const pid = document.getElementById("pdCompareBtn")?.dataset.pid;
+      if (pid) toggleCompare(pid);
+    });
+
+    // Dynamic Product JSON-LD update when Product Detail Modal opens
+    function updateProductJsonLd(titleText) {
+      const prods = getAllStoreProducts();
+      const p = prods.find(x => String(x.name || "").trim() === String(titleText || "").trim());
+      const pdBtn = document.getElementById("pdCompareBtn");
+      if (pdBtn && p) {
+        pdBtn.dataset.pid = p.id;
+        syncCompareCardButtons();
+      }
+      const scriptEl = document.getElementById("productJsonLd");
+      if (!scriptEl || !p) return;
+      const eff = (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price);
+      const rev = (window.__reviewsSummaryMap || {})[p.id];
+      const schema = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": p.name,
+        "image": p.imageUrl || "https://www.aurevaskincarebd.com/assets/hero.jpg",
+        "description": p.desc || p.ingredients || "Authentic Korean Skincare at Aureva Bangladesh",
+        "brand": { "@type": "Brand", "name": p.brand || "Aureva Skincare" },
+        "offers": {
+          "@type": "Offer",
+          "priceCurrency": "BDT",
+          "price": String(eff || 0),
+          "availability": Number(p.stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+        }
+      };
+      if (rev && rev.count > 0) {
+        schema.aggregateRating = {
+          "@type": "AggregateRating",
+          "ratingValue": String(Number(rev.avg).toFixed(1)),
+          "reviewCount": String(rev.count)
+        };
+      }
+      scriptEl.textContent = JSON.stringify(schema);
+    }
+
+    const pdTitleEl = document.getElementById("pdTitle");
+    if (pdTitleEl) {
+      new MutationObserver(() => updateProductJsonLd(pdTitleEl.textContent)).observe(pdTitleEl, { childList: true, characterData: true, subtree: true });
+    }
+    const gridEl = document.getElementById("productGrid");
+    if (gridEl) {
+      new MutationObserver(() => injectCardCompareButtons()).observe(gridEl, { childList: true });
+    }
+    setTimeout(() => { injectCardCompareButtons(); renderCompareBar(); }, 600);
+  })();
+  </script>
+
+  <!-- Live Order Tracking Modal -->
+  <div id="trackOrderModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FCF9F5] w-full max-w-lg rounded-3xl border border-[#E6DEC8] shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6DEC8] bg-white flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-editorial text-xl font-bold text-[#171311]">📦 Track Your Order</h3>
+          <p class="text-xs text-[#645E56]">Order Ref ও মোবাইল নম্বর দিয়ে লাইভ স্ট্যাটাস দেখুন</p>
+        </div>
+        <button id="closeTrackOrderBtn" type="button" class="w-8 h-8 rounded-full border border-[#DFD5C3] flex items-center justify-center text-sm font-bold hover:bg-[#F5ECE3]">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <form id="trackOrderForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input id="trackOrderRef" type="text" required placeholder="Order Ref (e.g. ORD-0012)" class="sm:col-span-5 px-3.5 py-2.5 rounded-xl border border-[#DFD5C3] bg-white text-xs uppercase" />
+          <input id="trackOrderPhone" type="tel" required placeholder="Phone (01XXXXXXXXX)" class="sm:col-span-5 px-3.5 py-2.5 rounded-xl border border-[#DFD5C3] bg-white text-xs" />
+          <button type="submit" class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-[#171311] text-white text-xs font-semibold hover:bg-[#2F5241]">Track</button>
+        </form>
+        <div id="trackOrderResult" class="hidden rounded-2xl border border-[#E6DEC8] bg-white p-4 text-xs space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom 3-Step Routine Bundle Builder Modal -->
+  <div id="routineBuilderModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FCF9F5] w-full max-w-xl max-h-[90vh] rounded-3xl border border-[#E6DEC8] shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6DEC8] bg-white flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-editorial text-xl font-bold text-[#171311]">✨ Build Your 3-Step Routine</h3>
+          <p class="text-xs text-[#645E56]">যেকোনো ৩টি ধাপের প্রোডাক্ট বেছে নিলেই পাবেন <strong id="rbModalPctText" class="text-emerald-700">৫% বান্ডেল ডিসকাউন্ট (ROUTINE5)</strong></p>
+        </div>
+        <button id="closeRoutineBuilderBtn" type="button" class="w-8 h-8 rounded-full border border-[#DFD5C3] flex items-center justify-center text-sm font-bold hover:bg-[#F5ECE3]">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
+        <div>
+          <label class="block font-semibold text-[#171311] mb-1">Step 1: Cleanser</label>
+          <select id="rbStep1" class="w-full px-3 py-2.5 rounded-xl border border-[#DFD5C3] bg-white"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#171311] mb-1">Step 2: Toner / Serum / Essence</label>
+          <select id="rbStep2" class="w-full px-3 py-2.5 rounded-xl border border-[#DFD5C3] bg-white"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#171311] mb-1">Step 3: Moisturizer / Sunscreen</label>
+          <select id="rbStep3" class="w-full px-3 py-2.5 rounded-xl border border-[#DFD5C3] bg-white"></select>
+        </div>
+        <div class="rounded-2xl bg-[#F2ECE1] p-3.5 space-y-1">
+          <div class="flex justify-between"><span>Regular Total:</span><span id="rbRegTotal" class="line-through text-[#645E56]">৳0</span></div>
+          <div class="flex justify-between font-bold text-sm text-[#171311]"><span>Bundle Price (<span class="rb-pct-num">5</span>% Off):</span><span id="rbDiscTotal" class="text-emerald-700">৳0</span></div>
+        </div>
+        <button id="rbAddAllBtn" type="button" class="w-full py-3 rounded-full bg-[#171311] text-white font-semibold text-sm hover:bg-[#2F5241] transition">Add 3-Step Routine to Bag</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function initV180StorefrontFeatures() {
+    window.__routineBundlePct = 5;
+    fetch("/api/site-config").then(r => r.json()).then(cfg => {
+      const pct = Math.max(0, Math.min(80, Number(cfg?.routineBundleDiscountPercent ?? 5)));
+      window.__routineBundlePct = pct;
+      window.__COD_ADVANCE_MODE__ = String(cfg?.codAdvanceMode || "none").toLowerCase();
+      window.__COD_ADVANCE_FIXED__ = Math.max(0, Number(cfg?.codAdvanceFixedAmount ?? 100));
+      const noteEl = document.getElementById("codPartialAdvanceNote");
+      if (noteEl) {
+        if (window.__COD_ADVANCE_MODE__ === "delivery") {
+          noteEl.textContent = "অর্ডার কনফার্ম করতে শুধু ডেলিভারি চার্জ অগ্রিম (SSLCommerz) পরিশোধ করতে হবে; বাকি টাকা ক্যাশ অন ডেলিভারিতে।";
+          noteEl.classList.remove("hidden");
+        } else if (window.__COD_ADVANCE_MODE__ === "fixed" && window.__COD_ADVANCE_FIXED__ > 0) {
+          noteEl.textContent = `অর্ডার কনফার্ম করতে ৳${window.__COD_ADVANCE_FIXED__} অগ্রিম (SSLCommerz) পরিশোধ করতে হবে; বাকি টাকা ক্যাশ অন ডেলিভারিতে।`;
+          noteEl.classList.remove("hidden");
+        } else {
+          noteEl.classList.add("hidden");
+        }
+      }
+      document.querySelectorAll(".rb-pct-num").forEach(el => { el.textContent = String(pct); });
+      const bTxt = document.getElementById("rbBannerPctText");
+      const mTxt = document.getElementById("rbModalPctText");
+      if (pct <= 0) {
+        if (bTxt) bTxt.textContent = "বান্ডেল ডিসকাউন্ট বর্তমানে বন্ধ আছে";
+        if (mTxt) mTxt.textContent = "৩-স্টেপ রুটিন একসাথে কার্টে যোগ করুন";
+      } else {
+        if (bTxt) bTxt.textContent = `${pct}% বান্ডেল ডিসকাউন্ট!`;
+        if (mTxt) mTxt.textContent = `${pct}% বান্ডেল ডিসকাউন্ট (ROUTINE5)`;
+      }
+      if (typeof updateRoutineTotals === "function") updateRoutineTotals();
+    }).catch(() => {});
+    // 1. Estimated Delivery Time live update
+    const addrEl = document.getElementById("orderAddress");
+    const estEl = document.getElementById("estDeliveryTimeBox");
+    function updateEstDelivery() {
+      if (!estEl) return;
+      const txt = String(addrEl?.value || "").toLowerCase();
+      if (/dhaka|ঢাকা|mirpur|dhanmondi|uttara|gulshan|banani|mohammadpur|badda|bashundhara/i.test(txt)) {
+        estEl.textContent = "🚚 আনুমানিক ডেলিভারি: ২৪–৪৮ ঘণ্টার মধ্যে (ঢাকা মেট্রো)";
+      } else if (txt.trim().length >= 5) {
+        estEl.textContent = "🚚 আনুমানিক ডেলিভারি: ২–৪ কর্মদিবসের মধ্যে (ঢাকার বাইরে)";
+      } else {
+        estEl.textContent = "🚚 আনুমানিক ডেলিভারি: ঢাকার ভেতরে ২৪–৪৮ ঘণ্টা • ঢাকার বাইরে ২–৪ কর্মদিবস";
+      }
+    }
+    addrEl?.addEventListener("input", updateEstDelivery);
+
+    // 2. Live Order Tracking Modal
+    const trackModal = document.getElementById("trackOrderModal");
+    document.querySelectorAll(".open-track-order-btn").forEach(btn => {
+      btn.addEventListener("click", () => trackModal?.classList.remove("hidden"));
+    });
+    document.getElementById("closeTrackOrderBtn")?.addEventListener("click", () => trackModal?.classList.add("hidden"));
+
+    document.getElementById("trackOrderForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ref = document.getElementById("trackOrderRef")?.value.trim();
+      const ph = document.getElementById("trackOrderPhone")?.value.trim();
+      const resBox = document.getElementById("trackOrderResult");
+      if (!resBox) return;
+      resBox.classList.remove("hidden");
+      resBox.innerHTML = '<p class="text-[#645E56]">খোঁজা হচ্ছে...</p>';
+      try {
+        const r = await fetch(`/api/orders/track?orderRef=${encodeURIComponent(ref)}&phone=${encodeURIComponent(ph)}`);
+        const d = await r.json();
+        if (!r.ok || !d.ok) {
+          resBox.innerHTML = `<p class="text-rose-600 font-semibold">${d.error || "অর্ডার পাওয়া যায়নি।"}</p>`;
+          return;
+        }
+        const o = d.order;
+        const st = String(o.deliveryStatus || "pending").toLowerCase();
+        const isCanc = /cancel|return/.test(st);
+        const stepIdx = /deliver/.test(st) ? 4 : (/ship|transit|courier/.test(st) || o.trackingCode ? 3 : (/pack|confirm/.test(st) ? 2 : 1));
+        const steps = ["Placed", "Confirmed", "In Transit", "Delivered"];
+        resBox.innerHTML = `
+          <div class="flex flex-wrap justify-between gap-2 border-b border-[#EFE8D8] pb-2">
+            <div><span class="font-bold text-sm">${o.orderRef}</span> <span class="text-[#645E56]">• ৳${Number(o.total).toLocaleString()}</span></div>
+            <span class="px-2.5 py-0.5 rounded-full font-bold ${isCanc ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}">${isCanc ? o.deliveryStatus : steps[stepIdx - 1]}</span>
+          </div>
+          ${!isCanc ? `<div class="grid grid-cols-4 gap-1 text-center text-[10px]">
+            ${steps.map((lbl, idx) => `<div class="p-1.5 rounded-lg ${idx + 1 <= stepIdx ? "bg-emerald-700 text-white font-bold" : "bg-[#FAF7F2] text-[#645E56]"}">${lbl}</div>`).join("")}
+          </div>` : ""}
+          <div class="text-[11px] text-[#463E38] space-y-0.5">
+            ${o.courier ? `<p><strong>Courier:</strong> ${o.courier} ${o.trackingCode ? `(Tracking: <span class="font-mono">${o.trackingCode}</span>)` : ""}</p>` : ""}
+            <p><strong>Items:</strong> ${(o.items || []).map(it => `${it.name} x${it.qty}`).join(", ")}</p>
+          </div>`;
+      } catch {
+        resBox.innerHTML = '<p class="text-rose-600">নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।</p>';
+      }
+    });
+
+    // 3. Custom 3-Step Routine Bundle Builder
+    const rbModal = document.getElementById("routineBuilderModal");
+    function getProds() {
+      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+    }
+    function effPrice(p) {
+      return (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price || 0);
+    }
+    function populateRoutineSelects() {
+      const prods = getProds().filter(p => Number(p.stock) > 0);
+      const s1 = document.getElementById("rbStep1");
+      const s2 = document.getElementById("rbStep2");
+      const s3 = document.getElementById("rbStep3");
+      if (!s1 || !s2 || !s3 || !prods.length) return;
+      const fill = (sel, filterFn) => {
+        const matched = prods.filter(filterFn);
+        const list = matched.length ? matched : prods;
+        sel.innerHTML = list.map(p => `<option value="${p.id}">${p.brand ? p.brand + " - " : ""}${p.name} (৳${effPrice(p)})</option>`).join("");
+      };
+      fill(s1, p => /cleanser|wash|foam/i.test(String(p.category || "") + " " + String(p.name || "")));
+      fill(s2, p => /serum|toner|essence|ampoule/i.test(String(p.category || "") + " " + String(p.name || "")));
+      fill(s3, p => /cream|moistur|sunscreen|spf|gel|lotion/i.test(String(p.category || "") + " " + String(p.name || "")));
+      updateRoutineTotals();
+    }
+    function updateRoutineTotals() {
+      const prods = getProds();
+      const ids = ["rbStep1", "rbStep2", "rbStep3"].map(id => document.getElementById(id)?.value).filter(Boolean);
+      const reg = ids.reduce((s, id) => {
+        const p = prods.find(x => String(x.id) === String(id));
+        return s + (p ? effPrice(p) : 0);
+      }, 0);
+      const pct = Math.max(0, Math.min(80, Number(window.__routineBundlePct ?? 5)));
+      const disc = Math.round(reg * (1 - pct / 100));
+      const regEl = document.getElementById("rbRegTotal");
+      const discEl = document.getElementById("rbDiscTotal");
+      if (regEl) regEl.textContent = `৳${reg.toLocaleString()}`;
+      if (discEl) discEl.textContent = `৳${disc.toLocaleString()}`;
+    }
+    ["rbStep1", "rbStep2", "rbStep3"].forEach(id => {
+      document.getElementById(id)?.addEventListener("change", updateRoutineTotals);
+    });
+    document.getElementById("openRoutineBuilderBtn")?.addEventListener("click", () => {
+      populateRoutineSelects();
+      rbModal?.classList.remove("hidden");
+    });
+    document.getElementById("closeRoutineBuilderBtn")?.addEventListener("click", () => rbModal?.classList.add("hidden"));
+    document.getElementById("rbAddAllBtn")?.addEventListener("click", () => {
+      const ids = ["rbStep1", "rbStep2", "rbStep3"].map(id => document.getElementById(id)?.value).filter(Boolean);
+      ids.forEach(pid => { if (typeof window.addToCart === "function") window.addToCart(pid); });
+      const couponInp = document.getElementById("couponInput");
+      if (couponInp && Number(window.__routineBundlePct ?? 5) > 0) {
+        couponInp.value = "ROUTINE5";
+        document.getElementById("applyCouponBtn")?.click();
+      }
+      rbModal?.classList.add("hidden");
+      document.getElementById("openCartBtn")?.click();
+    });
+
+    // 4. Product Q&A on Product Detail Modal
+    let currentQaPid = "";
+    let currentQaName = "";
+    async function loadProductQa(pid) {
+      const listEl = document.getElementById("pdQaList");
+      if (!listEl || !pid) return;
+      try {
+        const r = await fetch(`/api/qa?productId=${encodeURIComponent(pid)}`);
+        const d = await r.json();
+        const items = d.items || [];
+        listEl.innerHTML = items.length === 0
+          ? '<p class="text-[#645E56]">এখনো কোনো প্রশ্ন নেই। প্রথম প্রশ্নটি আপনি করুন!</p>'
+          : items.map(q => `<div class="p-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE8D8] space-y-1">
+              <p class="font-semibold text-[#171311]">Q: ${(q.question || "").replace(/</g, "&lt;")} <span class="text-[10px] font-normal text-[#645E56]">— ${(q.name || "Guest").replace(/</g, "&lt;")}</span></p>
+              <p class="text-emerald-800"><strong>A:</strong> ${(q.answer || "").replace(/</g, "&lt;")}</p>
+            </div>`).join("");
+      } catch {}
+    }
+    const pdTitleEl = document.getElementById("pdTitle");
+    if (pdTitleEl) {
+      new MutationObserver(() => {
+        const nm = String(pdTitleEl.textContent || "").trim();
+        const p = getProds().find(x => String(x.name || "").trim() === nm);
+        if (p) {
+          currentQaPid = p.id;
+          currentQaName = p.name;
+          loadProductQa(p.id);
+        }
+      }).observe(pdTitleEl, { childList: true, characterData: true, subtree: true });
+    }
+    document.getElementById("pdQaForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentQaPid) return;
+      const name = document.getElementById("pdQaName")?.value.trim();
+      const question = document.getElementById("pdQaQuestion")?.value.trim();
+      if (!question) return;
+      const r = await fetch("/api/qa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: currentQaPid, productName: currentQaName, name, question })
+      });
+      const d = await r.json();
+      if (d.ok) {
+        document.getElementById("pdQaQuestion").value = "";
+        if (typeof showToast === "function") showToast("আপনার প্রশ্নটি জমা হয়েছে! অ্যাডমিন উত্তর দিলে এখানে দেখাবে।");
+        else alert("প্রশ্নটি জমা হয়েছে!");
+      }
+    });
+  })();
+  </script>
+
+  <script>
+  (function initV184CardVariantSwitcher() {
+    function normBase(brand, name) {
+      const clean = (s) => String(s || "").trim().toLowerCase()
+        .replace(/\b\d+(\.\d+)?\s*(ml|g|gm|kg|oz|l|pcs|pc|tabs?|caps?)\b/gi, "")
+        .replace(/[()\-–—]/g, " ")
+        .replace(/\s+/g, " ").trim();
+      return clean(brand) + "::" + clean(name);
+    }
+    function getProds() {
+      return Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__storeProducts) ? window.__storeProducts : []);
+    }
+    function effPrice(p) {
+      return (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price || 0);
+    }
+
+    function injectVariantPills() {
+      const prods = getProds();
+      if (!prods.length) return;
+      const groups = new Map();
+      prods.forEach(p => {
+        const k = normBase(p.brand, p.name);
+        if (!k || k === "::") return;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(p);
+      });
+
+      document.querySelectorAll("#productGrid [data-pid], #productGrid .product-card").forEach(card => {
+        if (card.querySelector(".card-variant-pills")) return;
+        const pid = card.getAttribute("data-pid") || (card.querySelector("[data-add-cart]") && card.querySelector("[data-add-cart]").getAttribute("data-add-cart"));
+        if (!pid) return;
+        const cur = prods.find(x => String(x.id) === String(pid));
+        if (!cur) return;
+        const sibs = (groups.get(normBase(cur.brand, cur.name)) || []).filter(x => x.size);
+        if (sibs.length < 2) return;
+
+        const wrap = document.createElement("div");
+        wrap.className = "card-variant-pills flex flex-wrap gap-1 mt-1.5 mb-1";
+        sibs.forEach(v => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isCur = String(v.id) === String(cur.id);
+          btn.className = `px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${isCur ? "bg-[#171311] text-white border-[#171311]" : "bg-[#FAF7F2] text-[#463E38] border-[#DFD5C3] hover:border-[#171311]"}`;
+          btn.textContent = v.size;
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            wrap.querySelectorAll("button").forEach(b => {
+              b.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold border transition bg-[#FAF7F2] text-[#463E38] border-[#DFD5C3] hover:border-[#171311]";
+            });
+            btn.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold border transition bg-[#171311] text-white border-[#171311]";
+
+            // Update card price, image, and Add-to-Cart target
+            const priceEl = card.querySelector(".font-bold.text-sm, .font-bold.text-base, [data-card-price]");
+            if (priceEl) {
+              const eff = effPrice(v);
+              priceEl.innerHTML = (v.offerPrice && Number(v.offerPrice) > 0 && Number(v.offerPrice) < Number(v.price))
+                ? `৳${eff.toLocaleString()} <span class="line-through text-[11px] font-normal text-[#645E56]">৳${Number(v.price).toLocaleString()}</span>`
+                : `৳${eff.toLocaleString()}`;
+            }
+            const imgEl = card.querySelector("img");
+            if (imgEl && (v.imageUrl || (Array.isArray(v.images) && v.images[0]))) {
+              imgEl.src = v.imageUrl || v.images[0];
+            }
+            const addBtn = card.querySelector("[data-add-cart]");
+            if (addBtn) {
+              addBtn.setAttribute("data-add-cart", v.id);
+              addBtn.disabled = Number(v.stock) <= 0;
+              if (Number(v.stock) <= 0) addBtn.textContent = "Out of Stock";
+              else if (/out of stock/i.test(addBtn.textContent)) addBtn.textContent = "Add to Bag";
+            }
+            card.setAttribute("data-pid", v.id);
+          });
+          wrap.appendChild(btn);
+        });
+
+        const addBtn = card.querySelector("[data-add-cart]");
+        if (addBtn && addBtn.parentElement) {
+          addBtn.parentElement.insertBefore(wrap, addBtn);
+        } else {
+          card.appendChild(wrap);
+        }
+      });
+    }
+
+    const gridEl = document.getElementById("productGrid");
+    if (gridEl) {
+      new MutationObserver(() => injectVariantPills()).observe(gridEl, { childList: true });
+    }
+    setTimeout(injectVariantPills, 700);
+  })();
+  </script>
+
+  <!-- Authenticity Proof Gallery Modal -->
+  <div id="authProofModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-[#FCF9F5] w-full max-w-4xl max-h-[90vh] rounded-3xl border border-[#E6DEC8] shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6DEC8] bg-white flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-editorial text-xl sm:text-2xl font-bold text-[#171311]">🛡️ Authenticity Proof</h3>
+          <p class="text-xs text-[#645E56]">১০০% অরিজিনাল কোরিয়ান প্রোডাক্টের রিয়েল স্টক, ইনভয়েস ও আনবক্সিং ছবি ও ভিডিও</p>
+        </div>
+        <button id="closeAuthProofModalBtn" type="button" class="w-8 h-8 rounded-full border border-[#DFD5C3] flex items-center justify-center text-sm font-bold hover:bg-[#F5ECE3]">✕</button>
+      </div>
+      <div id="authProofGalleryBody" class="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <script>
+  (function initV185AuthProofStore() {
+    const modal = document.getElementById("authProofModal");
+    const body = document.getElementById("authProofGalleryBody");
+    function getVideoEmbedHtml(url) {
+      const u = String(url || "").trim();
+      const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+      if (yt) return `<iframe src="https://www.youtube.com/embed/${yt[1]}" class="w-full h-56 rounded-2xl border-0 bg-black" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      const fb = /(facebook\.com|fb\.watch)/i.test(u);
+      if (fb) return `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&width=500" class="w-full h-64 rounded-2xl border-0 bg-black" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      const ig = u.match(/instagram\.com\/(reel|p)\/([a-zA-Z0-9_-]+)/i);
+      if (ig) return `<iframe src="https://www.instagram.com/${ig[1]}/${ig[2]}/embed/" class="w-full h-72 rounded-2xl border-0 bg-white" scrolling="no" frameborder="0" allowfullscreen></iframe>`;
+      const tt = u.match(/tiktok\.com\/[^/]+\/video\/(\d+)/i);
+      if (tt) return `<iframe src="https://www.tiktok.com/embed/v2/${tt[1]}" class="w-full h-72 rounded-2xl border-0 bg-black" allowfullscreen></iframe>`;
+      const gd = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+      if (gd) return `<iframe src="https://drive.google.com/file/d/${gd[1]}/preview" class="w-full h-56 rounded-2xl border-0 bg-black" allow="autoplay" allowfullscreen></iframe>`;
+      return `<video src="${u}" controls playsinline preload="metadata" class="w-full h-56 object-cover rounded-2xl bg-black"></video>`;
+    }
+    async function openAuthProofModal() {
+      if (!modal || !body) return;
+      modal.classList.remove("hidden");
+      body.innerHTML = '<p class="col-span-full text-center text-xs text-[#645E56] py-8">লোড হচ্ছে...</p>';
+      try {
+        const r = await fetch("/api/auth-proofs");
+        const d = await r.json();
+        const items = d.items || [];
+        if (!items.length) {
+          body.innerHTML = '<p class="col-span-full text-center text-xs text-[#645E56] py-10">শীঘ্রই এখানে আমাদের অরিজিনাল প্রোডাক্টের ছবি ও ভিডিও যুক্ত হবে।</p>';
+          return;
+        }
+        body.innerHTML = items.map(it => {
+          const isVid = it.mediaType === "video" || /^data:video\//i.test(it.mediaUrl || "") || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(it.mediaUrl || "") || /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|instagram\.com\/(reel|p)\/|tiktok\.com\/|drive\.google\.com\/file\/)/i.test(it.mediaUrl || "");
+          const mediaHtml = isVid
+            ? getVideoEmbedHtml(it.mediaUrl)
+            : `<a href="${it.mediaUrl}" target="_blank" rel="noopener"><img src="${it.mediaUrl}" alt="${(it.title || "").replace(/"/g, "&quot;")}" class="w-full h-56 object-cover rounded-2xl border border-[#E6DEC8]" /></a>`;
+          return `<div class="bg-white rounded-2xl border border-[#E6DEC8] p-3.5 space-y-2 shadow-sm">
+            ${mediaHtml}
+            <h4 class="font-bold text-sm text-[#171311]">${(it.title || "").replace(/</g, "&lt;")}</h4>
+            ${it.caption ? `<p class="text-xs text-[#463E38] leading-relaxed">${it.caption.replace(/</g, "&lt;")}</p>` : ""}
+          </div>`;
+        }).join("");
+      } catch {
+        body.innerHTML = '<p class="col-span-full text-center text-xs text-rose-600 py-8">লোড করা যায়নি, আবার চেষ্টা করুন।</p>';
+      }
+    }
+    document.querySelectorAll(".open-auth-proof-btn").forEach(btn => {
+      btn.addEventListener("click", openAuthProofModal);
+    });
+    document.getElementById("closeAuthProofModalBtn")?.addEventListener("click", () => modal?.classList.add("hidden"));
+  })();
+  </script>
+
+  <script>
+  (function initV187PerfBoost() {
+    if (!window.__getSiteConfigOnce) {
+      let p = null;
+      window.__getSiteConfigOnce = function() {
+        if (!p) p = fetch("/api/site-config").then(r => r.json()).catch(() => ({}));
+        return p;
+      };
+    }
+    let rafPending = false;
+    function optimizeGridImages() {
+      rafPending = false;
+      const grid = document.getElementById("productGrid");
+      if (!grid) return;
+      grid.querySelectorAll("img").forEach((img, idx) => {
+        if (!img.hasAttribute("decoding")) img.setAttribute("decoding", "async");
+        if (idx > 3 && !img.hasAttribute("loading")) img.setAttribute("loading", "lazy");
+      });
+    }
+    const gridEl = document.getElementById("productGrid");
+    if (gridEl) {
+      new MutationObserver(() => {
+        if (!rafPending) {
+          rafPending = true;
+          requestAnimationFrame(optimizeGridImages);
+        }
+      }).observe(gridEl, { childList: true });
+    }
+    requestAnimationFrame(optimizeGridImages);
+  })();
+  </script>
+
+  <script>
+  (function initV189ProductSlugRouter() {
+    const m = window.location.pathname.match(/^\/product\/([^/]+)\/?$/i);
+    if (!m) return;
+    const slug = decodeURIComponent(m[1]).toLowerCase();
+    const tryOpen = () => {
+      const prods = Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
+      if (!prods.length || typeof window.openProductPage !== "function") return false;
+      const found = prods.find(p => {
+        const pid = String(p.id || "").toLowerCase();
+        return pid === slug || slug.endsWith("-" + pid);
+      });
+      if (found) {
+        window.openProductPage(found.id, true);
+        return true;
+      }
+      return false;
+    };
+    if (!tryOpen()) setTimeout(tryOpen, 400);
+  })();
   </script>
 </body>
 </html>

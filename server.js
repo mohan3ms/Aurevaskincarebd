@@ -39,6 +39,11 @@ const SHEET_SUMMARY_FILE = path.join(DATA_DIR, "sheet-summary.json");
 const WA_CHATS_FILE = path.join(DATA_DIR, "wa-chats.json");
 const SOCIAL_CHATS_FILE = path.join(DATA_DIR, "social-chats.json");
 const SOCIAL_COMMENTS_FILE = path.join(DATA_DIR, "social-comments.json");
+const REVIEWS_FILE = path.join(DATA_DIR, "reviews.json");
+const STOCK_ALERTS_FILE = path.join(DATA_DIR, "stock-alerts.json");
+const QA_FILE = path.join(DATA_DIR, "product-qa.json");
+const BLOCKED_PHONES_FILE = path.join(DATA_DIR, "blocked-phones.json");
+const AUTH_PROOFS_FILE = path.join(DATA_DIR, "auth-proofs.json");
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -78,7 +83,12 @@ const REDIS_MAP = {
   [SHEET_SUMMARY_FILE]: "aureva:sheet_summary",
   [WA_CHATS_FILE]: "aureva:wa_chats",
   [SOCIAL_CHATS_FILE]: "aureva:social_chats",
-  [SOCIAL_COMMENTS_FILE]: "aureva:social_comments"
+  [SOCIAL_COMMENTS_FILE]: "aureva:social_comments",
+  [REVIEWS_FILE]: "aureva:reviews",
+  [STOCK_ALERTS_FILE]: "aureva:stock_alerts",
+  [QA_FILE]: "aureva:product_qa",
+  [BLOCKED_PHONES_FILE]: "aureva:blocked_phones",
+  [AUTH_PROOFS_FILE]: "aureva:auth_proofs"
 };
 
 function hasUpstash() {
@@ -265,6 +275,9 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 app.use("/api", (req, res, next) => {
+  if (/^\/(prod-img|cfg-img|bot-media)\//.test(req.path)) {
+    return next();
+  }
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
   res.set("Pragma", "no-cache");
   res.set("Expires", "0");
@@ -291,7 +304,17 @@ function safeJsonForHtml(data) {
   return JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
 
-app.get(["/", "/index.html"], (req, res) => {
+function makeProductSlug(p) {
+  const base = `${p?.brand || ""} ${p?.name || ""} ${p?.size || ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 70);
+  const pid = String(p?.id || "").trim();
+  return base ? `${base}-${pid}` : pid;
+}
+
+app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   const tpl = getIndexHtmlTemplate();
   if (!tpl) return res.status(404).send("Not found");
@@ -320,7 +343,12 @@ app.get(["/", "/index.html"], (req, res) => {
   const baseSeoOgImg = rawOg.startsWith("http") || rawOg.startsWith("data:") ? rawOg : `${siteOrigin}${rawOg.startsWith("/") ? "" : "/"}${rawOg}`;
 
   const reqProdId = String(req.query.product || "").trim();
-  const ogProd = reqProdId ? products.find(p => String(p.id || "") === reqProdId || String(p.sku || "") === reqProdId) : null;
+  const reqSlug = String(req.params.slug || "").trim();
+  const ogProd = reqProdId
+    ? products.find(p => String(p.id || "") === reqProdId || String(p.sku || "") === reqProdId)
+    : (reqSlug
+        ? products.find(p => makeProductSlug(p).toLowerCase() === reqSlug.toLowerCase() || reqSlug.toLowerCase().endsWith("-" + String(p.id || "").toLowerCase()) || String(p.id || "").toLowerCase() === reqSlug.toLowerCase())
+        : null);
   let seoTitle = baseSeoTitle;
   let seoDesc = baseSeoDesc;
   let seoOgImg = baseSeoOgImg;
@@ -328,7 +356,34 @@ app.get(["/", "/index.html"], (req, res) => {
   let seoOgType = "website";
   let ogProdPrice = null;
 
-  if (ogProd) {
+  if (!ogProd) {
+    schemaGraph["@graph"].push({
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Are all Korean skincare products at Aureva 100% authentic?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, every product at Aureva Skincare is 100% original and sourced directly from authorized Korean distributors with verifiable batch codes and barcodes." }
+        },
+        {
+          "@type": "Question",
+          "name": "How long does delivery take across Bangladesh?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Inside Dhaka Metro delivery takes 24 to 48 hours (৳70). Outside Dhaka delivery takes 2 to 4 business days (৳130)." }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Cash on Delivery (COD) and Free Delivery available?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Cash on Delivery and online payment via SSLCommerz (bKash, Nagad, Cards) are available nationwide. Free delivery applies on qualifying orders and prepaid SSLCommerz orders." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I get a personalized skincare routine before ordering?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, Aureva offers free 1-on-1 skin counseling and a 3-Step Routine Builder with bundle discounts." }
+        }
+      ]
+    });
+  }
+    if (ogProd) {
     const effPrice = (ogProd.offerPrice && Number(ogProd.offerPrice) > 0 && Number(ogProd.offerPrice) < Number(ogProd.price))
       ? Number(ogProd.offerPrice)
       : Number(ogProd.price || 0);
@@ -349,7 +404,7 @@ app.get(["/", "/index.html"], (req, res) => {
       const pImg = candidateImgs[0];
       seoOgImg = /^https?:\/\//i.test(pImg) ? pImg : `${siteOrigin}${pImg.startsWith("/") ? "" : "/"}${pImg}`;
     }
-    seoUrl = `${siteOrigin}/?product=${encodeURIComponent(ogProd.id)}`;
+    seoUrl = `${siteOrigin}/product/${encodeURIComponent(makeProductSlug(ogProd))}`;
     seoOgType = "product";
     if (effPrice > 0) ogProdPrice = effPrice;
   }
@@ -417,6 +472,37 @@ app.get(["/", "/index.html"], (req, res) => {
       }
     ]
   };
+  if (ogProd) {
+    const allRevs = readJson(REVIEWS_FILE, []).filter(r => r.productId === ogProd.id);
+    const pNode = {
+      "@type": "Product",
+      "name": seoTitle.split(" | ")[0],
+      "image": seoOgImg,
+      "description": seoDesc,
+      "sku": ogProd.sku || ogProd.id,
+      "brand": { "@type": "Brand", "name": ogProd.brand || "Aureva Skincare" },
+      "offers": {
+        "@type": "Offer",
+        "url": seoUrl,
+        "priceCurrency": "BDT",
+        "price": String(ogProdPrice || Number(ogProd.price || 0)),
+        "availability": Number(ogProd.stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+      }
+    };
+    if (allRevs.length > 0) {
+      const avg = (allRevs.reduce((s, x) => s + (Number(x.rating) || 5), 0) / allRevs.length).toFixed(1);
+      pNode.aggregateRating = { "@type": "AggregateRating", "ratingValue": avg, "reviewCount": String(allRevs.length) };
+    }
+    schemaGraph["@graph"].push(pNode);
+    schemaGraph["@graph"].push({
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": `${siteOrigin}/` },
+        { "@type": "ListItem", "position": 2, "name": ogProd.category || "Skincare", "item": `${siteOrigin}/#shop` },
+        { "@type": "ListItem", "position": 3, "name": ogProd.name, "item": seoUrl }
+      ]
+    });
+  }
 
   const seoMetaHtml = [
     `<meta name="description" content="${escAttr(seoDesc)}" />`,
@@ -484,11 +570,17 @@ app.get("/sitemap.xml", (req, res) => {
   const prods = getProducts();
   const today = new Date().toISOString().slice(0, 10);
   const escXml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const slimProds = slimProductsForStorefront(prods);
   const urls = [
     `<url><loc>${escXml(origin)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-    ...prods.map(p => `<url><loc>${escXml(origin)}/?product=${encodeURIComponent(p.id)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`)
+    ...slimProds.map(p => {
+      const rawImg = String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "").trim();
+      const absImg = rawImg && !rawImg.startsWith("data:") ? (/^https?:\/\//i.test(rawImg) ? rawImg : `${origin}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`) : "";
+      const imgTag = absImg ? `<image:image><image:loc>${escXml(absImg)}</image:loc><image:title>${escXml((p.brand ? p.brand + " " : "") + (p.name || ""))}</image:title></image:image>` : "";
+      return `<url><loc>${escXml(origin)}/product/${encodeURIComponent(makeProductSlug(p))}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority>${imgTag}</url>`;
+    })
   ];
-  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`);
+  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join("\n")}\n</urlset>`);
 });
 
 app.use(express.static(path.join(__dirname, "public"), {
@@ -1554,6 +1646,7 @@ app.post("/api/inventory/move-to-inventory/:id", async (req, res) => {
     note: "Moved from Pre-Order to Live Inventory"
   };
   appendInventoryLog(logEntry);
+  notifyBackInStockWaiters(prod, prevStock, prod.stock);
   await pushToGoogleSheet("INWARD_RESTOCK", { products: [prod], log: logEntry });
   res.json({ status: "success", product: prod });
 });
@@ -1799,7 +1892,16 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v163",
+    build: (() => {
+      try {
+        const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf-8")).version || "1.0.0";
+        const commit = String(process.env.RENDER_GIT_COMMIT || "").trim().slice(0, 7);
+        return process.env.BUILD_VERSION || (commit ? `v${pkgVer}-${commit}` : `v${pkgVer}`);
+      } catch {
+        return process.env.BUILD_VERSION || "live";
+      }
+    })(),
+    deployedAt: (() => { try { return fs.statSync(__filename).mtime.toISOString(); } catch { return ""; } })(),
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1812,7 +1914,16 @@ app.get("/api/site-config", (req, res) => {
   const cfg = readJson(SITE_CONFIG_FILE, {});
   const wa = String(getSettings().WA_BOT_NUMBER || getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
   const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
-  res.json({ ...cfg, whatsappNumber: wa, whatsappFloatingMsg: waFloatingMsg });
+  res.json({
+    ...cfg,
+    whatsappNumber: wa,
+    whatsappFloatingMsg: waFloatingMsg,
+    freeDeliveryThreshold: Math.max(0, Number(s.FREE_DELIVERY_THRESHOLD ?? 2500)),
+    prepaidFreeDelivery: String(s.PREPAID_FREE_DELIVERY ?? "true").toLowerCase() !== "false",
+    routineBundleDiscountPercent: Math.max(0, Math.min(80, Number(s.ROUTINE_BUNDLE_DISCOUNT_PERCENT ?? 5))),
+    codAdvanceMode: String(s.COD_ADVANCE_MODE || "none").toLowerCase(),
+    codAdvanceFixedAmount: Math.max(0, Number(s.COD_ADVANCE_FIXED_AMOUNT ?? 100))
+  });
 });
 
 app.post("/api/site-config", (req, res) => {
@@ -2193,7 +2304,9 @@ app.put("/api/products/:id", async (req, res) => {
     howToUse: b.howToUse !== undefined ? String(b.howToUse).trim() : cur.howToUse,
     skinType: b.skinType !== undefined ? String(b.skinType).trim() : cur.skinType,
     botRealImages: b.botRealImages !== undefined ? (Array.isArray(b.botRealImages) ? b.botRealImages.map(x => String(x || "").trim()).filter(Boolean) : String(b.botRealImages || "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean)) : (Array.isArray(cur.botRealImages) ? cur.botRealImages : []),
-    botRealVideoUrl: b.botRealVideoUrl !== undefined ? String(b.botRealVideoUrl).trim() : (cur.botRealVideoUrl || "")
+    botRealVideoUrl: b.botRealVideoUrl !== undefined ? String(b.botRealVideoUrl).trim() : (cur.botRealVideoUrl || ""),
+    batchNo: b.batchNo !== undefined ? String(b.batchNo || "").trim() : (cur.batchNo || ""),
+    expiryDate: b.expiryDate !== undefined ? String(b.expiryDate || "").trim() : (cur.expiryDate || "")
   };
   if (b.imageUrl !== undefined && String(b.imageUrl).trim()) {
     const resolvedMain = await resolveDirectImageUrl(String(b.imageUrl).trim());
@@ -2219,6 +2332,9 @@ app.put("/api/products/:id", async (req, res) => {
     });
   }
   writeJson(PRODUCTS_FILE, products);
+  if ((Number(cur.stock) || 0) <= 0 && (Number(products[idx].stock) || 0) > 0) {
+    notifyBackInStockWaiters(products[idx], cur.stock, products[idx].stock).catch(() => {});
+  }
   if (!products[idx].excludeFromInventory) {
     pushToGoogleSheet("PRODUCT_SYNC", {
       products: [{
@@ -2754,6 +2870,16 @@ function getPublicCouponsList() {
 }
 
 function computeCouponDiscount(code, subtotal, items, hasRoutineCombo = false) {
+  const cleanPre = String(code || "").trim().toUpperCase();
+  const totalQtyPre = Array.isArray(items) ? items.reduce((s, x) => s + (Number(x.qty) || 1), 0) : 0;
+  if (cleanPre === "ROUTINE5" && totalQtyPre >= 3 && Number(subtotal) > 0) {
+    const bundlePct = Math.max(0, Math.min(80, Number(getSettings().ROUTINE_BUNDLE_DISCOUNT_PERCENT ?? 5)));
+    if (bundlePct <= 0) {
+      return { valid: false, message: "Routine bundle discount is currently disabled." };
+    }
+    const disc = Math.round(Number(subtotal) * (bundlePct / 100));
+    return { valid: true, code: "ROUTINE5", discount: disc, type: "percent", value: bundlePct, message: `3-Step Routine ${bundlePct}% Bundle Discount Applied!` };
+  }
   if (!code) return { valid: false, discount: 0, message: "Enter a promo code." };
   const coupons = readJson(COUPONS_FILE, []);
   const norm = String(code).trim().toUpperCase();
@@ -2982,6 +3108,296 @@ app.get("/api/customers/orders", async (req, res) => {
 });
 
 // Abandoned Carts & Follow-up Reminders
+
+async function notifyBackInStockWaiters(prod, prevStock, newStock) {
+  if (!(Number(prevStock) <= 0 && Number(newStock) > 0) || !prod?.id) return;
+  try {
+    const alerts = readJson(STOCK_ALERTS_FILE, []);
+    let changed = false;
+    const s = getSettings();
+    for (const a of alerts) {
+      if (a.notifiedAt || a.productId !== prod.id || !a.phone) continue;
+      const msg = `আসসালামু আলাইকুম ${a.name || "স্যার/ম্যাডাম"}! 🎉 আপনার পছন্দের ${prod.brand ? prod.brand + " " : ""}${prod.name} এখন Aureva Skincare-এ আবার স্টকে এসেছে! অর্ডার করতে ভিজিট করুন: https://www.aurevaskincarebd.com/?product=${encodeURIComponent(prod.id)}`;
+      await sendAutoFollowupWhatsApp(a.phone, msg, a.name || "", s.AUTO_WA_TEMPLATE_NAME || "").catch(() => {});
+      a.notifiedAt = new Date().toISOString();
+      changed = true;
+    }
+    if (changed) writeJson(STOCK_ALERTS_FILE, alerts);
+  } catch {}
+}
+
+async function sendOrderConfirmationWhatsApp(order) {
+  if (!order || !order.phone) return;
+  try {
+    const s = getSettings();
+    const itemsTxt = (Array.isArray(order.items) && order.items.length)
+      ? order.items.map(it => `${it.name || it.id} x${it.qty || 1}`).join(", ")
+      : (order.itemsSummary || "Skincare Order");
+    const paySt = String(order.paymentStatus || "").toUpperCase();
+    const payLine = paySt === "PAID"
+      ? `পেমেন্ট: Paid Online (৳${Number(order.total || 0).toLocaleString()})`
+      : (paySt === "PARTIAL_ADVANCE_PAID"
+          ? `অগ্রিম পেমেন্ট: ৳${Number(order.advancePaid || 0).toLocaleString()} • বাকি COD: ৳${Number(order.codDue || 0).toLocaleString()}`
+          : `মোট বিল (COD): ৳${Number(order.total || 0).toLocaleString()}`);
+    const msg = `আসসালামু আলাইকুম ${order.name || "স্যার/ম্যাডাম"}! ✅ Aureva Skincare-এ আপনার অর্ডার (${order.orderRef}) কনফার্ম হয়েছে।\nআইটেম: ${itemsTxt}\n${payLine}\nধন্যবাদ! ট্র্যাক করতে ভিজিট করুন: https://www.aurevaskincarebd.com`;
+    await sendAutoFollowupWhatsApp(order.phone, msg, order.name || "", s.AUTO_WA_TEMPLATE_NAME || "").catch(() => {});
+  } catch {}
+}
+
+// ============================================================
+// REVIEWS & BACK-IN-STOCK ALERTS API
+// ============================================================
+app.get("/api/reviews", (req, res) => {
+  const pid = String(req.query.productId || "").trim();
+  const list = readJson(REVIEWS_FILE, []);
+  if (pid) {
+    const filtered = list.filter(r => r.productId === pid);
+    const avg = filtered.length ? Number((filtered.reduce((s, x) => s + (Number(x.rating) || 5), 0) / filtered.length).toFixed(1)) : 0;
+    return res.json({ reviews: filtered, avg, count: filtered.length });
+  }
+  const summary = {};
+  for (const r of list) {
+    if (!summary[r.productId]) summary[r.productId] = { sum: 0, count: 0 };
+    summary[r.productId].sum += Number(r.rating) || 5;
+    summary[r.productId].count += 1;
+  }
+  const ratings = {};
+  for (const [k, v] of Object.entries(summary)) {
+    ratings[k] = { avg: Number((v.sum / v.count).toFixed(1)), count: v.count };
+  }
+  res.json({ reviews: list.slice(0, 100), ratings });
+});
+
+app.post("/api/reviews", (req, res) => {
+  const { productId, name, phone, rating, comment } = req.body || {};
+  const pid = String(productId || "").trim();
+  const nm = String(name || "").trim();
+  const cm = String(comment || "").trim();
+  const rt = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
+  if (!pid || !nm || !cm) return res.status(400).json({ ok: false, error: "নাম ও রিভিউ লিখুন।" });
+
+  const normPh = formatBdWaPhone(phone || "");
+  const orders = readJson(ORDERS_FILE, []);
+  const verifiedBuyer = Boolean(normPh && orders.some(o =>
+    formatBdWaPhone(o.phone) === normPh &&
+    Array.isArray(o.items) && o.items.some(it => it.id === pid)
+  ));
+
+  const list = readJson(REVIEWS_FILE, []);
+  const rec = {
+    id: `REV-${Date.now().toString(36).toUpperCase()}`,
+    productId: pid,
+    name: nm,
+    rating: rt,
+    comment: cm.slice(0, 600),
+    verifiedBuyer,
+    createdAt: new Date().toISOString()
+  };
+  list.unshift(rec);
+  if (list.length > 500) list.length = 500;
+  writeJson(REVIEWS_FILE, list);
+  res.json({ ok: true, review: rec });
+});
+
+app.delete("/api/reviews/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const list = readJson(REVIEWS_FILE, []).filter(r => r.id !== req.params.id);
+  writeJson(REVIEWS_FILE, list);
+  res.json({ ok: true });
+});
+
+app.post("/api/stock-alerts", (req, res) => {
+  const { productId, productName, phone, name } = req.body || {};
+  const pid = String(productId || "").trim();
+  const normPh = formatBdWaPhone(phone || "");
+  if (!pid || !normPh) return res.status(400).json({ ok: false, error: "সঠিক WhatsApp / মোবাইল নম্বর দিন।" });
+  const list = readJson(STOCK_ALERTS_FILE, []);
+  const exists = list.some(a => !a.notifiedAt && a.productId === pid && formatBdWaPhone(a.phone) === normPh);
+  if (!exists) {
+    list.unshift({
+      id: `SA-${Date.now().toString(36).toUpperCase()}`,
+      productId: pid,
+      productName: String(productName || "").trim(),
+      phone: String(phone || "").trim(),
+      name: String(name || "").trim(),
+      createdAt: new Date().toISOString(),
+      notifiedAt: ""
+    });
+    if (list.length > 500) list.length = 500;
+    writeJson(STOCK_ALERTS_FILE, list);
+  }
+  res.json({ ok: true });
+});
+
+app.get("/api/stock-alerts", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.json(readJson(STOCK_ALERTS_FILE, []));
+});
+
+// --- Product Q&A ---
+app.get("/api/qa", (req, res) => {
+  const list = readJson(QA_FILE, []);
+  const pid = String(req.query.productId || "").trim();
+  if (String(req.query.all || "") === "1") {
+    const key = req.query.key || req.headers["x-admin-key"];
+    if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+    return res.json({ items: list });
+  }
+  const filtered = list.filter(q => (!pid || q.productId === pid) && String(q.answer || "").trim());
+  res.json({ items: filtered });
+});
+
+app.post("/api/qa", (req, res) => {
+  const { productId, productName, name, question } = req.body || {};
+  const pid = String(productId || "").trim();
+  const nm = String(name || "").trim() || "Guest";
+  const qs = String(question || "").trim();
+  if (!pid || !qs) return res.status(400).json({ ok: false, error: "প্রশ্ন লিখুন।" });
+  const list = readJson(QA_FILE, []);
+  const rec = {
+    id: `QA-${Date.now().toString(36).toUpperCase()}`,
+    productId: pid,
+    productName: String(productName || "").trim(),
+    name: nm.slice(0, 80),
+    question: qs.slice(0, 500),
+    answer: "",
+    createdAt: new Date().toISOString(),
+    answeredAt: ""
+  };
+  list.unshift(rec);
+  if (list.length > 500) list.length = 500;
+  writeJson(QA_FILE, list);
+  res.json({ ok: true, item: rec });
+});
+
+app.put("/api/qa/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const ans = String((req.body && req.body.answer) || "").trim();
+  const list = readJson(QA_FILE, []);
+  const idx = list.findIndex(q => q.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: "Not found" });
+  list[idx].answer = ans.slice(0, 1000);
+  list[idx].answeredAt = ans ? new Date().toISOString() : "";
+  writeJson(QA_FILE, list);
+  res.json({ ok: true, item: list[idx] });
+});
+
+app.delete("/api/qa/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const list = readJson(QA_FILE, []).filter(q => q.id !== req.params.id);
+  writeJson(QA_FILE, list);
+  res.json({ ok: true });
+});
+
+// --- Public Live Order Tracking ---
+app.get("/api/orders/track", (req, res) => {
+  const ref = String(req.query.orderRef || "").trim().toUpperCase();
+  const rawPh = String(req.query.phone || "").replace(/\D/g, "");
+  const phTail = rawPh.slice(-10);
+  if (!ref || phTail.length < 8) {
+    return res.status(400).json({ ok: false, error: "সঠিক Order Ref এবং মোবাইল নম্বর দিন।" });
+  }
+  const orders = readJson(ORDERS_FILE, []);
+  const found = orders.find(o => {
+    const oRef = String(o.orderRef || "").trim().toUpperCase();
+    const oPh = String(o.phone || "").replace(/\D/g, "").slice(-10);
+    return oRef === ref && oPh === phTail;
+  });
+  if (!found) {
+    return res.status(404).json({ ok: false, error: "এই Order Ref ও ফোন নম্বরে কোনো অর্ডার পাওয়া যায়নি।" });
+  }
+  const items = Array.isArray(found.items) ? found.items.map(it => ({ name: it.name || it.id, qty: Number(it.qty) || 1, price: Number(it.price) || 0 })) : [];
+  res.json({
+    ok: true,
+    order: {
+      orderRef: found.orderRef,
+      createdAt: found.createdAt,
+      deliveryStatus: found.deliveryStatus || "pending",
+      paymentMethod: found.paymentMethod || "COD",
+      paymentStatus: found.paymentStatus || "PENDING",
+      courier: found.courier || "",
+      trackingCode: found.trackingCode || "",
+      total: Number(found.total) || 0,
+      items
+    }
+  });
+});
+
+function isPhoneBlocked(rawPhone) {
+  const tail = String(rawPhone || "").replace(/\D/g, "").slice(-10);
+  if (tail.length < 8) return false;
+  const list = readJson(BLOCKED_PHONES_FILE, []);
+  return list.some(b => String(b.phone || "").replace(/\D/g, "").slice(-10) === tail);
+}
+
+app.get("/api/blocked-phones", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.json({ items: readJson(BLOCKED_PHONES_FILE, []) });
+});
+
+app.post("/api/blocked-phones", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const rawPh = String((req.body && req.body.phone) || "").trim();
+  const tail = rawPh.replace(/\D/g, "").slice(-10);
+  if (tail.length < 8) return res.status(400).json({ error: "সঠিক ফোন নম্বর দিন।" });
+  const reason = String((req.body && req.body.reason) || "Fake / Repeated Return").trim();
+  const list = readJson(BLOCKED_PHONES_FILE, []).filter(b => String(b.phone || "").replace(/\D/g, "").slice(-10) !== tail);
+  list.unshift({ phone: rawPh, reason, createdAt: new Date().toISOString() });
+  writeJson(BLOCKED_PHONES_FILE, list);
+  res.json({ ok: true, items: list });
+});
+
+app.delete("/api/blocked-phones/:phone", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+
+// --- Product Authenticity Proof Gallery (Photos & Videos) ---
+app.get("/api/auth-proofs", (req, res) => {
+  res.removeHeader("Pragma"); res.removeHeader("Expires");
+  res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+  res.json({ items: readJson(AUTH_PROOFS_FILE, []) });
+});
+
+app.post("/api/auth-proofs", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { title, caption, mediaType, mediaUrl } = req.body || {};
+  const url = String(mediaUrl || "").trim();
+  if (!url) return res.status(400).json({ ok: false, error: "ছবি বা ভিডিও আপলোড করুন অথবা লিংক দিন।" });
+  const list = readJson(AUTH_PROOFS_FILE, []);
+  const rec = {
+    id: `AP-${Date.now().toString(36).toUpperCase()}`,
+    title: String(title || "Authentic K-Beauty Proof").trim().slice(0, 120),
+    caption: String(caption || "").trim().slice(0, 300),
+    mediaType: (mediaType === "video" || /^data:video\//i.test(url) || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) || /(youtube\.com|youtu\.be|facebook\.com.*\/(video|reel)|fb\.watch|instagram\.com\/(reel|p)\/|tiktok\.com\/|vimeo\.com\/|drive\.google\.com\/file\/)/i.test(url)) ? "video" : "image",
+    mediaUrl: url,
+    createdAt: new Date().toISOString()
+  };
+  list.unshift(rec);
+  if (list.length > 100) list.length = 100;
+  writeJson(AUTH_PROOFS_FILE, list);
+  res.json({ ok: true, item: rec, items: list });
+});
+
+app.delete("/api/auth-proofs/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const list = readJson(AUTH_PROOFS_FILE, []).filter(x => x.id !== req.params.id);
+  writeJson(AUTH_PROOFS_FILE, list);
+  res.json({ ok: true, items: list });
+});
+  const tail = String(req.params.phone || "").replace(/\D/g, "").slice(-10);
+  const list = readJson(BLOCKED_PHONES_FILE, []).filter(b => String(b.phone || "").replace(/\D/g, "").slice(-10) !== tail);
+  writeJson(BLOCKED_PHONES_FILE, list);
+  res.json({ ok: true, items: list });
+});
+
 app.post("/api/abandoned-carts", (req, res) => {
   try {
     const { cartSessionId, name, phone, email, itemsSummary, items, subtotal } = req.body || {};
@@ -3411,6 +3827,7 @@ app.get("/api/reports/summary", (req, res) => {
 // Cash on Delivery Order + Auto Courier Booking
 app.post("/api/orders/cod", async (req, res) => {
   const { orderRef, name, phone, email, address, items, itemsSummary, subtotal, deliveryCharge, couponCode, discount, total, utmSource, utmMedium, utmCampaign, utmContent, sourceLabel } = req.body || {};
+  if (isPhoneBlocked(phone)) return res.status(403).json({ status: "error", message: "দুঃখিত, এই নম্বর থেকে অর্ডার গ্রহণ করা সম্ভব হচ্ছে না।" });
   if (!name || !phone || !address || !total) {
     return res.status(400).json({ status: "error", message: "Missing required order fields." });
   }
@@ -3442,6 +3859,7 @@ app.post("/api/orders/cod", async (req, res) => {
   };
   orders.unshift(record);
   writeJson(ORDERS_FILE, orders);
+  sendOrderConfirmationWhatsApp(record).catch(() => {});
   try {
     const sid = String(req.body?.cartSessionId || "").trim();
     const ph = String(phone || "").trim();
@@ -3485,8 +3903,13 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
       });
     }
 
-    const { orderRef, name, phone, email, address, items, itemsSummary, total } = req.body || {};
+    const { orderRef, name, phone, email, address, items, itemsSummary, total, isPartialCod, payNowAmount, deliveryCharge, subtotal, couponCode, discount } = req.body || {};
+    if (isPhoneBlocked(phone)) {
+      return res.status(403).json({ status: "error", message: "দুঃখিত, এই নম্বর থেকে অর্ডার গ্রহণ করা সম্ভব হচ্ছে না।" });
+    }
     const numericTotal = Number(total) || 0;
+    const partialFlag = Boolean(isPartialCod);
+    const chargeAmount = partialFlag && Number(payNowAmount) > 0 && Number(payNowAmount) < numericTotal ? Number(payNowAmount) : numericTotal;
     if (!name || !phone || !address || numericTotal <= 0) {
       return res.status(400).json({ status: "error", message: "Invalid order details or total." });
     }
@@ -3497,7 +3920,7 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
     const payload = new URLSearchParams({
       store_id: s.SSLCOMMERZ_STORE_ID,
       store_passwd: s.SSLCOMMERZ_STORE_PASSWD,
-      total_amount: numericTotal.toFixed(2),
+      total_amount: chargeAmount.toFixed(2),
       currency: "BDT",
       tran_id: tranId,
       success_url: `${BASE_URL}/api/sslcommerz/success`,
@@ -3539,8 +3962,15 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
     orders.unshift({
       orderRef: safeOrderRef,
       tranId,
-      paymentMethod: "SSLCOMMERZ",
+      paymentMethod: partialFlag ? "COD_PARTIAL_ADVANCE" : "SSLCOMMERZ",
       paymentStatus: "INITIATED",
+      isPartialCod: partialFlag,
+      advancePaid: partialFlag ? chargeAmount : 0,
+      codDue: partialFlag ? Math.max(0, numericTotal - chargeAmount) : 0,
+      subtotal: Number(subtotal) || 0,
+      deliveryCharge: Number(deliveryCharge) || 0,
+      couponCode: couponCode || "",
+      discount: Number(discount) || 0,
       name,
       phone,
       email: email || "",
@@ -3577,7 +4007,7 @@ async function validateAndCompleteOrder(valId, tranId) {
   const idx = orders.findIndex(o => o.tranId === tranId);
   if (idx === -1) return { valid: false, reason: "Order not found" };
 
-  if (orders[idx].paymentStatus === "PAID") {
+  if (orders[idx].paymentStatus === "PAID" || orders[idx].paymentStatus === "PARTIAL_ADVANCE_PAID") {
     return {
       valid: true,
       orderRef: orders[idx].orderRef,
@@ -3592,16 +4022,18 @@ async function validateAndCompleteOrder(valId, tranId) {
   const valData = await valRes.json();
 
   const isStatusOk = valData.status === "VALID" || valData.status === "VALIDATED";
-  const amountMatches = Math.abs(Number(valData.amount) - Number(orders[idx].total)) < 0.01;
+  const expectedAmt = orders[idx].isPartialCod && Number(orders[idx].advancePaid) > 0 ? Number(orders[idx].advancePaid) : Number(orders[idx].total);
+  const amountMatches = Math.abs(Number(valData.amount) - expectedAmt) < 0.01;
   const currencyMatches = valData.currency === "BDT";
 
   if (isStatusOk && amountMatches && currencyMatches) {
-    orders[idx].paymentStatus = "PAID";
+    orders[idx].paymentStatus = orders[idx].isPartialCod ? "PARTIAL_ADVANCE_PAID" : "PAID";
     orders[idx].valId = valId;
     orders[idx].cardType = valData.card_type || "";
     orders[idx].storeAmount = Number(valData.store_amount) || 0;
     orders[idx].paidAt = new Date().toISOString();
     writeJson(ORDERS_FILE, orders);
+    sendOrderConfirmationWhatsApp(orders[idx]).catch(() => {});
 
     let trackingCode = "";
     if (String(s.COURIER_AUTO_BOOK).toLowerCase() === "true") {
