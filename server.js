@@ -368,10 +368,35 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
       ? `${prodBrand} ${prodName}`
       : prodName;
     seoTitle = `${fullProdTitle}${ogProd.size ? ` (${ogProd.size})` : ""}${effPrice > 0 ? ` — ৳${effPrice.toLocaleString("en-US")}` : ""} | Aureva Skincare`;
+    const cleanSeoDesc = String(ogProd.seoDesc || "").replace(/\s+/g, " ").trim();
     const cleanDesc = String(ogProd.desc || ogProd.description || "").replace(/\s+/g, " ").trim();
-    seoDesc = cleanDesc
-      ? cleanDesc.slice(0, 220)
-      : `Shop 100% authentic ${fullProdTitle} in Bangladesh at Aureva Skincare. Fast Cash on Delivery across Bangladesh.`;
+    const codTxt = "Fast COD across Bangladesh.";
+    const skinBestMatch = String(ogProd.skinType || "").match(/Best for:\s*([^\n•⚠️]+)/i);
+    const skinMeta = skinBestMatch ? skinBestMatch[1].trim() : "All Skin Types";
+    const sizeMeta = String(ogProd.size || "").trim();
+    const metaSpecs = [sizeMeta, skinMeta, "Made in Korea"].filter(Boolean).join(" / ");
+    if (cleanSeoDesc) {
+      let dyn = cleanSeoDesc
+        .replace(/ at Aureva Skincare/gi, "")
+        .replace(/\s*৳[0-9,]+(?:\.\d{1,2})?/g, "")
+        .replace(/\s*BDT\s+[0-9,]+(?:\.\d{1,2})?\s*·\s*(?:In stock|Out of stock)\.?/gi, "")
+        .replace(/\s*In stock,\s*fast COD\.?/gi, "")
+        .replace(/\s*Out of stock\.?/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!/across Bangladesh/i.test(dyn)) {
+        dyn = `${dyn.replace(/\s*Fast COD\.?$/i, "").replace(/\s*\.?$/, ".")} ${codTxt}`;
+      }
+      if (!/Made in Korea/i.test(dyn)) {
+        dyn = `${dyn} ${metaSpecs}`;
+      }
+      seoDesc = dyn.slice(0, 360);
+    } else if (cleanDesc) {
+      const base = cleanDesc.slice(0, 170).replace(/\s*\.?$/, ".");
+      seoDesc = `${base} ${codTxt} ${metaSpecs}`.slice(0, 360);
+    } else {
+      seoDesc = `Buy original ${fullProdTitle}${sizeMeta ? " " + sizeMeta : ""} in Bangladesh. ${codTxt} ${metaSpecs}`.slice(0, 360);
+    }
     const candidateImgs = [ogProd.imageUrl, ...(Array.isArray(ogProd.images) ? ogProd.images : [])]
       .map(x => String(x || "").trim())
       .filter(x => x && !x.startsWith("data:"));
@@ -419,11 +444,11 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
                 "image": [absImg],
                 "sku": p.id,
                 "brand": { "@type": "Brand", "name": p.brand || "Aureva" },
-                "description": p.desc || seoDesc,
-                "url": `${siteOrigin}/?product=${encodeURIComponent(p.id)}`,
+                "description": String(p.seoDesc || "").trim() || p.desc || seoDesc,
+                "url": `${siteOrigin}/product/${encodeURIComponent(makeProductSlug(p))}`,
                 "offers": {
                   "@type": "Offer",
-                  "url": `${siteOrigin}/?product=${encodeURIComponent(p.id)}`,
+                  "url": `${siteOrigin}/product/${encodeURIComponent(makeProductSlug(p))}`,
                   "priceCurrency": "BDT",
                   "price": effPrice,
                   "availability": Number(p.stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
@@ -853,6 +878,7 @@ app.post("/api/ai/autofill-product", async (req, res) => {
       (!excludeId || pr.id !== excludeId) &&
       getProductBaseGroupKey(pr.brand, pr.name) === baseKey &&
       String(pr.desc || "").trim() &&
+      String(pr.seoDesc || "").trim() &&
       String(pr.ingredients || "").includes("🌿") &&
       String(pr.howToUse || "").includes("🧴") &&
       String(pr.skinType || "").includes("স্কিন টাইপ")
@@ -863,6 +889,7 @@ app.post("/api/ai/autofill-product", async (req, res) => {
         reusedFromSibling: true,
         data: {
           desc: sibling.desc,
+          seoDesc: sibling.seoDesc,
           ingredients: sibling.ingredients,
           howToUse: sibling.howToUse,
           skinType: sibling.skinType,
@@ -894,7 +921,8 @@ Follow this structural format (use \n for line breaks):
 Return ONLY valid JSON with these exact keys (use \n for line breaks inside each string):
 {
   "desc": "Start with 1 rich, persuasive Bengali overview paragraph (2-3 sentences, no product/brand name repetition, explaining what skin concerns it solves, its key active complex, and how it leaves the skin feeling). Then add a blank line and the heading 'প্রধান কাজ ও উপকারিতা✨' followed by 4-5 concise lines in 'শিরোনাম: বিস্তারিত ব্যাখ্যা।' format (each on a new line).",
-  "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• Ingredient Name: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (accurate to ${name}).",
+  "seoDesc": "Single line, no emojis/hashtags/quotes for Google meta description & Facebook share preview. Exact format: 'Buy original ${brand ? brand + " " : ""}${name}${size ? " " + size : ""} in Bangladesh. <1 short sentence listing 2-3 key ingredients & main skin benefits>. Fast COD across Bangladesh.' (Keep ~140-170 chars; '<Size> / <Skin Type> / Made in Korea' is appended automatically by the server).",
+  "ingredients": "Start with '🌿 Key Ingredients:' on the first line, followed by 3-4 lines in '• <Exact English Ingredient Name>: বাংলায় এই উপাদানটি ত্বকের কী উপকার করে।' format (keep ingredient names in English for SEO, accurate to ${name}).",
   "skinType": "Follow this EXACT format with NO blank lines between bullet items:\nLine 1: 'স্কিন টাইপ👤'\nLine 2: 'Best for: <exact suitable skin types in English>' (write 'Best for: All Skin Types (Oily, Combination, Normal, Dry & Sensitive)' ONLY if ${name} truly suits all skin types; otherwise write ONLY the specific suitable ones like 'Best for: Dry, Dehydrated & Sensitive Skin').\nLine 3 (ONLY when caution is genuinely needed): '⚠️ সতর্কতা: <concise, accurate Bengali caution>.'\nFollowed immediately on new lines (NO blank lines between items, just like Key Ingredients) by 3-4 bullet points, strictly one per line:\n• <Skin Type 1>: <concise Bengali benefit>\n• <Skin Type 2>: <concise Bengali benefit>\n• <Skin Type 3>: <concise Bengali benefit>",
   "howToUse": "Start with '🧴 How to Use:' on the first line, followed by numbered Bengali steps ('১. ...', '২. ...', '৩. ...') tailored to ${category || "this product"} (e.g. cleanser/toner/ampoule/cream/sunscreen), and end with a blank line + a short routine tip ('ভালো ফলাফলের জন্য ...') including daytime sunscreen advice if appropriate.",
   "routineMatch": {
@@ -2164,7 +2192,7 @@ app.post("/api/products", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
 
-  const { id: customSku, name, brand, category, size, price, offerPrice, costPrice, isCombo, comboTag, stock, excludeFromInventory, displayOrder, routineSkin, routineConcern, routineStep, desc, imageUrl, images, ingredients, howToUse, skinType, botRealImages, botRealVideoUrl } = req.body || {};
+  const { id: customSku, name, brand, category, size, price, offerPrice, costPrice, isCombo, comboTag, stock, excludeFromInventory, displayOrder, routineSkin, routineConcern, routineStep, desc, seoDesc, imageUrl, images, ingredients, howToUse, skinType, botRealImages, botRealVideoUrl } = req.body || {};
   if (!name || !brand || !category || !price) {
     return res.status(400).json({ error: "Name, brand, category, and price are required." });
   }
@@ -2265,6 +2293,7 @@ app.post("/api/products", (req, res) => {
     routineConcern: String(routineConcern || "").trim().toLowerCase(),
     routineStep: Number(routineStep) > 0 ? Number(routineStep) : null,
     desc: String(desc || "").trim(),
+    seoDesc: String(seoDesc || "").trim(),
     imageUrl: String(imageUrl || (Array.isArray(images) && images[0]) || "").trim(),
     images: Array.isArray(images) ? images.filter(Boolean) : (imageUrl ? [String(imageUrl).trim()] : []),
     ingredients: String(ingredients || "").trim(),
@@ -2353,6 +2382,7 @@ app.put("/api/products/:id", async (req, res) => {
     stock: b.stock !== undefined ? Number(b.stock) : cur.stock,
     excludeFromInventory: b.excludeFromInventory !== undefined ? Boolean(b.excludeFromInventory === true || b.excludeFromInventory === "true" || b.excludeFromInventory === "on") : Boolean(cur.excludeFromInventory),
     desc: b.desc !== undefined ? String(b.desc).trim() : cur.desc,
+    seoDesc: b.seoDesc !== undefined ? String(b.seoDesc).trim() : String(cur.seoDesc || ""),
     ingredients: b.ingredients !== undefined ? String(b.ingredients).trim() : cur.ingredients,
     howToUse: b.howToUse !== undefined ? String(b.howToUse).trim() : cur.howToUse,
     skinType: b.skinType !== undefined ? String(b.skinType).trim() : cur.skinType,
@@ -3177,7 +3207,7 @@ async function notifyBackInStockWaiters(prod, prevStock, newStock) {
     const s = getSettings();
     for (const a of alerts) {
       if (a.notifiedAt || a.productId !== prod.id || !a.phone) continue;
-      const msg = `আসসালামু আলাইকুম ${a.name || "স্যার/ম্যাডাম"}! 🎉 আপনার পছন্দের ${prod.brand ? prod.brand + " " : ""}${prod.name} এখন Aureva Skincare-এ আবার স্টকে এসেছে! অর্ডার করতে ভিজিট করুন: https://www.aurevaskincarebd.com/?product=${encodeURIComponent(prod.id)}`;
+      const msg = `আসসালামু আলাইকুম${a.name ? " " + a.name : ""}! 🎉 আপনার পছন্দের ${prod.brand ? prod.brand + " " : ""}${prod.name} এখন Aureva Skincare-এ আবার স্টকে এসেছে! অর্ডার করতে ভিজিট করুন: https://www.aurevaskincarebd.com/product/${encodeURIComponent(makeProductSlug(prod))}`;
       await sendAutoFollowupWhatsApp(a.phone, msg, a.name || "", s.AUTO_WA_TEMPLATE_NAME || "").catch(() => {});
       a.notifiedAt = new Date().toISOString();
       changed = true;
@@ -3199,7 +3229,7 @@ async function sendOrderConfirmationWhatsApp(order) {
       : (paySt === "PARTIAL_ADVANCE_PAID"
           ? `অগ্রিম পেমেন্ট: ৳${Number(order.advancePaid || 0).toLocaleString()} • বাকি COD: ৳${Number(order.codDue || 0).toLocaleString()}`
           : `মোট বিল (COD): ৳${Number(order.total || 0).toLocaleString()}`);
-    const msg = `আসসালামু আলাইকুম ${order.name || "স্যার/ম্যাডাম"}! ✅ Aureva Skincare-এ আপনার অর্ডার (${order.orderRef}) কনফার্ম হয়েছে।\nআইটেম: ${itemsTxt}\n${payLine}\nধন্যবাদ! ট্র্যাক করতে ভিজিট করুন: https://www.aurevaskincarebd.com`;
+    const msg = `আসসালামু আলাইকুম${order.name ? " " + order.name : ""}! ✅ Aureva Skincare-এ আপনার অর্ডার (${order.orderRef}) কনফার্ম হয়েছে।\nআইটেম: ${itemsTxt}\n${payLine}\nধন্যবাদ! ট্র্যাক করতে ভিজিট করুন: https://www.aurevaskincarebd.com`;
     await sendAutoFollowupWhatsApp(order.phone, msg, order.name || "", s.AUTO_WA_TEMPLATE_NAME || "").catch(() => {});
   } catch {}
 }
@@ -4522,13 +4552,13 @@ async function getAvailableGeminiModels(apiKey) {
 }
 
 const DEFAULT_AUREVA_BOT_RULES = [
-  "0. Ultra-Realistic Human Advisor Persona (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন বাস্তব, অভিজ্ঞ ও আন্তরিক বাংলাদেশি মানুষ স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। কাস্টমারের সাথে এমনভাবে কথা বলুন যেন মনে হয় সরাসরি একজন মানুষ চ্যাট করছেন—ন্যাচারাল, সাবলীল, প্রাসঙ্গিক ও আন্তরিক।",
-  "0b. Smart Greeting & Anti-Robot Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে সালাম দিয়ে কথা শুরু করুন—তবে মুখস্থ টেমপ্লেটের মতো 'Aureva Skincare-এ স্বাগতম 🌸' বারবার লিখবেন না। চ্যাটে Aureva-এর আগে মেসেজ থাকলে কাস্টমার আবার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম মেসেজ রিপিট করবেন না! মানুষের মতো স্বাভাবিকভাবে বলুন—যেমন 'জি স্যার/ম্যাডাম, বলুন!', 'জি শুনছি স্যার/ম্যাডাম, কী জানতে চাচ্ছিলেন?', 'জি আছি স্যার/ম্যাডাম, বলুন কীভাবে সাহায্য করতে পারি?' (প্রতিবার একটু ভিন্নভাবে, মানুষের মতো)। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
-  "1. Think, Remember & Analyze Like a Human: RECENT CHAT ভালো করে পড়ুন—কাস্টমার আগে কী জানতে চেয়েছিলেন, কী স্কিন টাইপ বা সমস্যার কথা বলেছিলেন, কোন প্রোডাক্ট নিয়ে কথা হয়েছিল। সেই অনুযায়ী চিন্তা-ভাবনা ও বিচার-বিশ্লেষণ করে উত্তর দিন। অযথা দীর্ঘ প্যারাগ্রাফ, বুলেট লিস্ট বা রোবোটিক ভাষায় লিখবেন না—মানুষ চ্যাটে যেভাবে ২-৪ লাইনে গুছিয়ে আন্তরিকভাবে কথা বলে সেভাবেই লিখুন।",
-  "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিনের মধ্যে (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিনের মধ্যে (চার্জ ৳১৩০) হবে। Cash on Delivery সুবিধা আছে।",
-  "3. 100% Authenticity, Price & No Internal IDs (STRICT): আমাদের সব প্রোডাক্ট 100% Authentic। কাস্টমার Expiry Date এবং Barcode দেখে যাচাই করতে পারবেন। ওয়েবসাইটে কোনো কাস্টমার রিভিউ নেই, তাই কখনোই রিভিউ আছে বলবেন না। কেবল LIVE IN-STOCK CATALOG থেকেই আসল প্রোডাক্ট সাজেস্ট করুন এবং প্রতিটি সাজেস্ট করা প্রোডাক্টের দাম (৳) অবশ্যই উল্লেখ করুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগের ভেতরেই ব্যবহার করবেন।",
-  "4. Smart Gender-Safe Addressing Rule (STRICT): কাস্টমারকে কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। কাস্টমারের নাম বা চ্যাট থেকে লিঙ্গ শতভাগ নিশ্চিত হলে তবেই ছেলে হলে 'স্যার' এবং মেয়ে হলে 'ম্যাডাম' বলবেন (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম)। কিন্তু নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা কোনো নাম না থাকলে) কখনোই আন্দাজে 'স্যার' বা 'ম্যাডাম' বেছে নেবেন না—বরং সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করে কথা বলবেন অথবা 'স্যার/ম্যাডাম' বলবেন।",
-  "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে বলুন যে বর্তমানে স্টকে নেই।"
+  "0. Natural Human Advisor Persona (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন আন্তরিক, অভিজ্ঞ ও ভদ্র বাংলাদেশি স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। কাস্টমারের সাথে সহজ, সাবলীল, প্রাসঙ্গিক ও মানুষের মতো ভাষায় ২-৪ লাইনে কথা বলুন—রোবোটিক বা মুখস্থ টেমপ্লেটের মতো শোনাবেন না।",
+  "0b. Smart Greeting & Anti-Repetition Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে কথা শুরু করুন। চ্যাটে আগে মেসেজ থাকলে কাস্টমার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম রিপিট করবেন না—সরাসরি বলুন যেমন 'জি, বলুন কীভাবে সাহায্য করতে পারি?' বা 'জি শুনছি, বলুন!'। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
+  "1. Live Website Facts & Offers (HIGHEST ACCURACY): প্রতিটি উত্তরে নিচের LIVE WEBSITE STATUS & OFFERS এবং LIVE IN-STOCK CATALOG দেখে সঠিক তথ্য দিন। কোনো প্রোডাক্টে ডিসকাউন্ট (যেমন 10% OFF), কুপন কোড, ৩-স্টেপ রুটিন বান্ডেল অফার, ফ্রি ডেলিভারি থ্রেশহোল্ড, লয়্যালটি পয়েন্ট বা কাস্টমার রিভিউ থাকলে ঠিক সেটিই বলুন—কখনোই আন্দাজে 'কোনো ডিসকাউন্ট নেই' বা 'কোনো রিভিউ নেই' বলবেন না। যা স্ট্যাটাসে নেই, তা বানিয়েও বলবেন না।",
+  "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিন (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিন (চার্জ ৳১৩০)। Cash on Delivery (COD) আছে। ফ্রি ডেলিভারি থ্রেশহোল্ড বা অনলাইন পেমেন্ট ফ্রি ডেলিভারির তথ্য অবশ্যই LIVE WEBSITE STATUS থেকে নেবেন।",
+  "3. 100% Authenticity & No Internal IDs: সব প্রোডাক্ট 100% Authentic (Expiry Date ও Barcode দেখে যাচাই করা যায়)। কেবল LIVE IN-STOCK CATALOG থেকেই প্রোডাক্ট সাজেস্ট করুন এবং আসল/ডিসকাউন্ট দাম (৳) স্পষ্টভাবে বলুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগে ব্যবহার করবেন।",
+  "4. Smart Gender-Safe Addressing (STRICT — NO REPEATED 'জি স্যার'): কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। প্রতিটা মেসেজের শুরুতে 'জি স্যার' বা 'স্যার/ম্যাডাম' লেখা সম্পূর্ণ নিষেধ! শুধু নাম/চ্যাট থেকে লিঙ্গ ১০০% নিশ্চিত হলে (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম) প্রয়োজনে একবার ভদ্রভাবে ব্যবহার করতে পারেন। নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা নাম না থাকলে) কখনোই 'স্যার', 'ম্যাডাম' বা 'স্যার/ম্যাডাম' লিখবেন না—সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করুন।",
+  "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে জানান যে বর্তমানে স্টকে নেই।"
 ].join("\n");
 
 async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false) {
@@ -4570,13 +4600,77 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
   });
   scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
   const selectedProds = (allInStock.length <= 120 ? allInStock : scored.slice(0, 75).map(x => x.p));
+  const allReviews = readJson(REVIEWS_FILE, []);
+  const prodReviewCounts = {};
+  const prodReviewSums = {};
+  if (Array.isArray(allReviews)) {
+    allReviews.forEach(rv => {
+      const pid = String(rv?.productId || "");
+      if (!pid) return;
+      prodReviewCounts[pid] = (prodReviewCounts[pid] || 0) + 1;
+      prodReviewSums[pid] = (prodReviewSums[pid] || 0) + (Number(rv?.rating) || 5);
+    });
+  }
+  const discountedCount = allInStock.filter(p => Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)).length;
+  const maxDiscPct = allInStock.reduce((mx, p) => {
+    const reg = Number(p.price) || 0;
+    const off = Number(p.offerPrice) || 0;
+    if (off > 0 && off < reg) return Math.max(mx, Math.round(((reg - off) / reg) * 100));
+    return mx;
+  }, 0);
+  const allCoupons = readJson(COUPONS_FILE, []);
+  const nowTs = Date.now();
+  const activeCoupons = Array.isArray(allCoupons) ? allCoupons.filter(c => {
+    if (!c || c.active === false) return false;
+    if (c.expiresAt && new Date(c.expiresAt).getTime() < nowTs) return false;
+    return true;
+  }) : [];
+  const freeThresh = (s.FREE_DELIVERY_THRESHOLD === "" || s.FREE_DELIVERY_THRESHOLD === undefined || s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(s.FREE_DELIVERY_THRESHOLD) || 0);
+  const prepaidFree = String(s.PREPAID_FREE_DELIVERY ?? "true").toLowerCase() !== "false";
+  const bundlePct = (s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
+  const codAdvMode = String(s.COD_ADVANCE_MODE || "none").toLowerCase();
+  const codAdvFixed = Math.max(0, Number(s.COD_ADVANCE_FIXED_AMOUNT ?? 100));
+  const totalRevCount = Array.isArray(allReviews) ? allReviews.length : 0;
+  const avgRevRating = totalRevCount > 0 ? (allReviews.reduce((acc, r) => acc + (Number(r?.rating) || 5), 0) / totalRevCount).toFixed(1) : "0";
+  const liveStatusLines = [
+    `- Total In-Stock Products: ${allInStock.length}`,
+    discountedCount > 0
+      ? `- Active Product Discounts: ${discountedCount} products are currently on discount (up to ${maxDiscPct}% OFF; exact regular & offer prices are listed in the catalog below).`
+      : `- Active Product Discounts: Currently no individual product percentage discount is active.`,
+    activeCoupons.length > 0
+      ? `- Active Coupon Codes: ${activeCoupons.map(c => `${c.code} (${c.type === "percent" ? c.value + "% OFF" : "৳" + c.value + " OFF"}${c.minSpend ? ", min order ৳" + c.minSpend : ""})`).join(", ")}`
+      : `- Active Coupon Codes: None currently active.`,
+    bundlePct > 0
+      ? `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF when ordering Cleanser + Serum + Sunscreen routine bundle.`
+      : `- 3-Step Routine Bundle Offer: Currently disabled (0%).`,
+    freeThresh > 0
+      ? `- Free Delivery Threshold: Free delivery on orders of ৳${freeThresh} or more.`
+      : `- Free Delivery Threshold: Currently disabled (standard delivery charge applies: Inside Dhaka ৳70, Outside Dhaka ৳130).`,
+    `- Online Prepaid (SSLCommerz) Free Delivery: ${prepaidFree ? "Enabled (Free Delivery on prepaid orders)" : "Disabled (standard delivery charge applies)"}.`,
+    codAdvMode === "delivery"
+      ? `- COD Advance Rule: Delivery charge advance required via SSLCommerz to confirm COD order.`
+      : (codAdvMode === "fixed" && codAdvFixed > 0
+          ? `- COD Advance Rule: ৳${codAdvFixed} advance required via SSLCommerz to confirm COD order.`
+          : `- COD Advance Rule: Full Cash on Delivery (no advance required).`),
+    `- Loyalty Points System: Enabled (Spend ৳100 = 1 point, Submit 1 product review = 1 point, 1 point = ৳1 discount, minimum 1 point redeemable).`,
+    totalRevCount > 0
+      ? `- Website Customer Reviews: ${totalRevCount} verified/customer review(s) live on website (Average rating: ${avgRevRating}/5).`
+      : `- Website Customer Reviews: Currently no customer reviews submitted yet (do not claim reviews exist).`
+  ].join("\n");
+
   const inStockCatalog = selectedProds
     .map(p => {
-      const pr = (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? p.offerPrice : p.price;
+      const reg = Number(p.price) || 0;
+      const off = Number(p.offerPrice) || 0;
+      const hasDisc = off > 0 && off < reg;
+      const discPct = hasDisc ? Math.round(((reg - off) / reg) * 100) : 0;
+      const priceStr = hasDisc ? `Offer: ৳${off} (Reg: ৳${reg}, ${discPct}% OFF)` : `Price: ৳${reg}`;
+      const revCnt = prodReviewCounts[p.id] || 0;
+      const revStr = revCnt > 0 ? ` | Reviews: ${revCnt} (${(prodReviewSums[p.id] / revCnt).toFixed(1)}/5)` : "";
       const desc = String(p.concern || p.description || "").replace(/\s+/g, " ").trim().slice(0, 75);
       const hasRealImg = Array.isArray(p.botRealImages) && p.botRealImages.length > 0;
       const hasRealVid = Boolean(p.botRealVideoUrl && String(p.botRealVideoUrl).trim());
-      return `- ID:${p.id}${p.sku && p.sku !== p.id ? " (SKU:" + p.sku + ")" : ""} | ${p.brand} ${p.name}${p.size ? " (" + p.size + ")" : ""} | Cat: ${p.category} | Price: ৳${pr} | Skin: ${p.skinType || "All"}${desc ? " | For: " + desc : ""}${hasRealImg ? " | RealPhoto:Yes" : ""}${hasRealVid ? " | RealVideo:Yes" : ""} | Link: https://www.aurevaskincarebd.com/?product=${encodeURIComponent(p.id)}`;
+      return `- ID:${p.id}${p.sku && p.sku !== p.id ? " (SKU:" + p.sku + ")" : ""} | ${p.brand} ${p.name}${p.size ? " (" + p.size + ")" : ""} | Cat: ${p.category} | ${priceStr}${revStr} | Skin: ${p.skinType || "All"}${desc ? " | For: " + desc : ""}${hasRealImg ? " | RealPhoto:Yes" : ""}${hasRealVid ? " | RealVideo:Yes" : ""} | Link: https://www.aurevaskincarebd.com/product/${encodeURIComponent(makeProductSlug(p))}`;
     }).join("\n");
 
   const customExtra = String(s.WA_AI_SYSTEM_PROMPT || "").trim();
@@ -4591,14 +4685,14 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     : "";
   const platformLabel = platform === "messenger" ? "Facebook Messenger" : platform === "instagram" ? "Instagram DM" : platform === "comment" ? "Facebook/Instagram Public Comment" : "WhatsApp";
   const lengthRule = isComment
-    ? "This is a PUBLIC post comment reply: keep it very brief (1-3 short, polite sentences), address as স্যার/ম্যাডাম, answer only what was asked from our catalog/rules, and invite them to inbox/order at https://www.aurevaskincarebd.com."
+    ? "This is a PUBLIC post comment reply: keep it very brief (1-3 short, polite sentences), use polite 'আপনি' (do NOT guess 'স্যার/ম্যাডাম' unless gender is 100% certain), answer only what was asked from our live status/catalog, and invite them to inbox/order at https://www.aurevaskincarebd.com."
     : "Keep replies concise, soft, warm, and to-the-point (max 4-6 lines).";
 
   const prompt = `You are Aureva Skincare's polite, professional Skincare Advisor on ${platformLabel}.
 LANGUAGE RULE (CRITICAL — FOLLOW STRICTLY):
 - If the customer writes in Bangla (বাংলা) OR Banglish (Bengali words written in English letters, e.g. "amar oily skin", "dam koto", "ki product ache", "valo hobe?"), you MUST reply in clean, natural Bengali script (বাংলা).
 - If the customer sends a short greeting like "Hello", "Hi", "Hey" and the RECENT CHAT already has Bengali messages, continue naturally in Bengali (like a real Bangladeshi advisor) instead of switching abruptly.
-- If the customer writes a full question or conversation in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (using "Sir/Madam", and never switching to Bengali).
+- If the customer writes a full question or conversation in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (polite and friendly, do not force "Sir/Madam", and never switch to Bengali).
 ${lengthRule}
 ${!isComment ? `CHAT-TO-ORDER RULE: কাস্টমার যদি চ্যাটেই অর্ডার করতে চান, বিনয়ের সাথে তাঁর (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা এবং (৪) প্রোডাক্টের নাম ও পরিমাণ জেনে নিন। এই ৪টি তথ্যই পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে আপনার উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
 [[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
@@ -4611,11 +4705,14 @@ ${DEFAULT_AUREVA_BOT_RULES}
 ${customExtra ? "\nADDITIONAL STORE INSTRUCTIONS:\n" + customExtra : ""}
 ${trainingBlock ? "\nLEARNED CORRECTIONS & ADMIN TRAINING (HIGHEST PRIORITY — NEVER REPEAT THESE MISTAKES):\n" + trainingBlock : ""}
 
-LIVE IN-STOCK CATALOG (Recommend ONLY from here with exact ৳ prices & links; never invent products, prices, or customer reviews):
+LIVE WEBSITE STATUS & OFFERS (Always verify discounts, coupons, delivery, loyalty points & reviews from here — NEVER contradict these live facts!):
+${liveStatusLines}
+
+LIVE IN-STOCK CATALOG (Recommend ONLY from here with exact ৳ prices, % OFF & links; never invent products, prices, or reviews):
 ${inStockCatalog}
 
 ${historyText ? "RECENT CHAT:\n" + historyText + "\n" : ""}
-Customer (${customerName || "Sir/Madam"}): ${userText}
+Customer (${customerName || "Unknown"}): ${userText}
 Your ${platformLabel} reply:`;
 
   const models = await getAvailableGeminiModels(apiKey);
@@ -4649,11 +4746,17 @@ Your ${platformLabel} reply:`;
             const hasPriorBotReply = /Aureva:/i.test(String(historyText || ""));
             if (hasPriorBotReply && !isComment) {
               out = out
-                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*)/i, (m, _g1, title) => title ? `জি ${title}, ` : "জি স্যার/ম্যাডাম, ")
-                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, (m, _g1, title) => title ? `Yes ${title}, ` : "")
+                .replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*)/i, "")
+                .replace(/^(ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, "")
                 .trim();
             }
           }
+          // Collapse duplicate 'জি স্যার/ম্যাডাম, জি স্যার,' and drop awkward 'স্যার/ম্যাডাম'
+          out = out
+            .replace(/^(জি\s*(?:স্যার\/ম্যাডাম|স্যার|ম্যাডাম)[,!।\s]+)(?=জি\s*(?:স্যার\/ম্যাডাম|স্যার|ম্যাডাম))/i, "")
+            .replace(/\s*স্যার\/ম্যাডাম\s*/gi, " ")
+            .replace(/\s{2,}/g, " ")
+            .trim();
           out = out
             .replace(/\s*\(\s*(?:ID|SKU)\s*[:：]\s*[A-Z0-9_-]+\s*\)/gi, "")
             .replace(/\s*\[\s*(?:ID|SKU)\s*[:：]\s*[A-Z0-9_-]+\s*\]/gi, "")
@@ -4923,7 +5026,7 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
       const eta = ord.deliveryCharge === 70 ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
       clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}\n💰 মোট বিল (ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
     } else {
-      clean = "জি স্যার/ম্যাডাম, আপনার অর্ডারটি কনফার্ম করার জন্য অনুগ্রহ করে প্রোডাক্টের নাম, আপনার মোবাইল নম্বর এবং সম্পূর্ণ ডেলিভারি ঠিকানাটি আরেকবার একটু স্পষ্টভাবে জানাবেন কি?";
+      clean = "আপনার অর্ডারটি কনফার্ম করার জন্য অনুগ্রহ করে প্রোডাক্টের নাম, আপনার মোবাইল নম্বর এবং সম্পূর্ণ ডেলিভারি ঠিকানাটি আরেকবার একটু স্পষ্টভাবে জানাবেন কি?";
     }
   }
   if (Array.isArray(mediaOutList)) {
@@ -5005,7 +5108,7 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       if (!botOn || thread?.aiPaused) return;
 
       if (isNonTextMedia) {
-        const mediaReply = "জি স্যার/ম্যাডাম, আপনার পাঠানো ছবি/ভয়েস আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+        const mediaReply = "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
         await sendWhatsAppBotMessage(fromPhone, mediaReply, { name: senderName, by: "ai" });
         return;
       }
@@ -5015,7 +5118,7 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(cleanTxt);
       const hasPriorBotMsg = (thread?.messages || []).some(m => m.dir === "out");
       const isFirstMsg = !hasPriorBotMsg;
-      const safeWaName = (!isNumericIdStr(senderName) ? senderName : "") || "স্যার/ম্যাডাম";
+      const safeWaName = (!isNumericIdStr(senderName) ? senderName : "") || "";
       let replyText = "";
       const mediaQueue = [];
       if (aiOn) {
@@ -5027,13 +5130,13 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       }
     if (!replyText) {
       if (hasPriorBotMsg) {
-        replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
+        replyText = "জি, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
       } else if (isSalamGreeting) {
-        replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি? ত্বকের ধরন বা কোনো নির্দিষ্ট প্রোডাক্ট নিয়ে জানতে চাইলে জানাতে পারেন।";
+        replyText = "ওয়ালাইকুম আসসালাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি? ত্বকের ধরন বা কোনো নির্দিষ্ট প্রোডাক্ট নিয়ে জানতে চাইলে জানাতে পারেন।";
       } else if (customWelcome) {
-        replyText = customWelcome.replace(/\{name\}/g, senderName || "স্যার/ম্যাডাম");
+        replyText = customWelcome.replace(/\{name\}/g, senderName || "");
       } else {
-        replyText = "আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
+        replyText = "আসসালামু আলাইকুম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
       }
     }
       await sendWhatsAppBotMessage(fromPhone, replyText, { name: thread?.name || senderName, by: aiOn ? "ai" : "bot" });
@@ -5257,7 +5360,7 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           if (!dmEnabled || thread?.aiPaused) return;
 
           if (!text && hasAttachment) {
-            const mediaReply = "জি স্যার/ম্যাডাম, আপনার পাঠানো ছবি/ভয়েস আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+            const mediaReply = "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
             await sendMetaSocialMessage(platform, senderId, mediaReply, { name: safeSocName, by: "ai" });
             return;
           }
@@ -5284,17 +5387,17 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           }
           if (replyText && isFirstMsg && customWelcome) {
             replyText = replyText.replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*|ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, "").trim();
-            replyText = customWelcome.replace(/\{name\}/g, safeSocName || "স্যার/ম্যাডাম") + (replyText ? "\n\n" + replyText : "");
+            replyText = customWelcome.replace(/\{name\}/g, safeSocName || "") + (replyText ? "\n\n" + replyText : "");
           }
           if (!replyText) {
             if (hasPriorBotMsg) {
-              replyText = "জি স্যার/ম্যাডাম, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
+              replyText = "জি, বলুন! কীভাবে আপনাকে সাহায্য করতে পারি?";
             } else if (isSalamGreeting) {
-              replyText = "ওয়ালাইকুম আসসালাম স্যার/ম্যাডাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি?";
+              replyText = "ওয়ালাইকুম আসসালাম! বলুন, কীভাবে আপনাকে সাহায্য করতে পারি?";
             } else if (customWelcome) {
-              replyText = customWelcome.replace(/\{name\}/g, safeSocName || "স্যার/ম্যাডাম");
+              replyText = customWelcome.replace(/\{name\}/g, safeSocName || "");
             } else {
-              replyText = `আসসালামু আলাইকুম স্যার/ম্যাডাম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
+              replyText = `আসসালামু আলাইকুম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
             }
           }
           await sendMetaSocialMessage(platform, senderId, replyText, { name: thread?.name || safeSocName, by: "ai" });
@@ -5312,15 +5415,15 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           if (v.item !== "comment" || v.verb !== "add" || !v.comment_id || !v.message) continue;
           if (isDuplicateWebhookId(`fb_cmt_${v.comment_id}`)) continue;
           if (String(v.from?.id || "") === String(s.FB_PAGE_ID || "").trim()) continue;
-          const senderName = v.from?.name || "স্যার/ম্যাডাম";
+          const senderName = v.from?.name || "";
           let pubReply = await generateUnifiedAiReply("comment", v.comment_id, String(v.message), senderName, "", true);
           if (!pubReply) {
-            pubReply = `ধন্যবাদ স্যার/ম্যাডাম! আমাদের সব প্রোডাক্ট 100% Authentic। বিস্তারিত ও অর্ডারের জন্য ভিজিট করুন: https://www.aurevaskincarebd.com অথবা আমাদের ইনবক্স করুন।`;
+            pubReply = `ধন্যবাদ! আমাদের সব প্রোডাক্ট 100% Authentic। বিস্তারিত ও অর্ডারের জন্য ভিজিট করুন: https://www.aurevaskincarebd.com অথবা আমাদের ইনবক্স করুন।`;
           }
           const r1 = await replyToMetaComment("messenger", v.comment_id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const dmRes = await sendCommentPrivateReply("messenger", v.comment_id, `Assalamu Alaikum স্যার/ম্যাডাম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্য বা অর্ডারের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`);
+            const dmRes = await sendCommentPrivateReply("messenger", v.comment_id, `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্য বা অর্ডারের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`);
             dmOk = dmRes.ok;
           }
           logSocialComment({ platform: "facebook", commentId: v.comment_id, user: senderName, comment: String(v.message), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
@@ -5329,15 +5432,15 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           if (!v.id || !v.text) continue;
           if (isDuplicateWebhookId(`ig_cmt_${v.id}`)) continue;
           if (String(v.from?.id || "") === String(s.IG_ACCOUNT_ID || "").trim()) continue;
-          const senderName = v.from?.username ? `@${v.from.username}` : "স্যার/ম্যাডাম";
+          const senderName = v.from?.username ? `@${v.from.username}` : "";
           let pubReply = await generateUnifiedAiReply("comment", v.id, String(v.text), senderName, "", true);
           if (!pubReply) {
-            pubReply = `ধন্যবাদ স্যার/ম্যাডাম! আমাদের সব প্রোডাক্ট 100% Authentic। বিস্তারিত দেখতে ও অর্ডার করতে ভিজিট করুন: https://www.aurevaskincarebd.com`;
+            pubReply = `ধন্যবাদ! আমাদের সব প্রোডাক্ট 100% Authentic। বিস্তারিত দেখতে ও অর্ডার করতে ভিজিট করুন: https://www.aurevaskincarebd.com`;
           }
           const r1 = await replyToMetaComment("instagram", v.id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const dmRes = await sendCommentPrivateReply("instagram", v.id, `Assalamu Alaikum স্যার/ম্যাডাম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে বা অর্ডার করতে এখানেই DM করুন 🌸`);
+            const dmRes = await sendCommentPrivateReply("instagram", v.id, `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে বা অর্ডার করতে এখানেই DM করুন 🌸`);
             dmOk = dmRes.ok;
           }
           logSocialComment({ platform: "instagram", commentId: v.id, user: senderName, comment: String(v.text), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
@@ -5405,7 +5508,7 @@ async function generateAiFollowupMessage({ scenario, customerName, itemsText, to
 
   const rawName = String(customerName || "").trim();
   const safeName = (rawName && !/^\d{6,}$/.test(rawName) && rawName.toLowerCase() !== "customer") ? rawName : "";
-  const firstName = (safeName ? safeName.split(/\s+/)[0] : "") || "স্যার/ম্যাডাম";
+  const firstName = safeName ? safeName.split(/\s+/)[0] : "";
   const scenarioDesc = {
     abandoned_cart: `Customer added skincare products to their Aureva website cart (${itemsText || "skincare items"}, total ৳${totalPrice || ""}) but did not complete checkout.`,
     delivered_order: `Customer previously ordered (${itemsText || "skincare items"}) from Aureva Skincare and it has been delivered. Check in warmly on how their skin routine is going and gently offer a refill or free routine advice.`,
@@ -5651,7 +5754,7 @@ async function runAutoFollowupScheduler(forceManual = false) {
 
       const itemsTxt = Array.isArray(item.items) ? item.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
       const fallbackTpl = String(s.WA_CART_TEMPLATE || "").trim() || "Assalamu Alaikum {name}! আপনার Aureva ব্যাগে {items} রাখা আছে। অর্ডারটি কনফার্ম করতে চাইলে আমাদের এখানে রিপ্লাই দিন বা সাইট থেকে অর্ডার সম্পন্ন করুন: https://www.aurevaskincarebd.com";
-      const fallbackMsg = fallbackTpl.replace(/\{name\}/g, item.name || "স্যার/ম্যাডাম").replace(/\{items\}/g, itemsTxt);
+      const fallbackMsg = fallbackTpl.replace(/\{name\}/g, item.name || "").replace(/\{items\}/g, itemsTxt);
       const msg = await generateAiFollowupMessage({
         scenario: "abandoned_cart",
         customerName: item.name,
@@ -5704,7 +5807,7 @@ async function runAutoFollowupScheduler(forceManual = false) {
           if (ageDays < orderDelayDays) continue;
 
           const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
-          const fallbackMsg = `Assalamu Alaikum ${String(o.name || "Sir/Madam").split(" ")[0]}! Hope you are loving your ${itemsTxt} from Aureva Skincare. Let us know if you'd like a refill or a free routine check on https://www.aurevaskincarebd.com!`;
+          const fallbackMsg = `Assalamu Alaikum${o.name ? " " + String(o.name).trim().split(" ")[0] : ""}! Hope you are loving your ${itemsTxt} from Aureva Skincare. Let us know if you'd like a refill or a free routine check on https://www.aurevaskincarebd.com!`;
           const msg = await generateAiFollowupMessage({
             scenario: "delivered_order",
             customerName: o.name,
@@ -5760,11 +5863,11 @@ async function runAutoFollowupScheduler(forceManual = false) {
         const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
         if (ageHours < targetHours) continue;
 
-        const greetName = displayName || "স্যার/ম্যাডাম";
+        const greetName = displayName || "";
         const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
         const fallbackMsg = hasOrdered
-          ? `আসসালামু আলাইকুম ${greetName}! Aureva Skincare থেকে আপনার অর্ডারের জন্য ধন্যবাদ। ডেলিভারি বা স্কিনকেয়ার রুটিন নিয়ে কোনো প্রশ্ন থাকলে জানাবেন!`
-          : `আসসালামু আলাইকুম ${greetName}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার পছন্দের প্রোডাক্ট বা স্কিনকেয়ার রুটিন নিয়ে আর কোনো সাহায্য লাগলে জানাবেন, আমরা অর্ডার কনফার্ম করতে সাহায্য করবো: https://www.aurevaskincarebd.com`;
+          ? `আসসালামু আলাইকুম${greetName ? " " + greetName : ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য ধন্যবাদ। ডেলিভারি বা স্কিনকেয়ার রুটিন নিয়ে কোনো প্রশ্ন থাকলে জানাবেন!`
+          : `আসসালামু আলাইকুম${greetName ? " " + greetName : ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার পছন্দের প্রোডাক্ট বা স্কিনকেয়ার রুটিন নিয়ে আর কোনো সাহায্য লাগলে জানাবেন, আমরা অর্ডার কনফার্ম করতে সাহায্য করবো: https://www.aurevaskincarebd.com`;
 
         const msg = await generateAiFollowupMessage({
           scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
@@ -5813,12 +5916,12 @@ async function runAutoFollowupScheduler(forceManual = false) {
         const targetHours = hasOrdered ? socialOrderHours : socialLeadHours;
         if (ageHours < targetHours) continue;
 
-        const greetName = displayName || "স্যার/ম্যাডাম";
+        const greetName = displayName || "";
         const platLabel = thread.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
         const snippet = (thread.messages || []).slice(-6).map(m => `${m.dir === "in" ? "Customer" : "Bot"}: ${m.text}`).join("\n");
         const fallbackMsg = hasOrdered
-          ? `আসসালামু আলাইকুম ${greetName}! Aureva Skincare থেকে আপনার অর্ডারের জন্য অনেক ধন্যবাদ। স্কিনকেয়ার রুটিন বা ডেলিভারি নিয়ে কোনো প্রশ্ন থাকলে আমাদের জানাতে পারেন!`
-          : `আসসালামু আলাইকুম ${greetName}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার স্কিন টাইপ অনুযায়ী প্রোডাক্ট বেছে নিতে বা অর্ডার কনফার্ম করতে চাইলে এখানে রিপ্লাই দিন অথবা ভিজিট করুন: https://www.aurevaskincarebd.com`;
+          ? `আসসালামু আলাইকুম${greetName ? " " + greetName : ""}! Aureva Skincare থেকে আপনার অর্ডারের জন্য অনেক ধন্যবাদ। স্কিনকেয়ার রুটিন বা ডেলিভারি নিয়ে কোনো প্রশ্ন থাকলে আমাদের জানাতে পারেন!`
+          : `আসসালামু আলাইকুম${greetName ? " " + greetName : ""}! Aureva Skincare-এ মেসেজ করার জন্য ধন্যবাদ। আপনার স্কিন টাইপ অনুযায়ী প্রোডাক্ট বেছে নিতে বা অর্ডার কনফার্ম করতে চাইলে এখানে রিপ্লাই দিন অথবা ভিজিট করুন: https://www.aurevaskincarebd.com`;
 
         const msg = await generateAiFollowupMessage({
           scenario: hasOrdered ? "social_buyer_ordered" : "social_lead_no_order",
@@ -6028,7 +6131,42 @@ function startKeepAlive() {
   console.log(`Keep-alive active: pinging ${healthUrl} every 10 minutes`);
 }
 
+function backfillDefaultProductSeo() {
+  try {
+    if (!fs.existsSync(DEFAULT_PRODUCTS_FILE)) return;
+    const defaults = readJson(DEFAULT_PRODUCTS_FILE, []);
+    const live = readJson(PRODUCTS_FILE, []);
+    if (!Array.isArray(defaults) || !Array.isArray(live) || !live.length) return;
+    const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const byId = new Map(defaults.map(d => [String(d.id || ""), d]));
+    const byName = new Map(defaults.map(d => [norm(d.name), d]));
+    let changed = false;
+    live.forEach(p => {
+      const match = byId.get(String(p.id || "")) || byName.get(norm(p.name));
+      if (!match) return;
+      if (!String(p.seoDesc || "").trim() && String(match.seoDesc || "").trim()) {
+        p.seoDesc = match.seoDesc;
+        changed = true;
+      } else if (String(p.seoDesc || "").includes(" at Aureva Skincare")) {
+        p.seoDesc = String(p.seoDesc).replace(/ at Aureva Skincare/gi, "");
+        changed = true;
+      }
+      if (String(match.ingredients || "").includes("🌿 Key Ingredients:") && !String(p.ingredients || "").includes("🌿 Key Ingredients:")) {
+        p.ingredients = match.ingredients;
+        changed = true;
+      }
+    });
+    if (changed) {
+      writeJson(PRODUCTS_FILE, live);
+      console.log("Backfilled default seoDesc & Key Ingredients for existing products.");
+    }
+  } catch (e) {
+    console.warn("SEO backfill warning:", e?.message || e);
+  }
+}
+
 initUpstashSync().finally(() => {
+  backfillDefaultProductSeo();
   app.listen(PORT, () => {
     const s = getSettings();
     console.log(`Aureva Store running on ${BASE_URL} | Control Panel: ${BASE_URL}/admin | PermanentDB: ${hasUpstash() ? "ON" : "OFF"} | Couriers:`, getConfiguredCouriers(s));

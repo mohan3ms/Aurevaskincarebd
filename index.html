@@ -2097,10 +2097,22 @@
       if (!skipHistory) {
         const u = new URL(window.location.href);
         u.searchParams.delete("product");
-        window.history.pushState({}, "", u.pathname + u.search + u.hash);
+        const nextPath = u.pathname.startsWith("/product/") ? "/" : u.pathname;
+        window.history.pushState({}, "", nextPath + u.search + u.hash);
       }
       document.getElementById("shop")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+
+    function makeProductSlug(p) {
+      const base = `${p?.brand || ""} ${p?.name || ""} ${p?.size || ""}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 70);
+      const pid = String(p?.id || "").trim();
+      return base ? `${base}-${pid}` : pid;
+    }
+    window.makeProductSlug = makeProductSlug;
 
     window.openProductPage = openProductPage;
     function openProductPage(id, skipHistory) {
@@ -2286,9 +2298,8 @@
       const pdEl = document.getElementById("productDetailPage");
       pdEl.classList.remove("hidden");
       if (!skipHistory) {
-        const u = new URL(window.location.href);
-        u.searchParams.set("product", p.id);
-        window.history.pushState({ productId: p.id }, "", u.pathname + u.search);
+        const slug = makeProductSlug(p);
+        window.history.pushState({ productId: p.id }, "", "/product/" + encodeURIComponent(slug));
       }
       if (window.lucide) lucide.createIcons();
       pdEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3014,7 +3025,8 @@
             closeProductPage(true);
             const u = new URL(window.location.href);
             u.searchParams.delete("product");
-            window.history.replaceState({}, "", u.pathname + u.search + a.getAttribute("href"));
+            const nextPath = u.pathname.startsWith("/product/") ? "/" : u.pathname;
+            window.history.replaceState({}, "", nextPath + u.search + a.getAttribute("href"));
           }
         });
       });
@@ -3053,6 +3065,12 @@
         if (rel) openProductPage(rel.dataset.id);
       });
       window.addEventListener("popstate", () => {
+        const m = window.location.pathname.match(/^\/product\/([^/]+)\/?$/i);
+        if (m) {
+          const slug = decodeURIComponent(m[1]).toLowerCase();
+          const match = PRODUCTS.find(x => String(x.id || "").toLowerCase() === slug || slug.endsWith("-" + String(x.id || "").toLowerCase()));
+          if (match) { openProductPage(match.id, true); return; }
+        }
         const pid = new URLSearchParams(window.location.search).get("product");
         if (pid) openProductPage(pid, true);
         else closeProductPage(true);

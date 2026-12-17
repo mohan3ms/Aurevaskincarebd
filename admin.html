@@ -345,6 +345,7 @@
 <div id="aiAutofillStatus" class="hidden sm:col-span-3 text-xs font-medium px-2"></div>
             <div id="aiRoutineSuggestion" class="hidden sm:col-span-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2"></div>
             <textarea name="desc" rows="2" placeholder="Short description..." class="sm:col-span-3 px-3 py-2 rounded-xl border border-[#DFD5C3]"></textarea>
+            <textarea name="seoDesc" rows="2" placeholder="SEO Description (English/Bangla — website-এ দেখাবে না, শুধু Google SEO ও Facebook share-এর জন্য)" class="sm:col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40"></textarea>
             <textarea name="ingredients" rows="2" placeholder="Key Ingredients (e.g. Niacinamide 10%, TXA 4%, Centella...)" class="sm:col-span-3 px-3 py-2 rounded-xl border border-[#DFD5C3]"></textarea>
             <textarea name="howToUse" rows="2" placeholder="Use Case / How to Use (ব্যবহারের নিয়ম...)" class="sm:col-span-3 px-3 py-2 rounded-xl border border-[#DFD5C3]"></textarea>
             <input name="skinType" type="text" placeholder="Suitable Skin Type (e.g. Oily, Acne-prone, Sensitive)" class="sm:col-span-3 px-3 py-2 rounded-xl border border-[#DFD5C3]" />
@@ -2628,6 +2629,11 @@
           <textarea name="desc" rows="2" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]"></textarea>
         </div>
         <div class="sm:col-span-2">
+          <label class="block text-emerald-800 font-semibold mb-1">SEO Description (English/Bangla — শুধু Page SEO, ওয়েবসাইটে দেখাবে না)</label>
+          <textarea name="seoDesc" rows="2" placeholder="e.g. Buy original COSRX Snail Mucin Essence in Bangladesh at Aureva Skincare..." class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40"></textarea>
+          <p class="text-[10px] text-[#645E56] mt-0.5">এটি কাস্টমারের পেজে শো করবে না; শুধু Google Search meta description, JSON-LD ও social share preview-তে কাজ করবে।</p>
+        </div>
+        <div class="sm:col-span-2">
           <label class="block font-semibold text-[#1F1D1A] mb-1">Key Ingredients (মূল উপাদান)</label>
           <textarea name="ingredients" rows="2" placeholder="Enter key ingredients..." class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]"></textarea>
         </div>
@@ -4880,6 +4886,7 @@ ${typed}`)
       if (f.elements.namedItem("expiryDate")) f.elements.namedItem("expiryDate").value = prod.expiryDate || "";
       if (f.elements.namedItem("routineSkin")) f.elements.namedItem("routineSkin").value = prod.routineSkin || "";
       if (f.elements.namedItem("routineConcern")) f.elements.namedItem("routineConcern").value = prod.routineConcern || "";
+      if (f.elements.namedItem("seoDesc")) f.elements.namedItem("seoDesc").value = prod.seoDesc || "";
       if (f.elements.namedItem("routineStep")) f.elements.namedItem("routineStep").value = prod.routineStep ? String(prod.routineStep) : "";
       const epVarBox = document.getElementById("epExistingVariants");
       if (epVarBox) {
@@ -5293,20 +5300,38 @@ ${typed}`)
       win.document.close();
     }
 
-    function computePreviewSku(brand) {
-      const brandMap = {
-        "cosrx": "COS", "skin1004": "SKI", "beauty of joseon": "BOJ", "anua": "ANU",
-        "aplb": "APL", "the face shop": "TFS", "i'm from": "IMF", "dr. althea": "ALH",
-        "ksecret": "KSC", "arencia": "ARE", "nella": "NEL"
+    function computePreviewSku(brand, name, size) {
+      const brandAliases = {
+        "cosrx": "COSRX", "skin1004": "SK1004", "beauty of joseon": "BOJ",
+        "anua": "ANUA", "aplb": "APLB", "the face shop": "TFS",
+        "i'm from": "IMFROM", "im from": "IMFROM", "dr. althea": "ALTHEA",
+        "ksecret": "KSEC", "arencia": "AREN", "nella": "NELLA", "dabo": "DABO"
       };
       const cb = String(brand || "").trim().toLowerCase();
-      const bCode = brandMap[cb] || cb.replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase() || "BRD";
-      let maxNum = 0;
-      (window.__adminProducts || []).forEach(p => {
-        const m = String(p.id || "").trim().toUpperCase().match(/^AUR-[A-Z0-9]+-(\d+)$/);
-        if (m && Number(m[1]) > maxNum) maxNum = Number(m[1]);
-      });
-      return `AUR-${bCode}-${String(maxNum + 1).padStart(3, "0")}`;
+      const bCode = brandAliases[cb] || String(brand || "AUR").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5) || "AUR";
+
+      let cleanName = String(name || "").trim();
+      if (brand) {
+        cleanName = cleanName.replace(new RegExp(String(brand).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), " ");
+      }
+      let sz = String(size || "").trim();
+      if (!sz) {
+        const m = cleanName.match(/(\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab))/i);
+        if (m) sz = m[1];
+      }
+      cleanName = cleanName.replace(/(\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab|mg))/ig, " ");
+      const stopWords = new Set(["the", "and", "with", "for", "all", "in", "one", "pack"]);
+      const words = cleanName.toUpperCase().replace(/[^A-Z0-9\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+      const keyWords = words.filter(w => !stopWords.has(w.toLowerCase()));
+      const chosen = (keyWords.length ? keyWords : words).slice(0, 6);
+      const pCode = chosen.map(w => /^\d+$/.test(w) ? w : w[0]).join("") || "ITEM";
+      const szCode = sz ? sz.toUpperCase().replace(/\s+/g, "").replace("TABLETS", "TAB").replace("PATCHES", "PCS") : "";
+      const baseSku = [bCode, pCode, szCode].filter(Boolean).join("-");
+      const used = new Set((window.__adminProducts || []).map(p => String(p.sku || "").toUpperCase()));
+      if (!used.has(baseSku)) return baseSku;
+      let n = 2;
+      while (used.has(`${baseSku}-${n}`)) n++;
+      return `${baseSku}-${n}`;
     }
 
     function updateAddSkuPreview() {
@@ -5317,9 +5342,13 @@ ${typed}`)
       const n = f.elements.namedItem("name")?.value || "";
       const s = f.elements.namedItem("size")?.value || "";
       const norm = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!norm(b) && !norm(n)) {
+        skuInp.placeholder = "Auto SKU (খালি রাখলে অটো তৈরি হবে)";
+        return;
+      }
       const match = (window.__adminProducts || []).find(p => norm(p.brand) === norm(b) && norm(p.name) === norm(n) && norm(p.size) === norm(s));
       if (match) {
-        skuInp.placeholder = `Existing SKU: ${match.id} (+Stock)`;
+        skuInp.placeholder = `Existing SKU: ${match.sku || match.id} (+Stock)`;
       } else {
         const preview = computePreviewSku(b, n, s);
         skuInp.placeholder = `Auto SKU: ${preview}`;
@@ -5416,6 +5445,7 @@ ${typed}`)
         if (stEl) { stEl.textContent = "AI Auto-Fill completed! Review or edit any field below."; stEl.className = "sm:col-span-3 text-xs font-medium px-2 text-emerald-700"; }
         const d = json.data;
         if (d.desc && formEl.elements.namedItem("desc")) formEl.elements.namedItem("desc").value = d.desc;
+        if (d.seoDesc && formEl.elements.namedItem("seoDesc")) formEl.elements.namedItem("seoDesc").value = d.seoDesc;
         if (d.ingredients && formEl.elements.namedItem("ingredients")) formEl.elements.namedItem("ingredients").value = d.ingredients;
         if (d.howToUse && formEl.elements.namedItem("howToUse")) formEl.elements.namedItem("howToUse").value = d.howToUse;
         if (d.skinType && formEl.elements.namedItem("skinType")) formEl.elements.namedItem("skinType").value = d.skinType;
