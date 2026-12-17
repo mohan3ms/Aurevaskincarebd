@@ -16,6 +16,7 @@ function onOpen() {
       .addItem("Push All Sheet Data to Website", "pushAllRowsToWebsite")
       .addItem("Enable Auto-Sync on Sheet Edit", "setupAutoSyncTrigger")
       .addItem("Sync Sold Qty to ক্রয় ও বিক্রয় লগ", "manualSyncSoldQty")
+      .addItem("Sync ক্রয় লগ → বিক্রয়মূল্য (প্রতি ইউনিট)", "syncAllPurchaseToPriceSheet")
       .addToUi();
   } catch (_) {}
 }
@@ -70,24 +71,26 @@ function getBuyColMap(buy) {
     qty: find("কেনা পরিমাণ", 7),
     cost: find("একক ক্রয়", 8),
     sell: find("একক বিক্রয়", 9),
-    totCost: find("মোট ক্রয়", 10),
-    totSell: find("মোট বিক্রয়মূল্য", 11),
-    sold: find("মোট বিক্রিত", 12),
-    remaining: find("স্টকে বাকি", 13),
-    soldRev: find("বিক্রিত পণ্যের বিক্রয়মূল্য", 14),
-    unitProfit: find("ইউনিট প্রফিট", 15),
-    margin: find("প্রফিট মার্জিন", 16),
-    supplier: find("সাপ্লায়ার", 17),
-    payment: find("পেমেন্ট", 18),
-    img1: findExactOrLower("image 1", 19),
-    img2: findExactOrLower("image 2", 20),
-    img3: findExactOrLower("image 3", 21),
-    img4: findExactOrLower("image 4", 22),
-    img5: findExactOrLower("image 5", 23),
-    botImg1: findExactOrLower("bot image 1", 24),
-    botImg2: findExactOrLower("bot image 2", 25),
-    botImg3: findExactOrLower("bot image 3", 26),
-    botVideo: findExactOrLower("bot video", 27)
+    discountPct: find("ডিসকাউন্ট (%)", 10),
+    discountPrice: find("ডিসকাউন্ট বিক্রয়মূল্য", 11),
+    totCost: find("মোট ক্রয়", 12),
+    totSell: find("মোট বিক্রয়মূল্য", 13),
+    sold: find("মোট বিক্রিত", 14),
+    remaining: find("স্টকে বাকি", 15),
+    soldRev: find("বিক্রিত পণ্যের বিক্রয়মূল্য", 16),
+    unitProfit: find("ইউনিট প্রফিট", 17),
+    margin: find("প্রফিট মার্জিন", 18),
+    supplier: find("সাপ্লায়ার", 19),
+    payment: find("পেমেন্ট", 20),
+    img1: findExactOrLower("image 1", 21),
+    img2: findExactOrLower("image 2", 22),
+    img3: findExactOrLower("image 3", 23),
+    img4: findExactOrLower("image 4", 24),
+    img5: findExactOrLower("image 5", 25),
+    botImg1: findExactOrLower("bot image 1", 26),
+    botImg2: findExactOrLower("bot image 2", 27),
+    botImg3: findExactOrLower("bot image 3", 28),
+    botVideo: findExactOrLower("bot video", 29)
   };
 }
 
@@ -107,6 +110,56 @@ function findNextEmptyRow(sheet, checkCol, startRow) {
     if (!String(vals[i][0] || "").trim()) return startRow + i;
   }
   return maxR + 1;
+}
+
+function handlePurchaseDiscountEdit_(sheet, range) {
+  if (!sheet || !range) return;
+  const row = range.getRow();
+  const col = range.getColumn();
+  if (row < 5) return;
+
+  const cm = getBuyColMap(sheet);
+  if (cm.sell <= 0 || cm.discountPct <= 0 || cm.discountPrice <= 0) return;
+  if (col !== cm.sell && col !== cm.discountPct && col !== cm.discountPrice) return;
+
+  const sellCell = sheet.getRange(row, cm.sell);
+  const pctCell = sheet.getRange(row, cm.discountPct);
+  const dpCell = sheet.getRange(row, cm.discountPrice);
+
+  const sellRaw = sellCell.getValue();
+  const pctRaw = pctCell.getValue();
+  const dpRaw = dpCell.getValue();
+
+  const sellVal = cleanNum(sellRaw);
+  const pctNum = cleanNum(pctRaw);
+  const dpVal = cleanNum(dpRaw);
+  const pctFrac = pctNum >= 1 ? (pctNum / 100) : pctNum;
+
+  const sellColL = toColLetter(cm.sell);
+  const pctColL = toColLetter(cm.discountPct);
+  const dpFormula = '=IFERROR(IF(' + sellColL + row + '="","",IF(OR(' + pctColL + row + '="",' + pctColL + row + '=0),' + sellColL + row + ',ROUND(' + sellColL + row + '*(1-IF(' + pctColL + row + '>=1,' + pctColL + row + '/100,' + pctColL + row + ')),0))),"")';
+
+  if (col === cm.sell) {
+    if (!dpCell.getFormula()) dpCell.setFormula(dpFormula);
+    return;
+  }
+
+  if (col === cm.discountPct) {
+    if ((String(sellRaw).trim() === "" || sellVal <= 0) && dpVal > 0 && pctFrac > 0 && pctFrac < 1) {
+      sellCell.setValue(Math.round(dpVal / (1 - pctFrac)));
+    } else if (sellVal > 0 && !dpCell.getFormula()) {
+      dpCell.setFormula(dpFormula);
+    }
+    return;
+  }
+
+  if (col === cm.discountPrice) {
+    if ((String(sellRaw).trim() === "" || sellVal <= 0) && dpVal > 0 && pctFrac > 0 && pctFrac < 1) {
+      sellCell.setValue(Math.round(dpVal / (1 - pctFrac)));
+    } else if (sellVal > 0 && dpVal > 0 && dpVal < sellVal && String(pctRaw).trim() === "") {
+      pctCell.setValue(Math.round(((sellVal - dpVal) / sellVal) * 100));
+    }
+  }
 }
 
 function onSheetEditSync(e) {
@@ -130,6 +183,7 @@ function onSheetEditSync(e) {
   }
 
   if ((name === "ক্রয় ও বিক্রয় লগ" || name === "ক্রয় লগ") && e.range.getRow() >= 5) {
+    try { handlePurchaseDiscountEdit_(sheet, e.range); } catch (_) {}
     try { syncPurchaseRowToPriceSheet(sheet.getParent(), e.range.getRow()); } catch (_) {}
   }
 
@@ -141,6 +195,46 @@ function onSheetEditSync(e) {
   pushAllRowsToWebsite(true);
 }
 
+function findPriceSheetRow_(pRows, rawName, size) {
+  const stripSz = s => String(s || "").toLowerCase().replace(/\b\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab)\b/gi, "").replace(/[^a-z0-9]/g, "");
+  const pBase = stripSz(rawName);
+  const pSz = extractSizeToken(size || rawName);
+  let bestIdx = -1;
+  let bestScore = 0;
+  for (let i = 0; i < pRows.length; i++) {
+    const rRaw = String(pRows[i][0] || "").trim();
+    if (!rRaw) continue;
+    const rSz = extractSizeToken(rRaw);
+    if (pSz && rSz && pSz !== rSz) continue;
+    const rBase = stripSz(rRaw);
+    if (!rBase || !pBase) continue;
+    if (rBase === pBase) return 2 + i;
+    if (rBase.indexOf(pBase) !== -1 || pBase.indexOf(rBase) !== -1) {
+      const sc = Math.min(rBase.length, pBase.length);
+      if (sc > bestScore) { bestScore = sc; bestIdx = 2 + i; }
+    } else {
+      const pWords = String(rawName || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
+      const rLower = rRaw.toLowerCase();
+      const hits = pWords.filter(w => rLower.indexOf(w) !== -1).length;
+      if (pWords.length >= 3 && hits >= Math.min(pWords.length - 1, 4) && hits > bestScore) {
+        bestScore = hits;
+        bestIdx = 2 + i;
+      }
+    }
+  }
+  return bestIdx;
+}
+
+function syncAllPurchaseToPriceSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const buy = getPurchaseSheet(ss);
+  if (!buy || buy.getLastRow() < 5) return;
+  for (let r = 5; r <= buy.getLastRow(); r++) {
+    try { syncPurchaseRowToPriceSheet(ss, r); } catch (_) {}
+  }
+  try { SpreadsheetApp.getUi().alert("ক্রয় ও বিক্রয় লগ অনুযায়ী 'বিক্রয়মূল্য (প্রতি ইউনিট)' ট্যাব আপডেট হয়েছে!"); } catch (_) {}
+}
+
 function syncPurchaseRowToPriceSheet(ss, row) {
   const buy = getPurchaseSheet(ss);
   const priceSheet = ss.getSheetByName("বিক্রয়মূল্য (প্রতি ইউনিট)");
@@ -148,30 +242,35 @@ function syncPurchaseRowToPriceSheet(ss, row) {
 
   const cm = getBuyColMap(buy);
   const rawName = String(buy.getRange(row, cm.name).getValue() || "").trim();
-  if (!rawName) return;
+  if (!rawName || rawName.indexOf("সর্বমোট") !== -1) return;
 
+  const size = cm.size > 0 ? String(buy.getRange(row, cm.size).getValue() || "").trim() : "";
   const qty = cleanNum(buy.getRange(row, cm.qty).getValue());
   const unitCost = cleanNum(buy.getRange(row, cm.cost).getValue());
   const unitSell = cleanNum(buy.getRange(row, cm.sell).getValue());
-  if (unitSell <= 0) return;
+  const discPctRaw = cm.discountPct > 0 ? buy.getRange(row, cm.discountPct).getValue() : "";
+  const discPctNum = cleanNum(discPctRaw);
+  const discPrice = cm.discountPrice > 0 ? cleanNum(buy.getRange(row, cm.discountPrice).getValue()) : 0;
+  if (unitCost <= 0 && unitSell <= 0 && discPrice <= 0) return;
 
-  const normTxt = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const pNorm = normTxt(rawName);
+  const pctToWrite = (String(discPctRaw).trim() !== "" && discPctNum > 0)
+    ? (discPctNum < 1 ? Math.round(discPctNum * 100) : discPctNum)
+    : ((unitSell > 0 && discPrice > 0 && discPrice < unitSell) ? Math.round(((unitSell - discPrice) / unitSell) * 100) : "");
+
   const pLast = Math.max(priceSheet.getLastRow(), 2);
   const pRows = priceSheet.getRange(2, 1, pLast - 1, 1).getValues();
-  let pFound = -1;
-  for (let i = 0; i < pRows.length; i++) {
-    if (normTxt(pRows[i][0] || "") === pNorm) { pFound = 2 + i; break; }
-  }
-  if (pFound === -1) {
-    const pr = findNextEmptyRow(priceSheet, 1, 2);
-    priceSheet.getRange(pr, 1).setValue(rawName);
-    if (qty > 0) priceSheet.getRange(pr, 2).setValue(qty);
-    if (unitCost > 0) priceSheet.getRange(pr, 3).setValue(unitCost);
-    priceSheet.getRange(pr, 4).setValue(unitSell);
+  const pFound = findPriceSheetRow_(pRows, rawName, size);
+  const pr = pFound !== -1 ? pFound : findNextEmptyRow(priceSheet, 1, 2);
+
+  if (pFound === -1) priceSheet.getRange(pr, 1).setValue(size ? (rawName + " " + size) : rawName);
+  if (qty > 0) priceSheet.getRange(pr, 2).setValue(qty);
+  if (unitCost > 0) priceSheet.getRange(pr, 3).setValue(unitCost);
+  if (unitSell > 0) priceSheet.getRange(pr, 4).setValue(unitSell);
+  priceSheet.getRange(pr, 5).setValue(pctToWrite);
+  if (!priceSheet.getRange(pr, 6).getFormula()) {
+    priceSheet.getRange(pr, 6).setFormula('=IFERROR(IF(D' + pr + '="","",IF(OR(E' + pr + '="",E' + pr + '=0),D' + pr + ',ROUND(D' + pr + '*(1-IF(E' + pr + '>=1,E' + pr + '/100,E' + pr + ')),0))),"")');
   }
 }
-
 function syncSoldQtyToPurchaseLog(ss) {
   const buy = getPurchaseSheet(ss);
   const salesSheet = ss.getSheetByName("কাস্টমার ও বিক্রয় লগ");
@@ -267,6 +366,7 @@ function collectAllSheetData() {
       const bs = bcm.size > 0 ? String(r[bcm.size - 1] || "").trim() : "";
       const cat = bcm.category > 0 ? String(r[bcm.category - 1] || "").trim() : "";
       const sp = bcm.sell > 0 ? cleanNum(r[bcm.sell - 1]) : 0;
+      const dp = bcm.discountPrice > 0 ? cleanNum(r[bcm.discountPrice - 1]) : 0;
 
       const images = [bcm.img1, bcm.img2, bcm.img3, bcm.img4, bcm.img5]
         .map(c => (c > 0 ? String(r[c - 1] || "").trim() : ""))
@@ -279,11 +379,12 @@ function collectAllSheetData() {
       const botVideoRaw = bcm.botVideo > 0 ? String(r[bcm.botVideo - 1] || "").trim() : "";
       const botVideo = /^https?:\/\//i.test(botVideoRaw) ? botVideoRaw : "";
 
-      const prev = buyInfoMap[kRaw] || { size: "", category: "", sellPrice: 0, images: [], botImages: [], botVideo: "" };
+      const prev = buyInfoMap[kRaw] || { size: "", category: "", sellPrice: 0, discountPrice: 0, images: [], botImages: [], botVideo: "" };
       buyInfoMap[kRaw] = {
         size: bs || prev.size,
         category: cat || prev.category,
         sellPrice: sp > 0 ? sp : prev.sellPrice,
+        discountPrice: (dp > 0 && sp > 0 && dp < sp) ? dp : prev.discountPrice,
         images: images.length ? images : prev.images,
         botImages: botImages.length ? botImages : prev.botImages,
         botVideo: botVideo || prev.botVideo
@@ -293,23 +394,40 @@ function collectAllSheetData() {
 
   const products = [];
   if (master && master.getLastRow() >= 5) {
-    master.getRange(5, 1, master.getLastRow() - 4, 29).getValues().forEach(r => {
-      const sku = String(r[1] || "").trim();
-      const prodName = String(r[3] || "").trim();
+    const mLastCol = Math.max(31, master.getLastColumn());
+    const mHeaders = master.getRange(3, 1, 1, mLastCol).getValues()[0].map(v => String(v || "").trim());
+    const mCol = (sub, defIdx) => {
+      const idx = mHeaders.findIndex(h => h.indexOf(sub) !== -1);
+      return idx !== -1 ? idx : defIdx;
+    };
+    const mSkuIdx = mCol("SKU", 1);
+    const mBrandIdx = mCol("ব্র্যান্ড", 2);
+    const mNameIdx = mCol("প্রোডাক্টের নাম", 3);
+    const mCostIdx = mCol("গড় ক্রয়মূল্য", 7);
+    const mTargetIdx = mCol("গড় বিক্রয়মূল্য (টার্গেট)", 9);
+    const mStockIdx = mCol("স্টকে বাকি", 14);
+    const mAvgSellIdx = (() => { const idx = mHeaders.findIndex(h => h.indexOf("গড় বিক্রয়মূল্য") !== -1 && h.indexOf("টার্গেট") === -1); return idx !== -1 ? idx : 16; })();
+    const mRegSellIdx = mCol("বিক্রয়মূল্য ১", 19);
+    const mReorderIdx = mCol("রি-অর্ডার লেভেল", 28);
+
+    master.getRange(5, 1, master.getLastRow() - 4, mLastCol).getValues().forEach(r => {
+      const sku = String(r[mSkuIdx] || "").trim();
+      const prodName = String(r[mNameIdx] || "").trim();
       if (!prodName || !sku) return;
       if (prodName.indexOf("সর্বমোট") !== -1 || prodName.indexOf("মোট হিসাব") !== -1) return;
 
-      const brand = String(r[2] || "").trim();
-      const costPrice = cleanNum(r[5]);              // Col F (6): গড় ক্রয়মূল্য
-      const targetSell = cleanNum(r[7]);             // Col H (8): গড় বিক্রয়মূল্য (টার্গেট)
-      const stock = Math.max(0, cleanNum(r[12]));    // Col M (13): স্টকে বাকি
-      const avgRealizedSell = cleanNum(r[14]);       // Col O (15): গড় বিক্রয়মূল্য (বিক্রিত)
-      const regSell = cleanNum(r[17]);               // Col R (18): বিক্রয়মূল্য ১
-      const reorder = cleanNum(r[26]) || 1;          // Col AA (27): রি-অর্ডার লেভেল
+      const brand = String(r[mBrandIdx] || "").trim();
+      const costPrice = cleanNum(r[mCostIdx]);
+      const targetSell = cleanNum(r[mTargetIdx]);
+      const stock = Math.max(0, Math.round(cleanNum(r[mStockIdx])));
+      const avgRealizedSell = cleanNum(r[mAvgSellIdx]);
+      const regSell = cleanNum(r[mRegSellIdx]);
+      const reorder = cleanNum(r[mReorderIdx]) || 1;
 
       const pk = normProdKey(prodName);
-      const info = buyInfoMap[pk] || { size: "", category: "", sellPrice: 0, images: [], botImages: [], botVideo: "" };
+      const info = buyInfoMap[pk] || { size: "", category: "", sellPrice: 0, discountPrice: 0, images: [], botImages: [], botVideo: "" };
       const sellPrice = info.sellPrice || targetSell || priceMap[prodName.toLowerCase()] || regSell || avgRealizedSell || 0;
+      const offerPrice = (info.discountPrice > 0 && sellPrice > 0 && info.discountPrice < sellPrice) ? info.discountPrice : null;
       const szM = prodName.match(/(\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab))/i);
       const size = info.size || (szM ? szM[1] : "");
 
@@ -322,6 +440,7 @@ function collectAllSheetData() {
         stock,
         costPrice,
         price: sellPrice,
+        offerPrice,
         lowStockThreshold: reorder,
         image: info.images[0] || "",
         images: info.images,
@@ -555,7 +674,7 @@ function doPost(e) {
 
         // Ensure formula columns (E, J, K, M, O, P) are copied from Row 5 if empty
         if (r > 5) {
-          [cm.category, cm.totCost, cm.totSell, cm.remaining, cm.unitProfit, cm.margin].forEach(col => {
+          [cm.category, cm.discountPrice, cm.totCost, cm.totSell, cm.remaining, cm.unitProfit, cm.margin].forEach(col => {
             if (col > 0 && !buySheet.getRange(r, col).getFormula()) {
               const src = buySheet.getRange(5, col);
               if (src.getFormula()) src.copyTo(buySheet.getRange(r, col));
@@ -600,7 +719,7 @@ function doPost(e) {
       syncSoldQtyToPurchaseLog(ss);
     }
 
-    if (body.action === "PRODUCT_PRICE_UPDATE" && Array.isArray(body.products)) {
+    if ((body.action === "PRODUCT_PRICE_UPDATE" || body.action === "PRODUCT_SYNC") && Array.isArray(body.products)) {
       const normTxt = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const priceSheet = ss.getSheetByName("বিক্রয়মূল্য (প্রতি ইউনিট)");
       if (priceSheet && priceSheet.getLastRow() >= 2) {
@@ -615,8 +734,19 @@ function doPost(e) {
             const rSz = extractSizeToken(rRaw);
             if (pSz && rSz && pSz !== rSz) continue;
             if (rNorm && pNorm && (rNorm === pNorm || rNorm.indexOf(pNorm) !== -1 || pNorm.indexOf(rNorm) !== -1)) {
-              if (Number(p.costPrice) > 0) priceSheet.getRange(2 + i, 3).setValue(Number(p.costPrice));
-              if (sell > 0) priceSheet.getRange(2 + i, 4).setValue(sell);
+              const pRow = 2 + i;
+              const regP = Number(p.price) || sell;
+              if (Number(p.costPrice) > 0) priceSheet.getRange(pRow, 3).setValue(Number(p.costPrice));
+              if (regP > 0) priceSheet.getRange(pRow, 4).setValue(regP);
+              if (Number(p.offerPrice) > 0 && regP > 0 && Number(p.offerPrice) < regP) {
+                const pctVal = Number(p.discountPercent) > 0 ? Number(p.discountPercent) : Math.round(((regP - Number(p.offerPrice)) / regP) * 100);
+                priceSheet.getRange(pRow, 5).setValue(pctVal);
+              } else {
+                priceSheet.getRange(pRow, 5).setValue("");
+              }
+              if (!priceSheet.getRange(pRow, 6).getFormula()) {
+                priceSheet.getRange(pRow, 6).setFormula('=IFERROR(IF(D' + pRow + '="","",IF(OR(E' + pRow + '="",E' + pRow + '=0),D' + pRow + ',ROUND(D' + pRow + '*(1-IF(E' + pRow + '>=1,E' + pRow + '/100,E' + pRow + ')),0))),"")');
+              }
               break;
             }
           }
@@ -638,7 +768,16 @@ function doPost(e) {
             if (pSz && rSz && pSz !== rSz) continue;
             if (rNorm && pNorm && (rNorm === pNorm || rNorm.indexOf(pNorm) !== -1 || pNorm.indexOf(rNorm) !== -1)) {
               const rowNum = 5 + i;
-              if (sell > 0 && bcm.sell > 0) buySheet.getRange(rowNum, bcm.sell).setValue(sell);
+              const regP = Number(p.price) || sell;
+              if (regP > 0 && bcm.sell > 0) buySheet.getRange(rowNum, bcm.sell).setValue(regP);
+              if (bcm.discountPct > 0) {
+                if (Number(p.offerPrice) > 0 && regP > 0 && Number(p.offerPrice) < regP) {
+                  const pctVal = Number(p.discountPercent) > 0 ? Number(p.discountPercent) : Math.round(((regP - Number(p.offerPrice)) / regP) * 100);
+                  buySheet.getRange(rowNum, bcm.discountPct).setValue(pctVal);
+                } else {
+                  buySheet.getRange(rowNum, bcm.discountPct).setValue("");
+                }
+              }
               if (Number(p.costPrice) > 0 && bcm.cost > 0) buySheet.getRange(rowNum, bcm.cost).setValue(Number(p.costPrice));
               break;
             }
