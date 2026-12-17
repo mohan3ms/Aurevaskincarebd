@@ -540,19 +540,21 @@
 
           <!-- Output Cards -->
           <div class="lg:col-span-7 bg-[#FAF7F2] rounded-3xl p-6 border border-[#E6DEC8]">
-            <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 mb-5">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-3 flex-wrap sm:flex-nowrap">
-                  <h3 class="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F1D1A] shrink-0" data-i18n="routine_rec_title">Your Recommended 3-Step Kit</h3>
-                  <span id="routineComboBadge" class="hidden shrink-0 whitespace-nowrap px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#DC2626] text-white text-base sm:text-lg font-extrabold shadow-md tracking-wide"></span>
-                </div>
-                <p id="routineBundleTotal" class="text-xs text-[#463E38] mt-0.5">Bundle Total: ৳0</p>
-                <p id="routineComboCouponNote" class="hidden text-[11px] font-semibold text-emerald-700 mt-1"></p>
+            <div class="mb-5 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-3">
+                <h3 class="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F1D1A]" data-i18n="routine_rec_title">Your Recommended 3-Step Kit</h3>
+                <span id="routineComboBadge" class="hidden shrink-0 whitespace-nowrap px-4 sm:px-5 py-1.5 rounded-full bg-[#DC2626] text-white text-base sm:text-lg font-extrabold shadow-md tracking-wide"></span>
               </div>
-              <button id="addRoutineBundleBtn" type="button" class="inline-flex items-center gap-2 bg-[#1F1D1A] text-[#FAF7F2] px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-[#36322D] transition-colors">
-                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-                <span data-i18n="add_bundle">Add Full Routine to Bag</span>
-              </button>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p id="routineBundleTotal" class="text-xs sm:text-sm text-[#463E38]">Bundle Total: ৳0</p>
+                  <p id="routineComboCouponNote" class="hidden text-[11px] font-semibold text-emerald-700 mt-0.5"></p>
+                </div>
+                <button id="addRoutineBundleBtn" type="button" class="shrink-0 inline-flex items-center gap-2 bg-[#1F1D1A] text-[#FAF7F2] px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-[#36322D] transition-colors whitespace-nowrap">
+                  <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                  <span data-i18n="add_bundle">Add Full Routine to Bag</span>
+                </button>
+              </div>
             </div>
             <div id="routineStepsGrid" class="grid grid-cols-3 gap-2 sm:gap-4"></div>
           </div>
@@ -2190,15 +2192,15 @@
       const guide = PRODUCT_GUIDES[p.id] || CATEGORY_GUIDE_FALLBACK[p.category] || CATEGORY_GUIDE_FALLBACK.Serum;
       document.getElementById("pdIngredients").textContent = formatPdLines(
         p.ingredients || guide.ingredients,
-        /^\s*(?:[🌿✨🧪💧]\s*)?(?:key\s*ingredients|মূল\s*উপাদান)\s*(?:[🌿✨🧪💧]\s*)?[:：\-]?\s*/i
+        /^\s*(?:(?:🌿|✨|🧪|💧)\s*)?(?:key\s*ingredients|মূল\s*উপাদান)\s*(?:(?:🌿|✨|🧪|💧)\s*)?[:：\-]?\s*/i
       );
       document.getElementById("pdHowToUse").textContent = formatPdLines(
         p.howToUse || guide.howToUse,
-        /^\s*(?:[💧🧴📝✨]\s*)?(?:how\s*to\s*use|ব্যবহারের\s*নি[য়য়]ম)\s*(?:[💧🧴📝✨]\s*)?[:：\-]?\s*/i
+        /^\s*(?:(?:💧|🧴|📝|✨)\s*)?(?:how\s*to\s*use|ব্যবহারের\s*নি[য়য়]ম)\s*(?:(?:💧|🧴|📝|✨)\s*)?[:：\-]?\s*/i
       );
       document.getElementById("pdSkinType").textContent = formatPdLines(
         p.skinType || guide.skinType,
-        /^\s*(?:[🌿👤✨💚]\s*)?(?:suitable\s*skin\s*type|skin\s*type|স্কিন\s*টাইপ|কোন\s*ত্বকের\s*জন্য)\s*(?:[🌿👤✨💚]\s*)?[:：\-]?\s*/i
+        /^\s*(?:(?:🌿|👤|✨|💚)\s*)?(?:suitable\s*skin\s*type|skin\s*type|স্কিন\s*টাইপ|কোন\s*ত্বকের\s*জন্য)\s*(?:(?:🌿|👤|✨|💚)\s*)?[:：\-]?\s*/i
       );
       document.getElementById("pdPrice").textContent = `৳${effPrice.toLocaleString()}`;
 
