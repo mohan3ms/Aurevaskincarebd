@@ -243,14 +243,14 @@
 
             <!-- Interactive 3-Tab Product Guide (No Boring Serial Stack) -->
             <div class="pt-2 space-y-3">
-              <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#F5ECE3] border border-[#EADFD2]" role="tablist">
-                <button type="button" data-pd-tab="ingredients" class="pd-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all bg-[#171311] text-white shadow-sm">
+              <div class="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-[#F5ECE3] border border-[#EADFD2]" role="tablist">
+                <button type="button" data-pd-tab="ingredients" class="pd-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all bg-[#171311] text-white shadow-sm">
                   ✨ Key Ingredients
                 </button>
-                <button type="button" data-pd-tab="howto" class="pd-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-[#362F2A] hover:bg-white/70">
+                <button type="button" data-pd-tab="howto" class="pd-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap transition-all text-[#362F2A] hover:bg-white/70">
                   💧 How to Use
                 </button>
-                <button type="button" data-pd-tab="skintype" class="pd-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all text-[#362F2A] hover:bg-white/70">
+                <button type="button" data-pd-tab="skintype" class="pd-tab-btn py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap transition-all text-[#362F2A] hover:bg-white/70">
                   🌿 Skin Type
                 </button>
               </div>
@@ -540,11 +540,11 @@
 
           <!-- Output Cards -->
           <div class="lg:col-span-7 bg-[#FAF7F2] rounded-3xl p-6 border border-[#E6DEC8]">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="font-serif-editorial text-2xl font-semibold text-[#1F1D1A]" data-i18n="routine_rec_title">Your Recommended 3-Step Kit</h3>
-                  <span id="routineComboBadge" class="hidden px-4 py-1.5 rounded-full bg-[#DC2626] text-white text-sm sm:text-base font-extrabold shadow-md tracking-wide"></span>
+            <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 mb-5">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+                  <h3 class="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F1D1A] shrink-0" data-i18n="routine_rec_title">Your Recommended 3-Step Kit</h3>
+                  <span id="routineComboBadge" class="hidden shrink-0 whitespace-nowrap px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#DC2626] text-white text-base sm:text-lg font-extrabold shadow-md tracking-wide"></span>
                 </div>
                 <p id="routineBundleTotal" class="text-xs text-[#463E38] mt-0.5">Bundle Total: ৳0</p>
                 <p id="routineComboCouponNote" class="hidden text-[11px] font-semibold text-emerald-700 mt-1"></p>
@@ -2174,9 +2174,10 @@
       document.getElementById("pdSize").textContent = p.size || "";
       document.getElementById("pdSku").textContent = `SKU: ${p.sku || p.id}`;
       document.getElementById("pdTitle").textContent = p.name;
-      const formatPdLines = (raw) => {
+      const formatPdLines = (raw, stripLeadingHeaderRe = null) => {
         let s = String(raw || "").replace(/\r\n/g, "\n").trim();
         if (!s) return "";
+        if (stripLeadingHeaderRe) s = s.replace(stripLeadingHeaderRe, "").trim();
         s = s.replace(/(স্কিন\s*টাইপ\s*👤)\s*(?=Best\s*for:)/gi, "$1\n");
         s = s.replace(/([^\n])\s*(⚠️)/g, "$1\n$2");
         s = s.replace(/([^\n])\s*•\s*/g, "$1\n• ");
@@ -2187,9 +2188,18 @@
       };
       document.getElementById("pdDesc").textContent = formatPdLines(p.desc || "");
       const guide = PRODUCT_GUIDES[p.id] || CATEGORY_GUIDE_FALLBACK[p.category] || CATEGORY_GUIDE_FALLBACK.Serum;
-      document.getElementById("pdIngredients").textContent = formatPdLines(p.ingredients || guide.ingredients);
-      document.getElementById("pdHowToUse").textContent = formatPdLines(p.howToUse || guide.howToUse);
-      document.getElementById("pdSkinType").textContent = formatPdLines(p.skinType || guide.skinType);
+      document.getElementById("pdIngredients").textContent = formatPdLines(
+        p.ingredients || guide.ingredients,
+        /^\s*(?:[🌿✨🧪💧]\s*)?(?:key\s*ingredients|মূল\s*উপাদান)\s*(?:[🌿✨🧪💧]\s*)?[:：\-]?\s*/i
+      );
+      document.getElementById("pdHowToUse").textContent = formatPdLines(
+        p.howToUse || guide.howToUse,
+        /^\s*(?:[💧🧴📝✨]\s*)?(?:how\s*to\s*use|ব্যবহারের\s*নি[য়য়]ম)\s*(?:[💧🧴📝✨]\s*)?[:：\-]?\s*/i
+      );
+      document.getElementById("pdSkinType").textContent = formatPdLines(
+        p.skinType || guide.skinType,
+        /^\s*(?:[🌿👤✨💚]\s*)?(?:suitable\s*skin\s*type|skin\s*type|স্কিন\s*টাইপ|কোন\s*ত্বকের\s*জন্য)\s*(?:[🌿👤✨💚]\s*)?[:：\-]?\s*/i
+      );
       document.getElementById("pdPrice").textContent = `৳${effPrice.toLocaleString()}`;
 
       const oldPriceEl = document.getElementById("pdOldPrice");
