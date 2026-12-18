@@ -714,6 +714,7 @@
             <ul class="space-y-2.5 text-[#E8ECE7]">
               <li><a href="#contact" class="hover:text-white transition-colors">Free skin counseling</a></li>
               <li><a href="#authenticity" class="hover:text-white transition-colors">Delivery information</a></li>
+              <li><button type="button" id="openReturnPolicyBtn" class="hover:text-white transition-colors text-left cursor-pointer">Return Policy</button></li>
             </ul>
           </div>
 
@@ -2675,6 +2676,20 @@
         const el = document.getElementById("footerCopyright");
         if (el) el.textContent = cfg.footerCopyright;
       }
+            if (cfg.returnPolicyTitle && String(cfg.returnPolicyTitle).trim()) {
+              const rpt = document.getElementById("returnPolicyModalTitle");
+              if (rpt) rpt.textContent = String(cfg.returnPolicyTitle).trim();
+            }
+            if (cfg.returnPolicyText && String(cfg.returnPolicyText).trim()) {
+              const rpb = document.getElementById("returnPolicyModalBody");
+              if (rpb) {
+                rpb.innerHTML = "";
+                const box = document.createElement("div");
+                box.className = "p-4 rounded-2xl bg-white border border-[#E6DEC8] whitespace-pre-line leading-relaxed text-[#362F2A]";
+                box.textContent = String(cfg.returnPolicyText).trim();
+                rpb.appendChild(box);
+              }
+            }
       const socialMap = [
         ["socialLinkFb", cfg.socialFacebook],
         ["socialLinkIg", cfg.socialInstagram],
@@ -2815,6 +2830,20 @@
             if (cfg.footerCopyright) {
               const el = document.getElementById("footerCopyright");
               if (el) el.textContent = cfg.footerCopyright;
+            }
+            if (cfg.returnPolicyTitle && String(cfg.returnPolicyTitle).trim()) {
+              const rpt = document.getElementById("returnPolicyModalTitle");
+              if (rpt) rpt.textContent = String(cfg.returnPolicyTitle).trim();
+            }
+            if (cfg.returnPolicyText && String(cfg.returnPolicyText).trim()) {
+              const rpb = document.getElementById("returnPolicyModalBody");
+              if (rpb) {
+                rpb.innerHTML = "";
+                const box = document.createElement("div");
+                box.className = "p-4 rounded-2xl bg-white border border-[#E6DEC8] whitespace-pre-line leading-relaxed text-[#362F2A]";
+                box.textContent = String(cfg.returnPolicyText).trim();
+                rpb.appendChild(box);
+              }
             }
             const socialMap = [
               ["socialLinkFb", cfg.socialFacebook],
@@ -5334,6 +5363,79 @@
     const initCfg = window.__INITIAL_SITE_CONFIG__;
     if (Array.isArray(initCfg?.faqs) && initCfg.faqs.length) renderFaqs(initCfg.faqs);
   })();
+  </script>
+
+  <!-- Return Policy Modal (Bengali) -->
+  <div id="returnPolicyModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FAF7F2] rounded-3xl max-w-lg w-full p-5 sm:p-6 border border-[#E6DEC8] shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto text-[#1F1D1A]">
+      <div class="flex items-center justify-between border-b border-[#E6DEC8] pb-3">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B8533E]">Customer Care</p>
+          <h3 id="returnPolicyModalTitle" class="font-serif-editorial text-2xl font-semibold text-[#1F1D1A]">রিটার্ন ও রিফান্ড পলিসি</h3>
+        </div>
+        <button id="closeReturnPolicyBtn" type="button" aria-label="Close Return Policy" class="p-1.5 rounded-full hover:bg-[#E6DEC8] text-[#1F1D1A]">✕</button>
+      </div>
+
+      <div id="returnPolicyModalBody" class="space-y-3.5 text-xs sm:text-sm leading-relaxed text-[#362F2A]">
+        <p><strong>Aureva Skincare</strong>-এ আমরা ১০০% অরিজিনাল কোরিয়ান স্কিনকেয়ার প্রোডাক্ট সরবরাহ করি। আপনার সন্তুষ্টি ও নিরাপত্তার জন্য নিচের সহজ রিটার্ন ও রিফান্ড নিয়মাবলি প্রযোজ্য:</p>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E6DEC8] space-y-1.5">
+          <p class="font-bold text-[#1F1D1A]">১. ডেলিভারির সময় যাচাই</p>
+          <p>ডেলিভারিম্যানের সামনেই পার্সেল খুলে প্রোডাক্টের নাম, পরিমাণ ও সিল ঠিক আছে কি না তা দেখে নেওয়ার অনুরোধ করছি। কোনো সমস্যা থাকলে সাথে সাথেই ডেলিভারিম্যানকে জানিয়ে রিটার্ন করতে পারবেন।</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E6DEC8] space-y-1.5">
+          <p class="font-bold text-[#1F1D1A]">২. কখন রিটার্ন বা পরিবর্তন করা যাবে</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>অর্ডার করা প্রোডাক্টের বদলে <strong>ভুল প্রোডাক্ট</strong> পেলে।</li>
+            <li>প্রোডাক্ট <strong>ভাঙা, লিক বা ড্যামেজড</strong> অবস্থায় পৌঁছালে।</li>
+            <li><strong>মেয়াদোত্তীর্ণ (Expired)</strong> বা পূর্ব থেকে সিল নষ্ট থাকা প্রোডাক্ট পেলে।</li>
+          </ul>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E6DEC8] space-y-1.5">
+          <p class="font-bold text-[#1F1D1A]">৩. জানানোর সময়সীমা ও নিয়ম</p>
+          <p>ডেলিভারি রিসিভ করার <strong>২৪ থেকে ৪৮ ঘণ্টার মধ্যে</strong> আনবক্সিং ভিডিও অথবা পরিষ্কার ছবিসহ আমাদের <strong>WhatsApp / হটলাইনে</strong> আপনার অর্ডার নম্বর জানিয়ে যোগাযোগ করুন।</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E6DEC8] space-y-1.5">
+          <p class="font-bold text-[#1F1D1A]">৪. কখন রিটার্ন প্রযোজ্য নয়</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>হাইজিন ও নিরাপত্তার কারণে স্কিনকেয়ার প্রোডাক্টের <strong>সিল খোলা বা ব্যবহার করা</strong> হলে।</li>
+            <li>শুধু ব্যক্তিগত পছন্দ পরিবর্তন বা অসাবধানতাবশত প্রোডাক্ট নষ্ট হয়ে গেলে।</li>
+          </ul>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E6DEC8] space-y-1.5">
+          <p class="font-bold text-[#1F1D1A]">৫. রিফান্ড ও ডেলিভারি চার্জ</p>
+          <p>আমাদের ভুল বা ড্যামেজড প্রোডাক্টের ক্ষেত্রে <strong>কোনো অতিরিক্ত ডেলিভারি চার্জ ছাড়াই</strong> প্রোডাক্ট পরিবর্তন করে দেওয়া হবে। রিফান্ড চাইলে প্রোডাক্ট যাচাইয়ের পর <strong>৩–৫ কর্মদিবসের মধ্যে</strong> bKash, Nagad বা ব্যাংক অ্যাকাউন্টের মাধ্যমে পুরো টাকা ফেরত দেওয়া হবে।</p>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button id="closeReturnPolicyBottomBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs sm:text-sm font-semibold hover:bg-[#36322D]">বন্ধ করুন</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      const modal = document.getElementById("returnPolicyModal");
+      const openBtn = document.getElementById("openReturnPolicyBtn");
+      const closeBtn = document.getElementById("closeReturnPolicyBtn");
+      const closeBottom = document.getElementById("closeReturnPolicyBottomBtn");
+      if (openBtn && modal) {
+        openBtn.addEventListener("click", () => modal.classList.remove("hidden"));
+      }
+      if (closeBtn && modal) {
+        closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+      }
+      if (closeBottom && modal) {
+        closeBottom.addEventListener("click", () => modal.classList.add("hidden"));
+      }
+      if (modal) {
+        modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+      }
+    })();
   </script>
 </body>
 </html>
