@@ -351,6 +351,10 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
     : (reqSlug
         ? products.find(p => makeProductSlug(p).toLowerCase() === reqSlug.toLowerCase() || reqSlug.toLowerCase().endsWith("-" + String(p.id || "").toLowerCase()) || String(p.id || "").toLowerCase() === reqSlug.toLowerCase())
         : null);
+  // Permanently redirect legacy /?product=... URLs to clean /product/<slug> URLs for Google SEO
+  if (reqProdId && !reqSlug && ogProd) {
+    return res.redirect(301, `/product/${encodeURIComponent(makeProductSlug(ogProd))}`);
+  }
   let seoTitle = baseSeoTitle;
   let seoDesc = baseSeoDesc;
   let seoOgImg = baseSeoOgImg;
@@ -602,6 +606,109 @@ app.get("/sitemap.xml", (req, res) => {
   ];
   res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join("\n")}\n</urlset>`);
 });
+
+// Live Product Catalog Feed for Meta Commerce Manager (Facebook/Instagram) & Google Merchant Center
+function buildProductCatalogXml(req) {
+  const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://aurevaskincarebd.com")).replace(/\/+$/, "");
+  const escXml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const slimProds = slimProductsForStorefront(getProducts());
+  const items = slimProds.map(p => {
+    const pid = String(p.id || "").trim();
+    if (!pid) return "";
+    const rawImg = String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "").trim();
+    const absImg = rawImg && !rawImg.startsWith("data:")
+      ? (/^https?:\/\//i.test(rawImg) ? rawImg : `${origin}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`)
+      : `${origin}/images/og-default.jpg`;
+    const basePrice = Number(p.price) || 0;
+    const discPrice = (p.discountPrice !== undefined && p.discountPrice !== null && p.discountPrice !== "" && Number(p.discountPrice) > 0 && Number(p.discountPrice) < basePrice)
+      ? Number(p.discountPrice)
+      : (p.offerPrice !== undefined && p.offerPrice !== null && p.offerPrice !== "" && Number(p.offerPrice) > 0 && Number(p.offerPrice) < basePrice
+          ? Number(p.offerPrice)
+          : null);
+    const inStock = Number(p.stock) > 0 || Boolean(p.excludeFromInventory);
+    const desc = String(p.seoDesc || p.desc || `${p.name} available in Bangladesh with fast COD.`).replace(/\s+/g, " ").trim().slice(0, 5000);
+    const link = `${origin}/product/${encodeURIComponent(makeProductSlug(p))}`;
+    const saleTag = discPrice ? `\n      <g:sale_price>${discPrice.toFixed(2)} BDT</g:sale_price>` : "";
+    return `    <item>
+      <g:id>${escXml(pid)}</g:id>
+      <g:title>${escXml(p.name || pid)}</g:title>
+      <g:description>${escXml(desc)}</g:description>
+      <g:link>${escXml(link)}</g:link>
+      <g:image_link>${escXml(absImg)}</g:image_link>
+      <g:brand>${escXml(p.brand || "Aureva Skincare")}</g:brand>
+      <g:condition>new</g:condition>
+      <g:availability>${inStock ? "in stock" : "out of stock"}</g:availability>
+      <g:price>${basePrice.toFixed(2)} BDT</g:price>${saleTag}
+      <g:product_type>${escXml(p.category || "Skincare")}</g:product_type>
+      <g:item_group_id>${escXml(p.sku || pid)}</g:item_group_id>
+    </item>`;
+  }).filter(Boolean);
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>Aureva Skincare Product Catalog</title>
+    <link>${escXml(origin)}</link>
+    <description>Authentic Korean skincare products in Bangladesh</description>
+${items.join("\n")}
+  </channel>
+</rss>`;
+}
+app.get(["/facebook-catalog.xml", "/google-merchant.xml"], (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=1800");
+  res.type("application/xml").send(buildProductCatalogXml(req));
+});
+
+// Optional Server-Side Meta Conversions API (CAPI) helper (safe no-op if token not configured)
+async function sendMetaCapiEvent(eventName, { eventId, value, contentIds, numItems, sourceUrl } = {}, user = {}, req = null) {
+  try {
+    const s = getSettings();
+    const pixelId = String(s.META_PIXEL_ID || s.FB_PIXEL_ID || process.env.META_PIXEL_ID || process.env.FB_PIXEL_ID || "").trim();
+    const accessToken = String(s.META_CAPI_ACCESS_TOKEN || process.env.META_CAPI_ACCESS_TOKEN || "").trim();
+    if (!pixelId || !accessToken) return { ok: false, skipped: true };
+
+    const sha256 = (val) => crypto.createHash("sha256").update(String(val).trim().toLowerCase()).digest("hex");
+    const userData = {};
+    if (user.email) userData.em = [sha256(user.email)];
+    if (user.phone) {
+      const ph = String(user.phone).replace(/\D/g, "");
+      if (ph) userData.ph = [sha256(ph.startsWith("880") ? ph : (ph.startsWith("0") ? "88" + ph : ph))];
+    }
+    if (req) {
+      const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+      if (ip) userData.client_ip_address = ip;
+      const ua = String(req.headers["user-agent"] || "").trim();
+      if (ua) userData.client_user_agent = ua;
+    }
+
+    const payload = {
+      data: [{
+        event_name: eventName,
+        event_time: Math.floor(Date.now() / 1000),
+        event_id: String(eventId || `${eventName}_${Date.now()}`),
+        action_source: "website",
+        event_source_url: sourceUrl || (BASE_URL || "https://www.aurevaskincarebd.com"),
+        user_data: userData,
+        custom_data: {
+          currency: "BDT",
+          value: Number(value) || 0,
+          content_type: "product",
+          content_ids: Array.isArray(contentIds) ? contentIds.map(String) : [],
+          num_items: Number(numItems) || 0
+        }
+      }]
+    };
+    const r = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pixelId)}/events?access_token=${encodeURIComponent(accessToken)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return { ok: r.ok, status: r.status };
+  } catch (err) {
+    console.error("Meta CAPI error:", err.message);
+    return { ok: false, error: err.message };
+  }
+}
 
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "7d",
@@ -3096,6 +3203,7 @@ app.post("/api/customers/register", (req, res) => {
   const { name, phone, email, address, password } = req.body || {};
   const cleanPhone = String(phone || "").trim();
   if (!name || !cleanPhone || !password) return res.status(400).json({ error: "Name, phone, and password are required." });
+  if (String(password).length < 8) return res.status(400).json({ error: "Password must be at least 8 characters long." });
   const customers = readJson(CUSTOMERS_FILE, []);
   if (customers.find(c => c.phone === cleanPhone)) return res.status(400).json({ error: "Phone number already registered. Please log in." });
   const customer = { name: String(name).trim(), phone: cleanPhone, email: String(email || "").trim(), address: String(address || "").trim(), passwordHash: hashPassword(password), createdAt: new Date().toISOString() };
@@ -3111,6 +3219,189 @@ app.post("/api/customers/login", (req, res) => {
   const c = customers.find(u => u.phone === cleanPhone);
   if (!c || !verifyPassword(password, c.passwordHash)) return res.status(401).json({ error: "Invalid phone number or password." });
   res.json({ status: "success", token: signCustomerToken(cleanPhone), customer: { name: c.name, phone: c.phone, email: c.email, address: c.address } });
+});
+
+// In-memory store for customer password reset OTPs (expires in 2 min, max 5 attempts)
+const customerResetOtps = new Map();
+function normalizeCustomerLookupPhone(raw) {
+  const clean = String(raw || "").trim();
+  if (!clean) return "";
+  if (typeof formatBdWaPhone === "function") {
+    const wa = formatBdWaPhone(clean);
+    if (wa) return wa;
+  }
+  return clean.replace(/\D/g, "");
+}
+
+// SMS fallback sender (supports BulkSMSBD, Greenweb BD, or custom URL via settings / env)
+async function sendSmsOtpMessage(toPhone, text) {
+  const s = getSettings();
+  const provider = String(s.SMS_PROVIDER || process.env.SMS_PROVIDER || "bulksmsbd").trim().toLowerCase();
+  const apiKey = String(s.SMS_API_KEY || process.env.SMS_API_KEY || "").trim();
+  const senderId = String(s.SMS_SENDER_ID || process.env.SMS_SENDER_ID || "").trim();
+  const customUrl = String(s.SMS_API_URL || process.env.SMS_API_URL || "").trim();
+  const normPhone = normalizeCustomerLookupPhone(toPhone);
+  if (!normPhone) return { ok: false, error: "Invalid phone number" };
+  if (!apiKey && !customUrl) return { ok: false, skipped: true, error: "SMS gateway is not configured" };
+
+  try {
+    let url = "";
+    if (provider === "custom" && customUrl) {
+      url = customUrl
+        .replace(/\{phone\}/g, encodeURIComponent(normPhone))
+        .replace(/\{message\}/g, encodeURIComponent(text))
+        .replace(/\{apiKey\}/g, encodeURIComponent(apiKey))
+        .replace(/\{senderId\}/g, encodeURIComponent(senderId));
+      const r = await fetch(url, { method: "GET" });
+      return { ok: r.ok, status: r.status };
+    } else if (provider === "greenweb") {
+      url = `https://api.greenweb.com.bd/api.php?token=${encodeURIComponent(apiKey)}&to=${encodeURIComponent(normPhone)}&message=${encodeURIComponent(text)}`;
+      const r = await fetch(url, { method: "GET" });
+      const body = await r.text();
+      return { ok: r.ok && /ok/i.test(body), body: body.slice(0, 120) };
+    } else {
+      // Default: BulkSMSBD (http://bulksmsbd.net/api/smsapi)
+      const params = new URLSearchParams({
+        api_key: apiKey,
+        type: "text",
+        number: normPhone,
+        message: text
+      });
+      if (senderId) params.set("senderid", senderId);
+      url = `http://bulksmsbd.net/api/smsapi?${params.toString()}`;
+      const r = await fetch(url, { method: "GET" });
+      const body = await r.text();
+      return { ok: r.ok && (/"response_code"\s*:\s*202/.test(body) || /success/i.test(body)), body: body.slice(0, 160) };
+    }
+  } catch (err) {
+    console.error("SMS OTP send error:", err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+app.post("/api/customers/forgot-password/request", async (req, res) => {
+  try {
+    const cleanPhone = String(req.body?.phone || "").trim();
+    if (!cleanPhone) return res.status(400).json({ error: "অনুগ্রহ করে আপনার রেজিস্টার্ড ফোন নম্বর দিন।" });
+    const normInput = normalizeCustomerLookupPhone(cleanPhone);
+    const customers = readJson(CUSTOMERS_FILE, []);
+    const c = customers.find(u => {
+      const up = String(u.phone || "").trim();
+      return up === cleanPhone || (normInput && normalizeCustomerLookupPhone(up) === normInput);
+    });
+    if (!c) {
+      return res.status(404).json({ error: "এই ফোন নম্বর দিয়ে কোনো অ্যাকাউন্ট পাওয়া যায়নি।" });
+    }
+
+    const key = normalizeCustomerLookupPhone(c.phone) || c.phone;
+    const existing = customerResetOtps.get(key);
+    const now = Date.now();
+    if (existing && now - existing.lastSentAt < 60 * 1000) {
+      const waitSec = Math.ceil((60 * 1000 - (now - existing.lastSentAt)) / 1000);
+      return res.status(429).json({ error: `অনুগ্রহ করে ${waitSec} সেকেন্ড পর আবার OTP পাঠানোর চেষ্টা করুন।` });
+    }
+
+    const otp = String(crypto.randomInt(100000, 999999));
+    customerResetOtps.set(key, {
+      otp,
+      expiresAt: now + 2 * 60 * 1000,
+      attempts: 0,
+      lastSentAt: now
+    });
+
+    const otpMsg =
+      `🔐 Aureva Skincare পাসওয়ার্ড রিসেট কোড (OTP): ${otp}\n` +
+      `এই কোডটি ২ মিনিট পর্যন্ত কার্যকর থাকবে। নিরাপত্তার জন্য এটি কারো সাথে শেয়ার করবেন না।`;
+    const sendRes = await sendWhatsAppBotMessage(c.phone, otpMsg, { type: "password_reset_otp" });
+    if (sendRes && sendRes.ok) {
+      return res.json({
+        status: "sent",
+        channel: "whatsapp",
+        message: "আপনার WhatsApp নম্বরে ৬ সংখ্যার OTP কোড পাঠানো হয়েছে। এটি ২ মিনিট কার্যকর থাকবে।"
+      });
+    }
+
+    // Fallback: send OTP via SMS to phone number
+    const smsRes = await sendSmsOtpMessage(c.phone, `Aureva Skincare Password Reset OTP: ${otp} (Valid for 2 minutes).`);
+    if (smsRes && smsRes.ok) {
+      return res.json({
+        status: "sent",
+        channel: "sms",
+        message: "WhatsApp-এ OTP পাঠানো যায়নি, তাই আপনার ফোন নম্বরে SMS-এ ৬ সংখ্যার OTP পাঠানো হয়েছে। এটি ২ মিনিট কার্যকর থাকবে।"
+      });
+    }
+
+    const s = getSettings();
+    const supportWa = String(s.WHATSAPP_NUMBER || "").replace(/\D/g, "");
+    return res.json({
+      status: "unavailable",
+      channel: "manual",
+      whatsappSupport: supportWa,
+      message: "এই মুহূর্তে অটোমেটিক WhatsApp বা SMS OTP পাঠানো যায়নি। অনুগ্রহ করে আমাদের WhatsApp সাপোর্টে মেসেজ করে পাসওয়ার্ড রিসেট করে নিন।"
+    });
+  } catch (err) {
+    console.error("forgot-password/request error:", err);
+    return res.status(500).json({ error: "OTP পাঠাতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।" });
+  }
+});
+
+app.post("/api/customers/forgot-password/reset", (req, res) => {
+  try {
+    const cleanPhone = String(req.body?.phone || "").trim();
+    const cleanOtp = String(req.body?.otp || "").trim();
+    const newPassword = String(req.body?.newPassword || "");
+
+    if (!cleanPhone || !cleanOtp || !newPassword) {
+      return res.status(400).json({ error: "ফোন নম্বর, OTP কোড এবং নতুন পাসওয়ার্ড—সবগুলো দিন।" });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: "নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।" });
+    }
+
+    const normInput = normalizeCustomerLookupPhone(cleanPhone);
+    const customers = readJson(CUSTOMERS_FILE, []);
+    const idx = customers.findIndex(u => {
+      const up = String(u.phone || "").trim();
+      return up === cleanPhone || (normInput && normalizeCustomerLookupPhone(up) === normInput);
+    });
+    if (idx === -1) {
+      return res.status(404).json({ error: "এই ফোন নম্বর দিয়ে কোনো অ্যাকাউন্ট পাওয়া যায়নি।" });
+    }
+
+    const c = customers[idx];
+    const key = normalizeCustomerLookupPhone(c.phone) || c.phone;
+    const entry = customerResetOtps.get(key);
+    if (!entry) {
+      return res.status(400).json({ error: "কোনো সক্রিয় OTP পাওয়া যায়নি। প্রথমে OTP কোড পাঠান।" });
+    }
+    if (Date.now() > entry.expiresAt) {
+      customerResetOtps.delete(key);
+      return res.status(400).json({ error: "OTP কোডের মেয়াদ শেষ হয়ে গেছে। আবার নতুন OTP নিন।" });
+    }
+    if (entry.attempts >= 5) {
+      customerResetOtps.delete(key);
+      return res.status(429).json({ error: "অনেকবার ভুল OTP দেওয়া হয়েছে। আবার নতুন OTP নিন।" });
+    }
+    if (entry.otp !== cleanOtp) {
+      entry.attempts += 1;
+      return res.status(400).json({ error: "ভুল OTP কোড। অনুগ্রহ করে সঠিক কোডটি দিন।" });
+    }
+
+    customers[idx].passwordHash = hashPassword(newPassword);
+    customers[idx].passwordUpdatedAt = new Date().toISOString();
+    writeJson(CUSTOMERS_FILE, customers);
+    customerResetOtps.delete(key);
+
+    return res.json({
+      status: "success",
+      token: signCustomerToken(c.phone),
+      customer: { name: c.name, phone: c.phone, email: c.email, address: c.address },
+      message: "পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!"
+    });
+  } catch (err) {
+    console.error("forgot-password/reset error:", err);
+    return res.status(500).json({ error: "পাসওয়ার্ড পরিবর্তন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" });
+  }
 });
 
 app.get("/api/customers", (req, res) => {
@@ -3138,7 +3429,8 @@ app.put("/api/customers/profile", (req, res) => {
   if (name !== undefined && String(name).trim()) customers[idx].name = String(name).trim();
   if (email !== undefined) customers[idx].email = String(email).trim();
   if (address !== undefined) customers[idx].address = String(address).trim();
-  if (newPassword && String(newPassword).length >= 4) customers[idx].passwordHash = hashPassword(newPassword);
+  if (newPassword !== undefined && String(newPassword).length > 0 && String(newPassword).length < 8) return res.status(400).json({ error: "New password must be at least 8 characters long." });
+  if (newPassword && String(newPassword).length >= 8) customers[idx].passwordHash = hashPassword(newPassword);
   writeJson(CUSTOMERS_FILE, customers);
   const c = customers[idx];
   res.json({ status: "success", customer: { name: c.name, phone: c.phone, email: c.email, address: c.address } });
@@ -4059,6 +4351,14 @@ app.post("/api/orders/cod", async (req, res) => {
   const finalTotal = Math.max(0, subNum - finalDiscount + delivNum);
   const earnedPts = Math.floor(Math.max(0, subNum - finalDiscount) / 100);
   if (earnedPts > 0) addLoyaltyPoints(phone, earnedPts, "Purchase Reward (৳100 = 1 pt)", finalRef);
+  // Non-blocking server-side Meta Conversions API Purchase event (when configured)
+  sendMetaCapiEvent("Purchase", {
+    eventId: finalRef,
+    value: finalTotal,
+    contentIds: Array.isArray(items) ? items.map(it => String(it.id || it.productId || "")).filter(Boolean) : [],
+    numItems: Array.isArray(items) ? items.reduce((s, it) => s + (Number(it.qty) || 1), 0) : 0,
+    sourceUrl: `${BASE_URL || "https://www.aurevaskincarebd.com"}/`
+  }, { phone, email }, req).catch(() => {});
 
   const enrichedItems = enrichOrderItems(items, finalRef);
   const orders = readJson(ORDERS_FILE, []);

@@ -912,7 +912,29 @@
         <form id="custLoginForm" autocomplete="off" class="space-y-3 text-xs">
           <input id="custLoginPhone" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" type="tel" required placeholder="Phone Number (01XXXXXXXXX)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3]" />
           <input id="custLoginPass" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" type="password" required placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3]" />
+          <div class="flex justify-end -mt-1">
+            <button id="custOpenForgotBtn" type="button" class="text-[11px] font-semibold text-[#B8533E] hover:underline">Forgot Password?</button>
+          </div>
           <button type="submit" class="w-full py-2.5 rounded-full bg-[#1F1D1A] text-white font-semibold">Sign In</button>
+        </form>
+        <form id="custForgotForm" autocomplete="off" class="hidden space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-white border border-[#E6DEC8]">
+            <p class="font-bold text-[#1F1D1A]">Reset Your Password</p>
+            <p class="text-[11px] text-[#645E56] mt-0.5">আপনার রেজিস্টার্ড ফোন নম্বর দিন — WhatsApp-এ (অথবা না গেলে SMS-এ) ৬ সংখ্যার OTP পাঠানো হবে। মেয়াদ ২ মিনিট।</p>
+          </div>
+          <div id="custForgotStatus" class="hidden p-2.5 rounded-xl text-[11px] leading-relaxed"></div>
+          <input id="custForgotPhone" autocomplete="off" type="tel" required placeholder="Registered Phone Number (01XXXXXXXXX)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3]" />
+          <div id="custForgotStep2" class="hidden space-y-3">
+            <input id="custForgotOtp" autocomplete="one-time-code" inputmode="numeric" maxlength="6" type="text" placeholder="6-Digit OTP Code" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3] tracking-widest font-semibold" />
+            <input id="custForgotNewPass" autocomplete="new-password" type="password" minlength="8" placeholder="New Password (min 8 characters)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3]" />
+            <input id="custForgotConfirmPass" autocomplete="new-password" type="password" placeholder="Confirm New Password" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DFD5C3]" />
+          </div>
+          <button id="custForgotSendOtpBtn" type="button" class="w-full py-2.5 rounded-full bg-[#B8533E] text-white font-semibold hover:opacity-95 transition">Send OTP (WhatsApp / SMS)</button>
+          <button id="custForgotResetBtn" type="submit" class="hidden w-full py-2.5 rounded-full bg-[#1F1D1A] text-white font-semibold">Reset Password & Sign In</button>
+          <div class="flex items-center justify-between pt-1">
+            <button id="custForgotBackBtn" type="button" class="text-[11px] font-semibold text-[#463E38] hover:underline">← Back to Login</button>
+            <button id="custForgotResendBtn" type="button" class="hidden text-[11px] font-semibold text-[#B8533E] hover:underline">Resend OTP</button>
+          </div>
         </form>
         <form id="custRegForm" autocomplete="off" class="hidden space-y-3 text-xs">
           <input id="custRegName" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" type="text" required placeholder="Full Name" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
@@ -1836,7 +1858,7 @@
       state.cart[id] = current + 1;
       renderCart();
       showToast(`Added "${prod.name}" to your bag.`);
-      if (typeof window.fbq === "function") { try { window.fbq("track", "AddToCart", { content_name: prod.name, value: getEffectivePrice(prod), currency: "BDT" }); } catch {} }
+      if (typeof window.fbq === "function") { try { window.fbq("track", "AddToCart", { content_ids: [String(prod.id)], content_type: "product", content_name: prod.name, value: getEffectivePrice(prod), currency: "BDT" }); } catch {} }
     }
 
     function updateCartQty(id, delta) {
@@ -2129,6 +2151,7 @@
       const inStock = Number(p.stock) > 0 || Boolean(p.excludeFromInventory);
       const effPrice = getEffectivePrice(p);
       const hasDiscount = effPrice < Number(p.price);
+      if (typeof window.fbq === "function") { try { window.fbq("track", "ViewContent", { content_ids: [String(p.id)], content_type: "product", content_name: p.name, value: effPrice, currency: "BDT" }); } catch {} }
 
       const pdMainImg = document.getElementById("pdImage");
       const pdCounterEl = document.getElementById("pdImgCounter");
@@ -3110,6 +3133,17 @@
       document.getElementById("checkoutBtn").addEventListener("click", () => {
         document.getElementById("cartDrawer").classList.add("hidden");
         document.getElementById("checkoutModal").classList.remove("hidden");
+        if (typeof window.fbq === "function") {
+          try {
+            const cIds = Object.keys(state.cart || {}).filter(k => state.cart[k] > 0).map(String);
+            const cItems = cIds.reduce((s, k) => s + (Number(state.cart[k]) || 0), 0);
+            const cVal = cIds.reduce((s, k) => {
+              const pr = PRODUCTS.find(x => String(x.id) === k);
+              return s + (pr ? getEffectivePrice(pr) * (Number(state.cart[k]) || 0) : 0);
+            }, 0);
+            window.fbq("track", "InitiateCheckout", { content_ids: cIds, content_type: "product", num_items: cItems, value: cVal, currency: "BDT" });
+          } catch {}
+        }
       });
       document.getElementById("closeCheckoutBtn").addEventListener("click", () => {
         document.getElementById("checkoutModal").classList.add("hidden");
@@ -3214,6 +3248,13 @@
               if (data.orderRef) orderRef = data.orderRef;
               trackingCode = data.trackingCode || "";
               window.__LOYALTY_EARNED_LAST__ = Number(data.loyaltyPointsEarned) || 0;
+              if (typeof window.fbq === "function") {
+                try {
+                  const pIds = Array.isArray(items) ? items.map(it => String(it.id || it.productId || "")).filter(Boolean) : [];
+                  const pQty = Array.isArray(items) ? items.reduce((s, it) => s + (Number(it.qty) || 1), 0) : 0;
+                  window.fbq("track", "Purchase", { content_ids: pIds, content_type: "product", num_items: pQty, value: Number(total) || 0, currency: "BDT", order_id: String(orderRef) }, { eventID: String(orderRef) });
+                } catch {}
+              }
             } else {
               orderRef = "ORD-LOCAL";
             }
@@ -3372,17 +3413,136 @@
       document.getElementById("closeCustomerModalBtn")?.addEventListener("click", () => {
         document.getElementById("customerModal").classList.add("hidden");
       });
+      const showCustForgotView = (show) => {
+        const loginF = document.getElementById("custLoginForm");
+        const regF = document.getElementById("custRegForm");
+        const forgotF = document.getElementById("custForgotForm");
+        if (!forgotF) return;
+        if (show) {
+          loginF?.classList.add("hidden");
+          regF?.classList.add("hidden");
+          forgotF.classList.remove("hidden");
+          document.getElementById("custForgotStep2")?.classList.add("hidden");
+          document.getElementById("custForgotResetBtn")?.classList.add("hidden");
+          document.getElementById("custForgotResendBtn")?.classList.add("hidden");
+          document.getElementById("custForgotSendOtpBtn")?.classList.remove("hidden");
+          const st = document.getElementById("custForgotStatus");
+          if (st) { st.classList.add("hidden"); st.textContent = ""; }
+          const loginPhone = document.getElementById("custLoginPhone")?.value.trim() || "";
+          const fp = document.getElementById("custForgotPhone");
+          if (fp && loginPhone) fp.value = loginPhone;
+        } else {
+          forgotF.classList.add("hidden");
+          loginF?.classList.remove("hidden");
+        }
+      };
+      const setForgotStatus = (msg, type = "info", supportWa = "") => {
+        const st = document.getElementById("custForgotStatus");
+        if (!st) return;
+        st.classList.remove("hidden");
+        st.className = "p-2.5 rounded-xl text-[11px] leading-relaxed " + (
+          type === "success" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" :
+          type === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" :
+          "bg-amber-50 text-amber-900 border border-amber-200"
+        );
+        st.innerHTML = "";
+        const span = document.createElement("span");
+        span.textContent = msg;
+        st.appendChild(span);
+        if (supportWa) {
+          const link = document.createElement("a");
+          link.href = `https://wa.me/${encodeURIComponent(supportWa)}?text=${encodeURIComponent("Hello Aureva, I forgot my account password. Please help me reset it.")}`;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.className = "block mt-1.5 font-bold underline text-[#B8533E]";
+          link.textContent = "WhatsApp সাপোর্টে মেসেজ করুন →";
+          st.appendChild(link);
+        }
+      };
+      const requestForgotOtp = async () => {
+        const phone = document.getElementById("custForgotPhone")?.value.trim() || "";
+        if (!phone) { setForgotStatus("অনুগ্রহ করে আপনার ফোন নম্বর দিন।", "error"); return; }
+        const btn = document.getElementById("custForgotSendOtpBtn");
+        const rbtn = document.getElementById("custForgotResendBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Sending OTP..."; }
+        if (rbtn) { rbtn.disabled = true; }
+        try {
+          const res = await fetch("/api/customers/forgot-password/request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setForgotStatus(data.error || "OTP পাঠানো যায়নি।", "error");
+          } else if (data.status === "sent") {
+            setForgotStatus(data.message || "WhatsApp-এ OTP পাঠানো হয়েছে।", "success");
+            document.getElementById("custForgotStep2")?.classList.remove("hidden");
+            document.getElementById("custForgotResetBtn")?.classList.remove("hidden");
+            document.getElementById("custForgotResendBtn")?.classList.remove("hidden");
+            document.getElementById("custForgotSendOtpBtn")?.classList.add("hidden");
+            document.getElementById("custForgotOtp")?.focus();
+          } else {
+            setForgotStatus(data.message || "অটোমেটিক OTP পাঠানো যায়নি।", "info", data.whatsappSupport || "");
+          }
+        } catch {
+          setForgotStatus("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।", "error");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Send OTP (WhatsApp / SMS)"; }
+          if (rbtn) { rbtn.disabled = false; }
+        }
+      };
+      document.getElementById("custOpenForgotBtn")?.addEventListener("click", () => showCustForgotView(true));
+      document.getElementById("custForgotBackBtn")?.addEventListener("click", () => showCustForgotView(false));
+      document.getElementById("custForgotSendOtpBtn")?.addEventListener("click", requestForgotOtp);
+      document.getElementById("custForgotResendBtn")?.addEventListener("click", requestForgotOtp);
+      document.getElementById("custForgotForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const phone = document.getElementById("custForgotPhone")?.value.trim() || "";
+        const otp = document.getElementById("custForgotOtp")?.value.trim() || "";
+        const newPassword = document.getElementById("custForgotNewPass")?.value || "";
+        const confirmPass = document.getElementById("custForgotConfirmPass")?.value || "";
+        if (!otp) { setForgotStatus("অনুগ্রহ করে ৬ সংখ্যার OTP কোডটি দিন।", "error"); return; }
+        if (newPassword.length < 8) { setForgotStatus("নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।", "error"); return; }
+        if (newPassword !== confirmPass) { setForgotStatus("নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মিলছে না।", "error"); return; }
+        const btn = document.getElementById("custForgotResetBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Resetting..."; }
+        try {
+          const res = await fetch("/api/customers/forgot-password/reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone, otp, newPassword })
+          });
+          const data = await res.json();
+          if (res.ok && data.token) {
+            custToken = data.token; custInfo = data.customer;
+            try { localStorage.setItem("aureva_cust_token", custToken); localStorage.setItem("aureva_cust_info", JSON.stringify(custInfo)); } catch {}
+            document.getElementById("custForgotForm")?.reset();
+            showCustForgotView(false);
+            syncCustomerUi();
+            showToast("পাসওয়ার্ড পরিবর্তন হয়েছে! আপনি এখন লগইন আছেন।");
+          } else {
+            setForgotStatus(data.error || "পাসওয়ার্ড পরিবর্তন করা যায়নি।", "error");
+          }
+        } catch {
+          setForgotStatus("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।", "error");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Reset Password & Sign In"; }
+        }
+      });
       document.getElementById("custTabLoginBtn")?.addEventListener("click", () => {
         document.getElementById("custTabLoginBtn").className = "py-2 rounded-lg bg-[#1F1D1A] text-white";
         document.getElementById("custTabRegBtn").className = "py-2 rounded-lg text-[#463E38]";
         document.getElementById("custLoginForm").classList.remove("hidden");
         document.getElementById("custRegForm").classList.add("hidden");
+        document.getElementById("custForgotForm")?.classList.add("hidden");
       });
       document.getElementById("custTabRegBtn")?.addEventListener("click", () => {
         document.getElementById("custTabRegBtn").className = "py-2 rounded-lg bg-[#1F1D1A] text-white";
         document.getElementById("custTabLoginBtn").className = "py-2 rounded-lg text-[#463E38]";
         document.getElementById("custRegForm").classList.remove("hidden");
         document.getElementById("custLoginForm").classList.add("hidden");
+        document.getElementById("custForgotForm")?.classList.add("hidden");
       });
       document.getElementById("custLoginForm")?.addEventListener("submit", async (e) => {
         e.preventDefault();
