@@ -5264,8 +5264,63 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     const phoneId = String(s.WA_META_PHONE_ID || "").trim();
     const token = String(s.WA_META_TOKEN || "").trim();
     if (!phoneId || !token) return { ok: false };
+
+    // Upload binary directly to Meta Media API so postimg.cc / hotlink / crawler blocks never drop images!
+    let uploadedMediaId = "";
+    let uploadErr = "";
+    if (typeof FormData !== "undefined" && typeof Blob !== "undefined") {
+      try {
+        const dlCtrl = new AbortController();
+        const dlTimer = setTimeout(() => dlCtrl.abort(), 15000);
+        const dl = await fetch(mediaUrl, {
+          signal: dlCtrl.signal,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Accept": mediaType === "video" ? "video/*,*/*" : "image/jpeg,image/png,image/webp,image/*,*/*"
+          }
+        });
+        clearTimeout(dlTimer);
+        if (dl.ok) {
+          const buf = Buffer.from(await dl.arrayBuffer());
+          const rawCt = String(dl.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          const mimeType = (rawCt.startsWith("image/") || rawCt.startsWith("video/"))
+            ? rawCt
+            : (mediaType === "video" ? "video/mp4" : "image/jpeg");
+          const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : mimeType.includes("mp4") ? "mp4" : "jpg";
+          if (buf.length > 100 && buf.length <= 16 * 1024 * 1024) {
+            const fd = new FormData();
+            fd.append("messaging_product", "whatsapp");
+            fd.append("type", mimeType);
+            fd.append("file", new Blob([buf], { type: mimeType }), `product.${ext}`);
+            const up = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/media`, {
+              method: "POST",
+              headers: { "Authorization": `Bearer ${token}` },
+              body: fd
+            });
+            const upJson = await up.json().catch(() => ({}));
+            if (up.ok && upJson.id) {
+              uploadedMediaId = String(upJson.id);
+            } else {
+              uploadErr = upJson.error?.message || `Media upload HTTP ${up.status}`;
+            }
+          } else {
+            uploadErr = `Invalid media size (${buf.length} bytes)`;
+          }
+        } else {
+          uploadErr = `Download HTTP ${dl.status}`;
+        }
+      } catch (ue) {
+        uploadErr = ue.message || "Media upload error";
+      }
+    }
+
     const payload = { messaging_product: "whatsapp", to: waNum, type: mediaType };
-    payload[mediaType] = caption ? { link: mediaUrl, caption } : { link: mediaUrl };
+    if (uploadedMediaId) {
+      payload[mediaType] = caption ? { id: uploadedMediaId, caption } : { id: uploadedMediaId };
+    } else {
+      console.warn(`[WA media] Direct upload failed (${uploadErr}), falling back to link: ${mediaUrl}`);
+      payload[mediaType] = caption ? { link: mediaUrl, caption } : { link: mediaUrl };
+    }
     const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
       method: "POST",
       headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
@@ -5274,8 +5329,9 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     const d = await r.json().catch(() => ({}));
     const ok = Boolean(r.ok && d.messages);
     const errMsg = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
-    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: errMsg });
-    return { ok, error: errMsg };
+    const modeTag = uploadedMediaId ? "via upload" : "via link";
+    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType} (${modeTag}): ${mediaUrl}]`, ok, error: errMsg });
+    return { ok, error: errMsg, uploaded: Boolean(uploadedMediaId) };
   } catch (e) {
     logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[Failed ${mediaType}: ${mediaUrl}]`, ok: false, error: e.message });
     return { ok: false, error: e.message };
@@ -5462,6 +5518,16 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     let text = "";
     let incomingMsgId = "";
     let isNonTextMedia = false;
+
+    // Meta Cloud API async delivery failure logger
+    const metaStatus = body.entry?.[0]?.changes?.[0]?.value?.statuses?.[0];
+    if (metaStatus && metaStatus.status === "failed" && metaStatus.recipient_id) {
+      const stErr = metaStatus.errors?.[0];
+      const errDetail = stErr ? `${stErr.code || ""} ${stErr.title || stErr.message || ""}`.trim() : "Delivery failed";
+      console.error(`[WA async FAILED] to ${metaStatus.recipient_id}:`, errDetail);
+      logWaMessage(metaStatus.recipient_id, "", { dir: "out", by: "ai", text: `[WhatsApp delivery FAILED: ${errDetail}]`, ok: false, error: errDetail });
+      return;
+    }
 
     // Meta Cloud API format
     const metaMsg = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
