@@ -235,6 +235,73 @@ function getSslUrls(settings) {
   };
 }
 
+function buildOrderItemsWithoutDeduct(rawItems) {
+  const products = getProducts();
+  return (Array.isArray(rawItems) ? rawItems : []).map(it => {
+    const prod = products.find(p => p.id === it.id);
+    const qty = Math.max(1, Number(it.qty) || 1);
+    const unitCost = prod ? (Number(prod.costPrice) || 0) : 0;
+    const fullProdName = prod
+      ? (prod.size && !String(prod.name || "").toLowerCase().includes(String(prod.size).toLowerCase()) ? `${prod.name} ${prod.size}` : prod.name)
+      : (it.name || "");
+    return { ...it, name: fullProdName || it.name, sku: prod?.sku || it.sku || "", qty, costPrice: unitCost, lineCost: unitCost * qty };
+  });
+}
+
+function deductOrderStockAndSyncSheet(order) {
+  if (!order || order.stockDeducted !== false || !Array.isArray(order.items) || !order.items.length) return false;
+  order.items = enrichOrderItems(order.items, order.orderRef);
+  order.stockDeducted = true;
+  order.stockRestored = false;
+  const trackingLabel = order.courier?.trackingCode
+    ? `${order.courier.provider || "Courier"}: ${order.courier.trackingCode}`
+    : (order.sourceLabel || "Website");
+  pushToGoogleSheet("ORDER_SALE", {
+    orderRef: order.orderRef,
+    customerName: order.name,
+    phone: order.phone,
+    address: order.address,
+    deliveryCharge: order.deliveryCharge || 0,
+    total: order.total || 0,
+    paymentMethod: order.paymentMethod || "COD",
+    deliveryStatus: "পেন্ডিং",
+    tracking: trackingLabel,
+    channel: order.sourceLabel || "Website",
+    items: order.items,
+    products: getProducts()
+  });
+  return true;
+}
+
+function restoreOrderStock(order, reason = "CANCELLED") {
+  if (!order || order.stockRestored === true || order.stockDeducted === false || !Array.isArray(order.items) || !order.items.length) return false;
+  const prods = getProducts();
+  let changed = false;
+  order.items.forEach(it => {
+    const prod = prods.find(p => p.id === it.id);
+    const qty = Math.max(1, Number(it.qty) || 1);
+    if (prod) {
+      const prevStock = Number(prod.stock) || 0;
+      prod.stock = prevStock + qty;
+      changed = true;
+      appendInventoryLog({
+        productId: prod.id,
+        sku: prod.sku || "",
+        productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+        type: "RETURN",
+        delta: qty,
+        previousStock: prevStock,
+        newStock: prod.stock,
+        note: `Restored (${reason}) - Order ${order.orderRef}`
+      });
+    }
+  });
+  if (changed) writeJson(PRODUCTS_FILE, prods);
+  order.stockRestored = true;
+  order.stockDeducted = false;
+  return changed;
+}
+
 async function autoBookOrder(orderRef, preferredProvider) {
   const orders = readJson(ORDERS_FILE, []);
   const idx = orders.findIndex(o => o.orderRef === orderRef);
@@ -244,10 +311,7 @@ async function autoBookOrder(orderRef, preferredProvider) {
   const result = await bookParcel(orders[idx], preferredProvider, settings);
   if (result.booked && result.courier) {
     orders[idx].courier = result.courier;
-    if (orders[idx].stockDeducted === false && Array.isArray(orders[idx].items)) {
-      orders[idx].items = enrichOrderItems(orders[idx].items, orders[idx].orderRef);
-      orders[idx].stockDeducted = true;
-    }
+    deductOrderStockAndSyncSheet(orders[idx]);
     writeJson(ORDERS_FILE, orders);
   }
   return result;
@@ -2645,7 +2709,10 @@ app.delete("/api/orders/:orderRef", (req, res) => {
   RECENTLY_DELETED_ORDER_REFS.set(targetUpper, Date.now());
   const before = readJson(ORDERS_FILE, []);
   const targetOrder = before.find(o => String(o.orderRef || "").trim().toUpperCase() === targetUpper);
-  if (targetOrder) reverseOrderLoyaltyPoints(targetOrder, "ORDER_DELETED");
+  if (targetOrder) {
+    reverseOrderLoyaltyPoints(targetOrder, "ORDER_DELETED");
+    restoreOrderStock(targetOrder, "ORDER_DELETED");
+  }
   const orders = before.filter(o => String(o.orderRef || "").trim().toUpperCase() !== targetUpper);
   writeJson(ORDERS_FILE, orders);
   pushToGoogleSheet("ORDER_DELETE", { orderRef: targetRef });
@@ -2663,6 +2730,7 @@ app.post("/api/orders/bulk-delete", (req, res) => {
   before.forEach(o => {
     if (refsUpper.has(String(o.orderRef || "").trim().toUpperCase())) {
       reverseOrderLoyaltyPoints(o, "ORDER_DELETED");
+      restoreOrderStock(o, "ORDER_DELETED");
     }
   });
   const orders = before.filter(o => !refsUpper.has(String(o.orderRef || "").trim().toUpperCase()));
@@ -4111,30 +4179,13 @@ app.post("/api/orders/:orderRef/delivery-status", (req, res) => {
   if (nextStatus === "CANCELLED" || nextStatus === "RETURNED") {
     reverseOrderLoyaltyPoints(orders[idx], `ORDER_${nextStatus}`);
   }
-  if ((nextStatus === "CANCELLED" || nextStatus === "RETURNED") && !orders[idx].stockRestored && orders[idx].stockDeducted !== false && Array.isArray(orders[idx].items)) {
-    const prods = getProducts();
-    let changed = false;
-    orders[idx].items.forEach(it => {
-      const prod = prods.find(p => p.id === it.id);
-      const qty = Math.max(1, Number(it.qty) || 1);
-      if (prod) {
-        const prevStock = Number(prod.stock) || 0;
-        prod.stock = prevStock + qty;
-        changed = true;
-        appendInventoryLog({
-          productId: prod.id,
-          sku: prod.sku || "",
-          productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
-          type: "RETURN",
-          delta: qty,
-          previousStock: prevStock,
-          newStock: prod.stock,
-          note: `Restored (${nextStatus}) - Order ${orders[idx].orderRef}`
-        });
-      }
+  if (nextStatus === "CANCELLED" || nextStatus === "RETURNED") {
+    restoreOrderStock(orders[idx], nextStatus);
+    pushToGoogleSheet("ORDER_STATUS_UPDATE", {
+      orderRef: orders[idx].orderRef,
+      deliveryStatus: nextStatus === "RETURNED" ? "রিটার্নড" : "ক্যানসেলড",
+      tracking: orders[idx].courier?.trackingCode ? `${orders[idx].courier.provider || ""}: ${orders[idx].courier.trackingCode}` : undefined
     });
-    if (changed) writeJson(PRODUCTS_FILE, prods);
-    orders[idx].stockRestored = true;
   }
   writeJson(ORDERS_FILE, orders);
   res.json({ status: "success", order: orders[idx] });
@@ -4173,31 +4224,7 @@ async function runCourierAutoSync(force = false) {
           reverseOrderLoyaltyPoints(orders[i], "COURIER_CANCELLED");
           newlyCancelled++;
           dirty = true;
-          if (!orders[i].stockRestored && Array.isArray(orders[i].items)) {
-            const prods = getProducts();
-            let pChanged = false;
-            orders[i].items.forEach(it => {
-              const prod = prods.find(p => p.id === it.id);
-              const qty = Math.max(1, Number(it.qty) || 1);
-              if (prod) {
-                const prevStock = Number(prod.stock) || 0;
-                prod.stock = prevStock + qty;
-                pChanged = true;
-                appendInventoryLog({
-                  productId: prod.id,
-                  sku: prod.sku || "",
-                  productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}`.trim(),
-                  type: "RETURN",
-                  delta: qty,
-                  previousStock: prevStock,
-                  newStock: prod.stock,
-                  note: `Auto Courier Cancel/Return - ${orders[i].orderRef}`
-                });
-              }
-            });
-            if (pChanged) writeJson(PRODUCTS_FILE, prods);
-            orders[i].stockRestored = true;
-          }
+          restoreOrderStock(orders[i], "COURIER_CANCELLED");
           pushToGoogleSheet("ORDER_STATUS_UPDATE", { orderRef: orders[i].orderRef, deliveryStatus: "ক্যানসেলড", tracking: `${orders[i].courier.provider || ""}: ${orders[i].courier.trackingCode}` });
         }
       }
@@ -4208,7 +4235,7 @@ async function runCourierAutoSync(force = false) {
     const updatedMap = new Map(orders.map(o => [String(o.orderRef || "").trim().toUpperCase(), o]));
     const mergedOrders = latestOrders.map(lo => {
       const u = updatedMap.get(String(lo.orderRef || "").trim().toUpperCase());
-      return u ? { ...lo, courier: u.courier, deliveryStatus: u.deliveryStatus, deliveredAt: u.deliveredAt, paymentStatus: u.paymentStatus, stockRestored: u.stockRestored } : lo;
+      return u ? { ...lo, courier: u.courier, deliveryStatus: u.deliveryStatus, deliveredAt: u.deliveredAt, paymentStatus: u.paymentStatus, stockRestored: u.stockRestored, stockDeducted: u.stockDeducted } : lo;
     });
     writeJson(ORDERS_FILE, mergedOrders);
   }
@@ -4365,7 +4392,7 @@ app.post("/api/orders/cod", async (req, res) => {
     sourceUrl: `${BASE_URL || "https://www.aurevaskincarebd.com"}/`
   }, { phone, email }, req).catch(() => {});
 
-  const enrichedItems = enrichOrderItems(items, finalRef);
+  const enrichedItems = buildOrderItemsWithoutDeduct(items);
   const orders = readJson(ORDERS_FILE, []);
   const record = {
     orderRef: finalRef,
@@ -4376,6 +4403,8 @@ app.post("/api/orders/cod", async (req, res) => {
     email: email || "",
     address,
     items: enrichedItems,
+    stockDeducted: false,
+    stockRestored: false,
     itemsSummary: itemsSummary || "",
     subtotal: subNum,
     deliveryCharge: delivNum,
@@ -4525,7 +4554,9 @@ app.post("/api/pay/sslcommerz", async (req, res) => {
       phone,
       email: email || "",
       address,
-      items: Array.isArray(items) ? items : [],
+      items: buildOrderItemsWithoutDeduct(items),
+      stockDeducted: false,
+      stockRestored: false,
       itemsSummary: itemsSummary || "",
       total: numericTotal,
       utmSource: String(req.body?.utmSource || "").trim(),
@@ -5103,6 +5134,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
         prod = products.find(p => `${p.brand || ""} ${p.name || ""} ${p.size || ""}`.toLowerCase().includes(nmStr));
       }
       if (!prod) continue;
+      if (!prod.excludeFromInventory && Number(prod.stock) <= 0) continue;
       const qty = Math.max(1, Number(it?.qty) || 1);
       const unitPrice = (prod.offerPrice && Number(prod.offerPrice) > 0 && Number(prod.offerPrice) < Number(prod.price))
         ? Number(prod.offerPrice)
@@ -5125,11 +5157,16 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
 
     const normPh = formatBdWaPhone(phone);
     const orders = readJson(ORDERS_FILE, []);
+    const itemSig = (arr) => (Array.isArray(arr) ? arr : []).map(x => `${String(x.id || "").trim()}:${Math.max(1, Number(x.qty) || 1)}`).sort().join("|");
+    const newSig = itemSig(matched);
     const recentDup = orders.find(o => {
       if (!o.isBotAutoOrder) return false;
+      const ds = String(o.deliveryStatus || "").toUpperCase();
+      if (ds === "CANCELLED" || ds === "RETURNED") return false;
       const ageMs = Date.now() - new Date(o.createdAt || 0).getTime();
       if (ageMs > 10 * 60 * 1000) return false;
-      return normPh && formatBdWaPhone(o.phone) === normPh;
+      if (!normPh || formatBdWaPhone(o.phone) !== normPh) return false;
+      return itemSig(o.items) === newSig;
     });
     if (recentDup) return recentDup;
 
@@ -5143,7 +5180,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const deliveryCharge = (_freeThresh > 0 && netSubtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
     const total = netSubtotal + deliveryCharge;
     const finalRef = getNextSequentialOrderRef("BOT");
-    const enrichedItems = enrichOrderItems(matched, finalRef);
+    const enrichedItems = buildOrderItemsWithoutDeduct(matched);
     const itemsSummary = enrichedItems.map(i => `${i.name} x${i.qty}`).join(", ");
     const sourceLabel = platform === "messenger" ? "🤖 Messenger Bot" : platform === "instagram" ? "🤖 Instagram Bot" : "🤖 WhatsApp Bot";
 
@@ -5156,7 +5193,8 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       email: "",
       address,
       items: enrichedItems,
-      stockDeducted: true,
+      stockDeducted: false,
+      stockRestored: false,
       itemsSummary,
       subtotal,
       deliveryCharge,
@@ -5175,20 +5213,6 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       writeJson(ABANDONED_FILE, ab);
     } catch {}
     sendFbCapiEvent("Purchase", { orderRef: record.orderRef, total: record.total, phone, email: "", items: enrichedItems });
-    pushToGoogleSheet("ORDER_SALE", {
-      orderRef: record.orderRef,
-      customerName: record.name,
-      phone: record.phone,
-      address: record.address,
-      deliveryCharge: record.deliveryCharge,
-      total: record.total,
-      paymentMethod: record.paymentMethod,
-      deliveryStatus: "পেন্ডিং",
-      tracking: record.sourceLabel,
-      channel: record.sourceLabel,
-      items: enrichedItems,
-      products: getProducts()
-    });
     if (platform !== "whatsapp" && normPh) {
       (async () => {
         try {
@@ -5253,6 +5277,7 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: errMsg });
     return { ok, error: errMsg };
   } catch (e) {
+    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[Failed ${mediaType}: ${mediaUrl}]`, ok: false, error: e.message });
     return { ok: false, error: e.message };
   }
 }
@@ -5281,6 +5306,49 @@ async function sendMetaSocialMedia(platform, recipientId, mediaType, mediaUrl) {
   }
 }
 
+// Deterministic fallback: detect product from recent chat when AI promises a photo/video but forgets [[SEND_MEDIA:...]]
+function autoDetectBotMediaRequest(userText, replyText, recentMsgs = []) {
+  const asksMedia = /(ছবি|চোবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(userText || ""));
+  const shortNudge = /^(?:ok\s*)?(?:dao|daw|দাও|koi|কই|pathaw|পাঠাও|dekhaw|দেখাও|send)(?:\s*(?:pls|please|plz|প্লিজ|না|na|to|তো))?[?!.।\s]*$/i.test(String(userText || "").trim());
+  const recentAskedMedia = shortNudge && Array.isArray(recentMsgs) && recentMsgs.slice(-6).some(m => /(ছবি|ভিডিও|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(m?.text || "")));
+  const botPromisesMedia = /((?:ছবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)).{0,45}(?:পাঠা|দিচ্ছি|দেওয়া\s*হলো|রিকোয়েস্ট|আবারও|দেখতে\s*পাবেন)|sending.{0,25}(?:photo|image|video)|আশা\s*করছি\s*এবার.{0,25}দেখতে\s*পাবেন)/i.test(String(replyText || ""));
+  if (!asksMedia && !botPromisesMedia && !recentAskedMedia) return null;
+
+  const products = getProducts();
+  const candidates = [];
+  // Check replyText first, then userText, then recent chat newest-to-oldest
+  candidates.push(String(replyText || ""));
+  candidates.push(String(userText || ""));
+  if (Array.isArray(recentMsgs)) {
+    for (let i = recentMsgs.length - 1; i >= Math.max(0, recentMsgs.length - 12); i--) {
+      if (recentMsgs[i]?.text) candidates.push(String(recentMsgs[i].text));
+    }
+  }
+  let bestProd = null;
+  for (const blob of candidates) {
+    const low = blob.toLowerCase();
+    if (!low.trim()) continue;
+    // Match exact product name or strong brand+name overlap
+    let topScore = 0;
+    let topP = null;
+    for (const p of products) {
+      const pname = String(p.name || "").trim().toLowerCase();
+      const brand = String(p.brand || "").trim().toLowerCase();
+      if (!pname) continue;
+      if (low.includes(pname)) { topP = p; topScore = 100; break; }
+      const words = `${brand} ${pname}`.split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+      const hits = words.filter(w => low.includes(w)).length;
+      if (hits >= 3 && hits > topScore) { topScore = hits; topP = p; }
+    }
+    if (topP && topScore >= 3) { bestProd = topP; break; }
+  }
+  if (!bestProd) return null;
+  const wantsVideo = /(video|ভিডিও)/i.test(`${userText || ""}`);
+  const wantsPhoto = /(ছবি|chobi|chhobi|pic|picture|photo|image)/i.test(`${userText || ""}`);
+  const kind = (wantsVideo && wantsPhoto) ? "both" : (wantsVideo ? "video" : "photo");
+  return { id: bestProd.id, kind };
+}
+
 async function dispatchBotProductMedia(platform, targetId, mediaReq) {
   try {
     const prod = getProducts().find(p => p.id === mediaReq?.id);
@@ -5290,7 +5358,7 @@ async function dispatchBotProductMedia(platform, targetId, mediaReq) {
       ? prod.botRealImages.map((u, idx) => resolvePublicBotImageUrl(prod, u, idx)).filter(Boolean)
       : [];
     const fallbackImgs = (!realImgs.length && Array.isArray(prod.images) && prod.images.length)
-      ? prod.images.slice(0, 1).map((u) => u.startsWith("data:image/") ? `https://www.aurevaskincarebd.com/api/prod-img/${encodeURIComponent(prod.id)}/0` : (/^https?:\/\//i.test(u) ? u : ""))
+      ? prod.images.slice(0, 1).map((u) => resolvePublicBotImageUrl(prod, u, 0)).filter(Boolean)
       : [];
     const photosToSend = (realImgs.length ? realImgs : fallbackImgs).slice(0, 3);
     const vidUrl = String(prod.botRealVideoUrl || "").trim();
@@ -5470,6 +5538,13 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
         replyText = "আসসালামু আলাইকুম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি? আপনার স্কিন টাইপ বা কী ধরনের প্রোডাক্ট খুঁজছেন বলবেন প্লিজ।";
       }
     }
+      if (mediaQueue.length === 0) {
+        const autoMq = autoDetectBotMediaRequest(cleanTxt, replyText, thread?.messages || []);
+        if (autoMq) {
+          console.log(`[WA autoDetectBotMedia] Triggered ${autoMq.kind} for ${autoMq.id}`);
+          mediaQueue.push(autoMq);
+        }
+      }
       await sendWhatsAppBotMessage(fromPhone, replyText, { name: thread?.name || senderName, by: aiOn ? "ai" : "bot" });
       for (const mq of mediaQueue) {
         await dispatchBotProductMedia("whatsapp", fromPhone, mq);
@@ -5731,6 +5806,13 @@ app.post("/api/meta-social/webhook", async (req, res) => {
               replyText = `আসসালামু আলাইকুম! Aureva Skincare থেকে বলছি। কীভাবে আপনাকে সাহায্য করতে পারি জানাবেন!`;
             }
           }
+          if (mediaQueue.length === 0) {
+            const autoMq = autoDetectBotMediaRequest(text, replyText, allSocMsgs);
+            if (autoMq) {
+              console.log(`[${platform} autoDetectBotMedia] Triggered ${autoMq.kind} for ${autoMq.id}`);
+              mediaQueue.push(autoMq);
+            }
+          }
           await sendMetaSocialMessage(platform, senderId, replyText, { name: thread?.name || safeSocName, by: "ai" });
           for (const mq of mediaQueue) {
             await dispatchBotProductMedia(platform, senderId, mq);
@@ -5754,7 +5836,10 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           const r1 = await replyToMetaComment("messenger", v.comment_id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const dmRes = await sendCommentPrivateReply("messenger", v.comment_id, `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্য বা অর্ডারের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`);
+            const fbDmText = pubReply
+              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${pubReply}\n\nঅর্ডার করতে বা বিস্তারিত জানতে এখানেই রিপ্লাই করুন 🌸`
+              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্য বা অর্ডারের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`;
+            const dmRes = await sendCommentPrivateReply("messenger", v.comment_id, fbDmText);
             dmOk = dmRes.ok;
           }
           logSocialComment({ platform: "facebook", commentId: v.comment_id, user: senderName, comment: String(v.message), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
@@ -5771,7 +5856,10 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           const r1 = await replyToMetaComment("instagram", v.id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const dmRes = await sendCommentPrivateReply("instagram", v.id, `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে বা অর্ডার করতে এখানেই DM করুন 🌸`);
+            const igDmText = pubReply
+              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${pubReply}\n\nঅর্ডার করতে বা আরও জানতে এখানেই DM করুন 🌸`
+              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে বা অর্ডার করতে এখানেই DM করুন 🌸`;
+            const dmRes = await sendCommentPrivateReply("instagram", v.id, igDmText);
             dmOk = dmRes.ok;
           }
           logSocialComment({ platform: "instagram", commentId: v.id, user: senderName, comment: String(v.text), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
@@ -6132,8 +6220,7 @@ async function runAutoFollowupScheduler(forceManual = false) {
         let ordChanged = false;
         for (const o of ordersList) {
           if (o.autoOrderFollowupSent || o.remindedAt) continue;
-          const st = String(o.status || o.courierStatus || "").toLowerCase();
-          if (!/deliver|complete/i.test(st)) continue;
+          if (!isOrderDelivered(o)) continue;
           const ageDays = (now - new Date(o.createdAt || now).getTime()) / (24 * 3600 * 1000);
           if (ageDays < orderDelayDays) continue;
 
