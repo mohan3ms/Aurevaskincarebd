@@ -459,7 +459,12 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
                   "shippingDetails": {
                     "@type": "OfferShippingDetails",
                     "shippingRate": { "@type": "MonetaryAmount", "value": "70", "currency": "BDT" },
-                    "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "BD" }
+                    "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "BD" },
+                    "deliveryTime": {
+                      "@type": "ShippingDeliveryTime",
+                      "handlingTime": { "@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY" },
+                      "transitTime": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 3, "unitCode": "DAY" }
+                    }
                   },
                   "hasMerchantReturnPolicy": {
                     "@type": "MerchantReturnPolicy",
@@ -4996,7 +5001,7 @@ LANGUAGE RULE (CRITICAL — FOLLOW STRICTLY):
 ${lengthRule}
 ${!isComment ? `CHAT-TO-ORDER RULE: কাস্টমার যদি চ্যাটেই অর্ডার করতে চান, বিনয়ের সাথে তাঁর (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা এবং (৪) প্রোডাক্টের নাম ও পরিমাণ জেনে নিন। এই ৪টি তথ্যই পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে আপনার উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
 [[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
-যদি ৪টি তথ্যের কোনোটি বাকি থাকে, তাহলে [[CREATE_ORDER:...]] ট্যাগ দিবেন না—আগে বাকি তথ্যটি বিনয়ের সাথে চেয়ে নিন।
+যদি ৪টি তথ্যের কোনোটি বাকি থাকে অথবা আপনি এখনো কাস্টমারের কাছ থেকে কনফার্মেশন চাইছেন, তাহলে কোনোভাবেই [[CREATE_ORDER:...]] ট্যাগ দিবেন না। কাস্টমারের প্রতিটা মেসেজের শুরুতে তাঁর পুরো নাম বা "সাহেব" বলবেন না — স্বাভাবিক মানুষের মতো সরাসরি "আপনি" বলে কথা বলুন। কখনোই **double asterisk** (Markdown bold) ব্যবহার করবেন না; পরিষ্কার বাংলা/ইংরেজি লাইন ও নম্বর ব্যবহার করুন।
 SEND-REAL-MEDIA RULE: কাস্টমার যদি কোনো প্রোডাক্টের আসল/রিয়েল ছবি বা ভিডিও চায়, তাহলে উত্তরের শেষে এই হিডেন ট্যাগটি দিন (কাস্টমারকে ট্যাগ দেখাবেন না):
 [[SEND_MEDIA:{"id":"EXACT_ID_FROM_CATALOG","kind":"photo|video|both"}]]` : ""}
 
@@ -5051,11 +5056,15 @@ Your ${platformLabel} reply:`;
                 .trim();
             }
           }
-          // Collapse duplicate 'জি স্যার/ম্যাডাম, জি স্যার,' and drop awkward 'স্যার/ম্যাডাম'
+          // Collapse duplicate greetings, drop awkward 'স্যার/ম্যাডাম' & 'সাহেব', strip **markdown**, and PRESERVE newlines
           out = out
+            .replace(/\*\*/g, "")
+            .replace(/^(?:জি\s*)?(?:[^,\n]{1,40}\s+)?সাহেব[,!।\s]*/i, "")
+            .replace(/\s+সাহেব(?=[,!।\s]|$)/gi, "")
             .replace(/^(জি\s*(?:স্যার\/ম্যাডাম|স্যার|ম্যাডাম)[,!।\s]+)(?=জি\s*(?:স্যার\/ম্যাডাম|স্যার|ম্যাডাম))/i, "")
             .replace(/\s*স্যার\/ম্যাডাম\s*/gi, " ")
-            .replace(/\s{2,}/g, " ")
+            .replace(/[ \t]{2,}/g, " ")
+            .replace(/\n{3,}/g, "\n\n")
             .trim();
           out = out
             .replace(/\s*\(\s*(?:ID|SKU)\s*[:：]\s*[A-Z0-9_-]+\s*\)/gi, "")
@@ -5127,9 +5136,12 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const subtotal = matched.reduce((s, x) => s + (x.price * x.qty), 0);
     const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
     const _s = getSettings();
+    const _bundlePct = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 0 : Math.max(0, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0);
+    const discount = (_bundlePct > 0 && matched.length >= 3) ? Math.round((subtotal * _bundlePct) / 100) : 0;
+    const netSubtotal = Math.max(0, subtotal - discount);
     const _freeThresh = (_s.FREE_DELIVERY_THRESHOLD === "" || _s.FREE_DELIVERY_THRESHOLD === undefined || _s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(_s.FREE_DELIVERY_THRESHOLD) || 0);
-    const deliveryCharge = (_freeThresh > 0 && subtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
-    const total = subtotal + deliveryCharge;
+    const deliveryCharge = (_freeThresh > 0 && netSubtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
+    const total = netSubtotal + deliveryCharge;
     const finalRef = getNextSequentialOrderRef("BOT");
     const enrichedItems = enrichOrderItems(matched, finalRef);
     const itemsSummary = enrichedItems.map(i => `${i.name} x${i.qty}`).join(", ");
@@ -5148,8 +5160,8 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       itemsSummary,
       subtotal,
       deliveryCharge,
-      couponCode: "",
-      discount: 0,
+      couponCode: discount > 0 ? `ROUTINE_${_bundlePct}%` : "",
+      discount,
       total,
       sourceLabel,
       isBotAutoOrder: true,
@@ -5237,8 +5249,9 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     });
     const d = await r.json().catch(() => ({}));
     const ok = Boolean(r.ok && d.messages);
-    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[Sent ${mediaType}: ${mediaUrl}]`, ok, error: ok ? undefined : (d.error?.message || `HTTP ${r.status}`) });
-    return { ok };
+    const errMsg = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
+    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: errMsg });
+    return { ok, error: errMsg };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -5283,9 +5296,23 @@ async function dispatchBotProductMedia(platform, targetId, mediaReq) {
     const vidUrl = String(prod.botRealVideoUrl || "").trim();
 
     if (kind === "photo" || kind === "both") {
+      const cap = `${prod.brand || ""} ${prod.name || ""}`.trim();
+      let sentAnyPhoto = false;
       for (const imgUrl of photosToSend) {
-        if (platform === "whatsapp") await sendWhatsAppBotMedia(targetId, "image", imgUrl, `${prod.brand || ""} ${prod.name || ""}`.trim());
-        else await sendMetaSocialMedia(platform, targetId, "image", imgUrl);
+        const res = platform === "whatsapp"
+          ? await sendWhatsAppBotMedia(targetId, "image", imgUrl, cap)
+          : await sendMetaSocialMedia(platform, targetId, "image", imgUrl);
+        if (res && res.ok) {
+          sentAnyPhoto = true;
+        } else {
+          console.error(`[dispatchBotProductMedia] ${platform} image FAILED for ${prod.id} (${imgUrl}):`, res?.error || "unknown");
+        }
+      }
+      if (!sentAnyPhoto && photosToSend.length > 0) {
+        const pLink = `https://www.aurevaskincarebd.com/product/${encodeURIComponent(makeProductSlug(prod))}`;
+        const fbMsg = `📷 ${cap}-এর ছবি সরাসরি এই লিংকে দেখুন: ${pLink}`;
+        if (platform === "whatsapp") await sendWhatsAppBotMessage(targetId, fbMsg, { by: "ai" });
+        else await sendMetaSocialMessage(platform, targetId, fbMsg, { by: "ai" });
       }
     }
     if ((kind === "video" || kind === "both") && vidUrl) {
@@ -5311,7 +5338,8 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
     .replace(/\[\[CREATE_ORDER:[\s\S]*?\]\]/g, "")
     .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/g, "")
     .trim();
-  if (ordMatch && ordMatch[1]) {
+  const isAskingConfirm = /(নিশ্চিত\s*করলে|অর্ডার\s*করতে\s*চাচ্ছেন|কনফার্ম\s*করতে\s*চাচ্ছেন|নামগুলো\s*নিশ্চিত|নিশ্চিত\s*করবেন\s*কি)/i.test(clean);
+  if (ordMatch && ordMatch[1] && !isAskingConfirm) {
     let ord = null;
     try {
       const payload = JSON.parse(ordMatch[1].trim());
@@ -5323,8 +5351,11 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
       if (threadRef && ord.name && ord.name !== "Customer" && !isNumericIdStr(ord.name)) {
         threadRef.name = ord.name;
       }
-      const eta = ord.deliveryCharge === 70 ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
-      clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}\n💰 মোট বিল (ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
+      const isDhakaOrd = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(String(ord.address || ""));
+      const eta = isDhakaOrd ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
+      const delLabel = ord.deliveryCharge === 0 ? "ফ্রি ডেলিভারি" : `ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ`;
+      const discLine = ord.discount > 0 ? `\n🎁 বান্ডেল ডিসকাউন্ট: -৳${ord.discount.toLocaleString()}` : "";
+      clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}${discLine}\n💰 মোট বিল (${delLabel}): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
     } else {
       clean = "আপনার অর্ডারটি কনফার্ম করার জন্য অনুগ্রহ করে প্রোডাক্টের নাম, আপনার মোবাইল নম্বর এবং সম্পূর্ণ ডেলিভারি ঠিকানাটি আরেকবার একটু স্পষ্টভাবে জানাবেন কি?";
     }
