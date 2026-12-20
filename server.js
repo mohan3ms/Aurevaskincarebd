@@ -4430,7 +4430,6 @@ app.post("/api/orders/cod", async (req, res) => {
     const ab = readJson(ABANDONED_FILE, []).filter(x => (sid ? x.cartSessionId !== sid : true) && (ph ? x.phone !== ph : true));
     writeJson(ABANDONED_FILE, ab);
   } catch {}
-  sendFbCapiEvent("Purchase", { orderRef: record.orderRef, total: record.total, phone, email, items: enrichedItems });
 
   const s = getSettings();
   let courierResult = null;
@@ -4894,7 +4893,8 @@ const DEFAULT_AUREVA_BOT_RULES = [
   "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিন (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিন (চার্জ ৳১৩০)। Cash on Delivery (COD) আছে। ফ্রি ডেলিভারি থ্রেশহোল্ড বা অনলাইন পেমেন্ট ফ্রি ডেলিভারির তথ্য অবশ্যই LIVE WEBSITE STATUS থেকে নেবেন।",
   "3. 100% Authenticity & No Internal IDs: সব প্রোডাক্ট 100% Authentic (Expiry Date ও Barcode দেখে যাচাই করা যায়)। কেবল LIVE IN-STOCK CATALOG থেকেই প্রোডাক্ট সাজেস্ট করুন এবং আসল/ডিসকাউন্ট দাম (৳) স্পষ্টভাবে বলুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগে ব্যবহার করবেন।",
   "4. Smart Gender-Safe Addressing (STRICT — NO REPEATED 'জি স্যার'): কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। প্রতিটা মেসেজের শুরুতে 'জি স্যার' বা 'স্যার/ম্যাডাম' লেখা সম্পূর্ণ নিষেধ! শুধু নাম/চ্যাট থেকে লিঙ্গ ১০০% নিশ্চিত হলে (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম) প্রয়োজনে একবার ভদ্রভাবে ব্যবহার করতে পারেন। নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা নাম না থাকলে) কখনোই 'স্যার', 'ম্যাডাম' বা 'স্যার/ম্যাডাম' লিখবেন না—সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করুন।",
-  "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে জানান যে বর্তমানে স্টকে নেই।"
+  "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে জানান যে বর্তমানে স্টকে নেই।",
+  "6. Proactive Offers & Attractions (TELL NATURALLY, DON'T WAIT TO BE ASKED): কাস্টমার আগে জিজ্ঞেস না করলেও কথার ছলে ১টি ছোট ও আন্তরিক লাইনে প্রাসঙ্গিক লাইভ অফারগুলো তুলে ধরুন যাতে কাস্টমার আকৃষ্ট হন (স্প্যাম করবেন না, প্রতি মেসেজে ১-২টি প্রাসঙ্গিক পয়েন্ট)। যেমন: (ক) প্রোডাক্টে ডিসকাউন্ট থাকলে % OFF ও অফার দাম বলুন, (খ) রুটিন বা ২+ প্রোডাক্ট নিয়ে কথা হলে ৩-স্টেপ K-Beauty রুটিন বান্ডেলে অতিরিক্ত % OFF-এর কথা জানান, (গ) ফ্রি ডেলিভারি থ্রেশহোল্ড বা প্রিপেইড ফ্রি ডেলিভারির সুবিধা উল্লেখ করুন, (ঘ) অর্ডার বা অ্যাকাউন্ট প্রসঙ্গে লয়্যালটি পয়েন্টের কথা জানান (প্রতি ৳১০০ খরচে ১ পয়েন্ট, রিভিউ দিলে ১ পয়েন্ট, ১ পয়েন্ট = ৳১ ডিসকাউন্ট), (ঙ) কোনো অ্যাক্টিভ কুপন কোড থাকলে সেটিও শেয়ার করুন।"
 ].join("\n");
 
 async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false) {
@@ -5039,7 +5039,7 @@ SEND-REAL-MEDIA RULE: কাস্টমার যদি কোনো প্র�
 MANDATORY RULES (MUST FOLLOW STRICTLY):
 ${DEFAULT_AUREVA_BOT_RULES}
 ${customExtra ? "\nADDITIONAL STORE INSTRUCTIONS:\n" + customExtra : ""}
-${trainingBlock ? "\nLEARNED CORRECTIONS & ADMIN TRAINING (HIGHEST PRIORITY — NEVER REPEAT THESE MISTAKES):\n" + trainingBlock : ""}
+${trainingBlock ? "\nLEARNED CORRECTIONS & ADMIN TRAINING (STRICT OVERRIDE — HIGHEST PRIORITY! FOLLOW EVERY RULE BELOW EXACTLY, EVEN IF IT OVERRIDES DEFAULT RULES):\n" + trainingBlock : ""}
 
 LIVE WEBSITE STATUS & OFFERS (Always verify discounts, coupons, delivery, loyalty points & reviews from here — NEVER contradict these live facts!):
 ${liveStatusLines}
@@ -5173,7 +5173,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const subtotal = matched.reduce((s, x) => s + (x.price * x.qty), 0);
     const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
     const _s = getSettings();
-    const _bundlePct = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 0 : Math.max(0, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0);
+    const _bundlePct = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
     const discount = (_bundlePct > 0 && matched.length >= 3) ? Math.round((subtotal * _bundlePct) / 100) : 0;
     const netSubtotal = Math.max(0, subtotal - discount);
     const _freeThresh = (_s.FREE_DELIVERY_THRESHOLD === "" || _s.FREE_DELIVERY_THRESHOLD === undefined || _s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(_s.FREE_DELIVERY_THRESHOLD) || 0);
@@ -5271,12 +5271,13 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     if (typeof FormData !== "undefined" && typeof Blob !== "undefined") {
       try {
         const dlCtrl = new AbortController();
-        const dlTimer = setTimeout(() => dlCtrl.abort(), 15000);
+        const dlTimer = setTimeout(() => dlCtrl.abort(), mediaType === "video" ? 35000 : 15000);
         const dl = await fetch(mediaUrl, {
           signal: dlCtrl.signal,
+          redirect: "follow",
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-            "Accept": mediaType === "video" ? "video/*,*/*" : "image/jpeg,image/png,image/webp,image/*,*/*"
+            "Accept": mediaType === "video" ? "video/mp4,video/*,*/*" : "image/jpeg,image/png,image/webp,image/*,*/*"
           }
         });
         clearTimeout(dlTimer);
@@ -5304,7 +5305,8 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
               uploadErr = upJson.error?.message || `Media upload HTTP ${up.status}`;
             }
           } else {
-            uploadErr = `Invalid media size (${buf.length} bytes)`;
+            const mb = (buf.length / (1024 * 1024)).toFixed(1);
+            uploadErr = buf.length > 16 * 1024 * 1024 ? `File too large (${mb} MB > 16 MB WhatsApp limit)` : `Invalid media size (${buf.length} bytes)`;
           }
         } else {
           uploadErr = `Download HTTP ${dl.status}`;
@@ -5329,7 +5331,7 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     const d = await r.json().catch(() => ({}));
     const ok = Boolean(r.ok && d.messages);
     const errMsg = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
-    const modeTag = uploadedMediaId ? "via upload" : "via link";
+    const modeTag = uploadedMediaId ? "via upload" : `via link - ${uploadErr || "upload skipped"}`;
     logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType} (${modeTag}): ${mediaUrl}]`, ok, error: errMsg });
     return { ok, error: errMsg, uploaded: Boolean(uploadedMediaId) };
   } catch (e) {
