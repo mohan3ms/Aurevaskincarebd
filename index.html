@@ -3139,7 +3139,26 @@
         if (pid) openProductPage(pid, true);
         else closeProductPage(true);
       });
-      const initialProductId = new URLSearchParams(window.location.search).get("product");
+      const resolveInitialProductId = () => {
+        if (window.__INITIAL_PRODUCT_ID__) return String(window.__INITIAL_PRODUCT_ID__);
+        const qp = new URLSearchParams(window.location.search).get("product");
+        if (qp) return qp;
+        const pm = window.location.pathname.match(/^\/product\/([^/]+)\/?$/i);
+        if (pm) {
+          const slug = decodeURIComponent(pm[1]).trim().toLowerCase();
+          const hit = PRODUCTS.find(x => {
+            const pid = String(x.id || "").toLowerCase();
+            const sku = String(x.sku || "").toLowerCase();
+            const mk = (typeof makeProductSlug === "function" ? makeProductSlug(x).toLowerCase() : "");
+            return (pid && (pid === slug || slug.endsWith("-" + pid)))
+              || (sku && (sku === slug || slug.endsWith("-" + sku)))
+              || (mk && mk === slug);
+          });
+          if (hit) return hit.id;
+        }
+        return "";
+      };
+      const initialProductId = resolveInitialProductId();
       if (initialProductId) {
         openProductPage(initialProductId, true);
       }
@@ -5362,22 +5381,38 @@
   <script>
   (function initV189ProductSlugRouter() {
     const m = window.location.pathname.match(/^\/product\/([^/]+)\/?$/i);
-    if (!m) return;
-    const slug = decodeURIComponent(m[1]).toLowerCase();
+    const presetId = String(window.__INITIAL_PRODUCT_ID__ || "").trim();
+    if (!m && !presetId) return;
+    const slug = m ? decodeURIComponent(m[1]).trim().toLowerCase() : "";
     const tryOpen = () => {
-      const prods = Array.isArray(window.allProducts) ? window.allProducts : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
+      const prods = (Array.isArray(window.allProducts) && window.allProducts.length)
+        ? window.allProducts
+        : (Array.isArray(window.__INITIAL_PRODUCTS__) ? window.__INITIAL_PRODUCTS__ : []);
       if (!prods.length || typeof window.openProductPage !== "function") return false;
-      const found = prods.find(p => {
-        const pid = String(p.id || "").toLowerCase();
-        return pid === slug || slug.endsWith("-" + pid);
-      });
+      const found = presetId
+        ? prods.find(p => String(p.id || "") === presetId)
+        : prods.find(p => {
+            const pid = String(p.id || "").toLowerCase();
+            const sku = String(p.sku || "").toLowerCase();
+            const mk = (typeof window.makeProductSlug === "function" ? window.makeProductSlug(p).toLowerCase() : "");
+            return (pid && (pid === slug || slug.endsWith("-" + pid)))
+              || (sku && (sku === slug || slug.endsWith("-" + sku)))
+              || (mk && mk === slug);
+          });
       if (found) {
         window.openProductPage(found.id, true);
         return true;
       }
       return false;
     };
-    if (!tryOpen()) setTimeout(tryOpen, 400);
+    if (tryOpen()) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (tryOpen() || tries >= 15) clearInterval(timer);
+    }, 200);
+    window.addEventListener("DOMContentLoaded", () => { tryOpen(); }, { once: true });
+    window.addEventListener("load", () => { tryOpen(); }, { once: true });
   })();
   </script>
 
