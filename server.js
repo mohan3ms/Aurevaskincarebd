@@ -620,6 +620,13 @@ const DEFAULT_FAQS = [
     `<meta name="twitter:description" content="${escAttr(seoDesc)}" />`,
     `<meta name="twitter:image" content="${escAttr(seoOgImg)}" />`,
     gscCode ? `<meta name="google-site-verification" content="${escAttr(gscCode)}" />` : "",
+    (() => {
+      const fbRaw = String(cfg.facebookDomainVerification || getSettings().FB_DOMAIN_VERIFICATION || "").trim();
+      if (!fbRaw) return "";
+      const m = fbRaw.match(/content\s*=\s*["']([^"']+)["']/i);
+      const fbCode = (m ? m[1] : fbRaw).trim();
+      return fbCode ? `<meta name="facebook-domain-verification" content="${escAttr(fbCode)}" />` : "";
+    })(),
     `<script type="application/ld+json">${safeJsonForHtml(schemaGraph)}</script>`
   ].filter(Boolean).join("\n  ");
 
