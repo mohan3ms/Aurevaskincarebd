@@ -735,6 +735,65 @@ app.get(["/facebook-catalog.xml", "/google-merchant.xml"], (req, res) => {
   res.type("application/xml").send(buildProductCatalogXml(req));
 });
 
+// Live Google Merchant Center Product Reviews Feed XML (v2.3)
+app.get("/google-reviews.xml", (req, res) => {
+  const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://www.aurevaskincarebd.com")).replace(/\/+$/, "");
+  const escXml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const prods = getProducts();
+  const reviews = readJson(REVIEWS_FILE, []);
+  const items = (Array.isArray(reviews) ? reviews : []).map((rv, idx) => {
+    const pid = String(rv?.productId || "").trim();
+    const content = String(rv?.comment || "").trim();
+    if (!pid || !content) return "";
+    const prod = prods.find(p => String(p.id || "") === pid);
+    const prodName = prod ? `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}`.trim() : pid;
+    const prodUrl = prod ? `${origin}/product/${encodeURIComponent(makeProductSlug(prod))}` : origin;
+    const revId = String(rv?.id || `REV-${idx + 1}`).trim();
+    const author = String(rv?.name || "Anonymous").trim();
+    const rating = Math.min(5, Math.max(1, Number(rv?.rating) || 5));
+    const ts = rv?.createdAt && !isNaN(new Date(rv.createdAt).getTime()) ? new Date(rv.createdAt).toISOString() : new Date().toISOString();
+    const mpn = prod?.sku ? `<mpns><mpn>${escXml(prod.sku)}</mpn></mpns>` : "";
+    return `    <review>
+      <review_id>${escXml(revId)}</review_id>
+      <reviewer>
+        <name is_anonymous="false">${escXml(author)}</name>
+      </reviewer>
+      <review_timestamp>${escXml(ts)}</review_timestamp>
+      <content>${escXml(content)}</content>
+      <review_url type="singleton">${escXml(prodUrl)}</review_url>
+      <ratings>
+        <overall min="1" max="5">${rating}</overall>
+      </ratings>
+      <products>
+        <product>
+          <product_ids>
+            <skus><sku>${escXml(pid)}</sku></skus>${mpn}
+            <brands><brand>${escXml(prod?.brand || "Aureva Skincare")}</brand></brands>
+          </product_ids>
+          <product_name>${escXml(prodName)}</product_name>
+          <product_url>${escXml(prodUrl)}</product_url>
+        </product>
+      </products>
+    </review>`;
+  }).filter(Boolean);
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:vc="http://www.w3.org/2007/XMLSchema-versioning"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="http://www.google.com/shopping/reviews/schema/product/2.3/product_reviews.xsd">
+  <version>2.3</version>
+  <publisher>
+    <name>Aureva Skincare</name>
+    <favicon>${escXml(origin)}/favicon.png</favicon>
+  </publisher>
+  <reviews>
+${items.join("\n")}
+  </reviews>
+</feed>`;
+  res.setHeader("Cache-Control", "public, max-age=1800");
+  res.type("application/xml").send(xml);
+});
+
 // Optional Server-Side Meta Conversions API (CAPI) helper (safe no-op if token not configured)
 async function sendMetaCapiEvent(eventName, { eventId, value, contentIds, numItems, sourceUrl } = {}, user = {}, req = null) {
   try {
@@ -921,6 +980,8 @@ function slimProductsForStorefront(list) {
 function slimSiteConfigForStorefront(cfg) {
   if (!cfg || typeof cfg !== "object") return cfg;
   const out = { ...cfg };
+  const _s = getSettings();
+  out.routineBundleDiscountPercent = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
   if (typeof out.logoUrl === "string" && out.logoUrl.startsWith("data:image/")) {
     out.logoUrl = `/api/cfg-img/logo?v=${shortStrHash(out.logoUrl)}`;
   }

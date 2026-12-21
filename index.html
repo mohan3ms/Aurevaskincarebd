@@ -4954,7 +4954,22 @@
 
   <script>
   (function initV180StorefrontFeatures() {
-    window.__routineBundlePct = 5;
+    const _initCfg = window.__INITIAL_SITE_CONFIG__ || {};
+    const _initPct = Math.max(0, Math.min(80, Number(_initCfg.routineBundleDiscountPercent ?? 5)));
+    window.__routineBundlePct = _initPct;
+    const _applyBundlePctUi = (pctVal) => {
+      document.querySelectorAll(".rb-pct-num").forEach(el => { el.textContent = String(pctVal); });
+      const bEl = document.getElementById("rbBannerPctText");
+      const mEl = document.getElementById("rbModalPctText");
+      if (pctVal <= 0) {
+        if (bEl) bEl.classList.add("hidden");
+        if (mEl) mEl.classList.add("hidden");
+      } else {
+        if (bEl) bEl.classList.remove("hidden");
+        if (mEl) mEl.classList.remove("hidden");
+      }
+    };
+    _applyBundlePctUi(_initPct);
     fetch("/api/site-config").then(r => r.json()).then(cfg => {
       const pct = Math.max(0, Math.min(80, Number(cfg?.routineBundleDiscountPercent ?? 5)));
       window.__routineBundlePct = pct;

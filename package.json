@@ -1,6 +1,6 @@
 {
   "name": "aureva-skincare-store",
-  "version": "1.0.239",
+  "version": "1.0.241",
   "description": "Aureva Korean Skincare Storefront with Automatic SSLCommerz Payment Gateway & COD Backend",
   "main": "server.js",
   "scripts": {
