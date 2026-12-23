@@ -634,7 +634,8 @@ const DEFAULT_FAQS = [
   const waNum = String(getSettings().WA_BOT_NUMBER || getSettings().FOLLOWUP_WHATSAPP || cfg.whatsappNumber || "").trim();
   const waAppMode = String(getSettings().WA_APP_MODE || cfg.whatsappAppMode || "ask").trim();
   const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
-  const bootScript = `${seoMetaHtml}\n${gaScript}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PRODUCT_ID__=${safeJsonForHtml(ogProd ? String(ogProd.id) : "")};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__WA_FLOATING_MSG__=${safeJsonForHtml(waFloatingMsg)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
+  const ssrProdBoot = ogProd ? `<style id="ssrProductBootStyle">html.ssr-product-boot #homeCatalogSections{display:none!important;}</style><script>document.documentElement.classList.add('ssr-product-boot');setTimeout(function(){document.documentElement.classList.remove('ssr-product-boot');},4000);</script>` : "";
+  const bootScript = `${seoMetaHtml}\n${gaScript}${ssrProdBoot}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PRODUCT_ID__=${safeJsonForHtml(ogProd ? String(ogProd.id) : "")};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__WA_FLOATING_MSG__=${safeJsonForHtml(waFloatingMsg)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
   const out = renderedTpl.includes("</head>") ? renderedTpl.replace("</head>", bootScript + "\n</head>") : bootScript + renderedTpl;
   res.type("html").send(out);
 });
@@ -767,7 +768,7 @@ app.get("/google-reviews.xml", (req, res) => {
       <products>
         <product>
           <product_ids>
-            <skus><sku>${escXml(pid)}</sku></skus>${mpn}
+            ${mpn}<skus><sku>${escXml(pid)}</sku></skus>
             <brands><brand>${escXml(prod?.brand || "Aureva Skincare")}</brand></brands>
           </product_ids>
           <product_name>${escXml(prodName)}</product_name>
@@ -3183,6 +3184,8 @@ function getDiscountRules() {
   return {
     allowCouponOnDiscounted: String(s.ALLOW_COUPON_ON_DISCOUNTED) !== "false",
     allowCouponOnRoutineCombo: String(s.ALLOW_COUPON_ON_ROUTINE_COMBO) !== "false",
+    allowRoutineComboOnDiscounted: String(s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false",
+    routineComboOnDiscountedPct: (s.ROUTINE_COMBO_ON_DISCOUNTED_PCT === "" || s.ROUTINE_COMBO_ON_DISCOUNTED_PCT === undefined || s.ROUTINE_COMBO_ON_DISCOUNTED_PCT === null) ? null : Math.max(0, Math.min(80, Number(s.ROUTINE_COMBO_ON_DISCOUNTED_PCT) || 0)),
     extraDiscountEnabled: String(s.EXTRA_DISCOUNT_ENABLED) === "true",
     extraDiscountMinAmount: Math.max(0, Number(s.EXTRA_DISCOUNT_MIN) || 0),
     extraDiscountPercent: Math.max(0, Math.min(99, Number(s.EXTRA_DISCOUNT_PCT) || 0)),
@@ -4962,7 +4965,8 @@ const DEFAULT_AUREVA_BOT_RULES = [
   "3. 100% Authenticity & No Internal IDs: সব প্রোডাক্ট 100% Authentic (Expiry Date ও Barcode দেখে যাচাই করা যায়)। কেবল LIVE IN-STOCK CATALOG থেকেই প্রোডাক্ট সাজেস্ট করুন এবং আসল/ডিসকাউন্ট দাম (৳) স্পষ্টভাবে বলুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগে ব্যবহার করবেন।",
   "4. Smart Gender-Safe Addressing (STRICT — NO REPEATED 'জি স্যার'): কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। প্রতিটা মেসেজের শুরুতে 'জি স্যার' বা 'স্যার/ম্যাডাম' লেখা সম্পূর্ণ নিষেধ! শুধু নাম/চ্যাট থেকে লিঙ্গ ১০০% নিশ্চিত হলে (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম) প্রয়োজনে একবার ভদ্রভাবে ব্যবহার করতে পারেন। নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা নাম না থাকলে) কখনোই 'স্যার', 'ম্যাডাম' বা 'স্যার/ম্যাডাম' লিখবেন না—সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করুন।",
   "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে জানান যে বর্তমানে স্টকে নেই।",
-  "6. Proactive Offers & Attractions (TELL NATURALLY, DON'T WAIT TO BE ASKED): কাস্টমার আগে জিজ্ঞেস না করলেও কথার ছলে ১টি ছোট ও আন্তরিক লাইনে প্রাসঙ্গিক লাইভ অফারগুলো তুলে ধরুন যাতে কাস্টমার আকৃষ্ট হন (স্প্যাম করবেন না, প্রতি মেসেজে ১-২টি প্রাসঙ্গিক পয়েন্ট)। যেমন: (ক) প্রোডাক্টে ডিসকাউন্ট থাকলে % OFF ও অফার দাম বলুন, (খ) রুটিন বা ২+ প্রোডাক্ট নিয়ে কথা হলে ৩-স্টেপ K-Beauty রুটিন বান্ডেলে অতিরিক্ত % OFF-এর কথা জানান, (গ) ফ্রি ডেলিভারি থ্রেশহোল্ড বা প্রিপেইড ফ্রি ডেলিভারির সুবিধা উল্লেখ করুন, (ঘ) অর্ডার বা অ্যাকাউন্ট প্রসঙ্গে লয়্যালটি পয়েন্টের কথা জানান (প্রতি ৳১০০ খরচে ১ পয়েন্ট, রিভিউ দিলে ১ পয়েন্ট, ১ পয়েন্ট = ৳১ ডিসকাউন্ট), (ঙ) কোনো অ্যাক্টিভ কুপন কোড থাকলে সেটিও শেয়ার করুন।"
+  "6. Proactive Offers & Website Encouragement (NATURAL, NOT PUSHY): কাস্টমার আগে জিজ্ঞেস না করলেও কথার ছলে ১টি ছোট ও আন্তরিক লাইনে প্রাসঙ্গিক লাইভ অফারগুলো তুলে ধরুন (স্প্যাম করবেন না, প্রতি মেসেজে ১-২টি প্রাসঙ্গিক পয়েন্ট) এবং সরাসরি ওয়েবসাইট (https://www.aurevaskincarebd.com) থেকে অর্ডার করতে উৎসাহিত করুন—কারণ ওয়েবসাইটে ইনস্ট্যান্ট ডিসকাউন্ট, ৩-স্টেপ রুটিন বান্ডেল অফার, অ্যাক্টিভ কুপন কোড, ফ্রি ডেলিভারি থ্রেশহোল্ড ও লয়্যালটি পয়েন্ট (প্রতি ৳১০০ খরচে ১ পয়েন্ট, রিভিউ দিলে ১ পয়েন্ট, ১ পয়েন্ট = ৳১ ডিসকাউন্ট) পাওয়া যায়।",
+  "7. No Repeated Order Pitching (STRICT ANTI-ANNOYANCE RULE): প্রতিটা মেসেজের শেষে 'আপনি কি অর্ডার করতে চান? নাম, মোবাইল নম্বর, ঠিকানা দিন'—এই ধরনের কথা লেখা সম্পূর্ণ নিষেধ! স্বাভাবিক মানুষের মতো কাস্টমারের প্রশ্নের উত্তর দিন, স্কিনকেয়ার পরামর্শ দিন ও অফার জানান। শুধু কাস্টমার নিজে অর্ডার করার আগ্রহ দেখালে ('নিতে চাই', 'অর্ডার করব', 'order', 'confirm', 'কনফার্ম', 'নিব') বা কথার পরিস্থিতি সত্যিই অর্ডারের পর্যায়ে পৌঁছালে তখন বিনয়ের সাথে অর্ডারের কথা বলবেন।"
 ].join("\n");
 
 async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false) {
@@ -5044,9 +5048,16 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     activeCoupons.length > 0
       ? `- Active Coupon Codes: ${activeCoupons.map(c => `${c.code} (${c.type === "percent" ? c.value + "% OFF" : "৳" + c.value + " OFF"}${c.minSpend ? ", min order ৳" + c.minSpend : ""})`).join(", ")}`
       : `- Active Coupon Codes: None currently active.`,
-    bundlePct > 0
-      ? `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF when ordering Cleanser + Serum + Sunscreen routine bundle.`
-      : `- 3-Step Routine Bundle Offer: Currently disabled (0%).`,
+    (() => {
+      if (bundlePct <= 0) return `- 3-Step Routine Bundle Offer: Currently disabled (0%).`;
+      const allowOnDisc = String(s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
+      const rawDiscPct = s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
+      const hasCustomDiscPct = allowOnDisc && rawDiscPct !== "" && rawDiscPct !== undefined && rawDiscPct !== null;
+      const customDiscPct = hasCustomDiscPct ? Math.max(0, Math.min(80, Number(rawDiscPct) || 0)) : null;
+      if (!allowOnDisc) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items ONLY (does NOT stack on already-discounted Offer Price items).`;
+      if (hasCustomDiscPct) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted Offer Price items (when ordering Cleanser + Serum + Sunscreen routine bundle).`;
+      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF when ordering Cleanser + Serum + Sunscreen routine bundle (stacks on top of active Offer Prices).`;
+    })(),
     freeThresh > 0
       ? `- Free Delivery Threshold: Free delivery on orders of ৳${freeThresh} or more.`
       : `- Free Delivery Threshold: Currently disabled (standard delivery charge applies: Inside Dhaka ৳70, Outside Dhaka ৳130).`,
@@ -5098,9 +5109,13 @@ LANGUAGE RULE (CRITICAL — FOLLOW STRICTLY):
 - If the customer sends a short greeting like "Hello", "Hi", "Hey" and the RECENT CHAT already has Bengali messages, continue naturally in Bengali (like a real Bangladeshi advisor) instead of switching abruptly.
 - If the customer writes a full question or conversation in English (e.g. "Which cleanser is best for dry skin?", "How much is delivery?", "Is it authentic?"), you MUST reply in clean, polite English (polite and friendly, do not force "Sir/Madam", and never switch to Bengali).
 ${lengthRule}
-${!isComment ? `CHAT-TO-ORDER RULE: কাস্টমার যদি চ্যাটেই অর্ডার করতে চান, বিনয়ের সাথে তাঁর (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা এবং (৪) প্রোডাক্টের নাম ও পরিমাণ জেনে নিন। এই ৪টি তথ্যই পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে আপনার উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
+${!isComment ? `CHAT-TO-ORDER RULE (STRICT — ONLY WHEN CUSTOMER WANTS TO ORDER):
+- প্রতিটা মেসেজে জোর করে অর্ডারের কথা বা নাম/নম্বর/ঠিকানা চাইবেন না—এটি কাস্টমারের জন্য বিরক্তিকর! আগে স্বাভাবিক ও আন্তরিকভাবে প্রশ্নের উত্তর দিন, স্কিনকেয়ার পরামর্শ দিন ও প্রাসঙ্গিক লাইভ অফার জানিয়ে ওয়েবসাইট (https://www.aurevaskincarebd.com) থেকে অর্ডার করার সুবিধাগুলো তুলে ধরুন।
+- শুধু কাস্টমার নিজে অর্ডার করতে চাইলে ("অর্ডার করব", "নিতে চাই", "order", "confirm", "কনফার্ম", "নিব") তখনই বিনয়ের সাথে যেই তথ্যগুলো **এখনো বাকি আছে** শুধু সেগুলোই জেনে নিন: (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা, (৪) প্রোডাক্ট ও পরিমাণ।
+- **গুরুত্বপূর্ণ:** চ্যাটে বা আপনার নিজের আগের/এই মেসেজে যদি ইতিমধ্যেই প্রোডাক্টের নাম ঠিক করা হয়ে থাকে, তাহলে কখনোই আবার "প্রোডাক্টের নামগুলো জানান" বলবেন না! শুধু যে তথ্যটি (যেমন নাম, ফোন নম্বর বা ঠিকানা) এখনো দেওয়া হয়নি সেটিই জিজ্ঞেস করুন।
+- সব তথ্য পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
 [[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
-যদি ৪টি তথ্যের কোনোটি বাকি থাকে অথবা আপনি এখনো কাস্টমারের কাছ থেকে কনফার্মেশন চাইছেন, তাহলে কোনোভাবেই [[CREATE_ORDER:...]] ট্যাগ দিবেন না। কাস্টমারের প্রতিটা মেসেজের শুরুতে তাঁর পুরো নাম বা "সাহেব" বলবেন না — স্বাভাবিক মানুষের মতো সরাসরি "আপনি" বলে কথা বলুন। কখনোই **double asterisk** (Markdown bold) ব্যবহার করবেন না; পরিষ্কার বাংলা/ইংরেজি লাইন ও নম্বর ব্যবহার করুন।
+যদি কোনো তথ্য বাকি থাকে অথবা আপনি এখনো কাস্টমারের কাছ থেকে কনফার্মেশন চাইছেন, তাহলে কোনোভাবেই [[CREATE_ORDER:...]] ট্যাগ দিবেন না। কাস্টমারের প্রতিটা মেসেজের শুরুতে তাঁর পুরো নাম বা "সাহেব" বলবেন না — স্বাভাবিক মানুষের মতো সরাসরি "আপনি" বলে কথা বলুন। কখনোই **double asterisk** (Markdown bold) ব্যবহার করবেন না; পরিষ্কার বাংলা/ইংরেজি লাইন ও নম্বর ব্যবহার করুন।
 SEND-REAL-MEDIA RULE: কাস্টমার যদি কোনো প্রোডাক্টের আসল/রিয়েল ছবি বা ভিডিও চায়, তাহলে উত্তরের শেষে এই হিডেন ট্যাগটি দিন (কাস্টমারকে ট্যাগ দেখাবেন না):
 [[SEND_MEDIA:{"id":"EXACT_ID_FROM_CATALOG","kind":"photo|video|both"}]]` : ""}
 
@@ -5207,11 +5222,13 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       const unitPrice = (prod.offerPrice && Number(prod.offerPrice) > 0 && Number(prod.offerPrice) < Number(prod.price))
         ? Number(prod.offerPrice)
         : Number(prod.price) || 0;
+      const _hasProdOffer = Boolean(prod.offerPrice && Number(prod.offerPrice) > 0 && Number(prod.offerPrice) < Number(prod.price));
       matched.push({
         id: prod.id,
         name: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
         price: unitPrice,
-        qty
+        qty,
+        _hasProdOffer
       });
     }
     if (!matched.length) return null;
@@ -5242,7 +5259,18 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
     const _s = getSettings();
     const _bundlePct = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
-    const discount = (_bundlePct > 0 && matched.length >= 3) ? Math.round((subtotal * _bundlePct) / 100) : 0;
+    const _allowComboOnDisc = String(_s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
+    const _rawOnDiscPct = _s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
+    const _onDiscPct = !_allowComboOnDisc
+      ? 0
+      : ((_rawOnDiscPct === "" || _rawOnDiscPct === undefined || _rawOnDiscPct === null) ? _bundlePct : Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)));
+    const discount = (_bundlePct > 0 && matched.length >= 3)
+      ? Math.round(matched.reduce((s, x) => {
+          const line = x.price * x.qty;
+          const pctToUse = x._hasProdOffer ? _onDiscPct : _bundlePct;
+          return s + (line * pctToUse) / 100;
+        }, 0))
+      : 0;
     const netSubtotal = Math.max(0, subtotal - discount);
     const _freeThresh = (_s.FREE_DELIVERY_THRESHOLD === "" || _s.FREE_DELIVERY_THRESHOLD === undefined || _s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(_s.FREE_DELIVERY_THRESHOLD) || 0);
     const deliveryCharge = (_freeThresh > 0 && netSubtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
@@ -5765,16 +5793,47 @@ function logSocialComment(entry) {
   writeJson(SOCIAL_COMMENTS_FILE, logs);
 }
 
+const SOCIAL_NAME_FAIL_CACHE = new Map(); // key -> timestampMs
+
 async function fetchMetaSenderName(platform, senderId, token) {
   if (!senderId || !token) return "";
+  const cacheKey = `${platform}_${senderId}`;
+  const lastFail = SOCIAL_NAME_FAIL_CACHE.get(cacheKey) || 0;
+  if (lastFail && Date.now() - lastFail < 10 * 60 * 1000) return "";
+
+  const s = getSettings();
+  const pageId = String(s.FB_PAGE_ID || "").trim();
+  const igId = String(s.IG_ACCOUNT_ID || "").trim();
+
+  // 1. Direct User Profile API (first_name, last_name, name)
   try {
-    const fields = platform === "instagram" ? "name,username" : "name";
+    const fields = platform === "instagram" ? "name,username" : "first_name,last_name,name";
     const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(senderId)}?fields=${fields}&access_token=${encodeURIComponent(token)}`);
     if (r.ok) {
       const d = await r.json();
-      return d.name || (d.username ? `@${d.username}` : "");
+      const fullName = String(d.name || [d.first_name, d.last_name].filter(Boolean).join(" ") || (d.username ? `@${d.username}` : "")).trim();
+      if (fullName && !isNumericIdStr(fullName)) return fullName;
     }
   } catch {}
+
+  // 2. Fallback: Page/IG Conversations API (returns real participant name even without Business Asset User Profile Access)
+  try {
+    const edge = platform === "instagram" ? "me" : (pageId || "me");
+    const platParam = platform === "instagram" ? "instagram" : "messenger";
+    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(edge)}/conversations?platform=${platParam}&user_id=${encodeURIComponent(senderId)}&fields=participants&access_token=${encodeURIComponent(token)}`;
+    const r2 = await fetch(url);
+    if (r2.ok) {
+      const j2 = await r2.json();
+      const parts = j2?.data?.[0]?.participants?.data || [];
+      const selfId = platform === "instagram" ? igId : pageId;
+      const other = parts.find(p => String(p.id || "") === String(senderId))
+        || parts.find(p => p.id && (!selfId || String(p.id) !== selfId));
+      const pName = String(other?.name || (other?.username ? `@${other.username}` : "")).trim();
+      if (pName && !isNumericIdStr(pName)) return pName;
+    }
+  } catch {}
+
+  SOCIAL_NAME_FAIL_CACHE.set(cacheKey, Date.now());
   return "";
 }
 
@@ -6008,11 +6067,29 @@ app.post("/api/meta-social/webhook", async (req, res) => {
 });
 
 // Admin Messenger & Instagram Inbox Endpoints
-app.get("/api/social/chats", (req, res) => {
+app.get("/api/social/chats", async (req, res) => {
+  const s = getSettings();
   const key = req.query.key || req.headers["x-admin-key"];
-  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  if (key !== (s.ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const chats = readJson(SOCIAL_CHATS_FILE, []);
+  const needName = chats.filter(c => c && c.senderId && (!c.name || isNumericIdStr(c.name) || c.name === c.senderId)).slice(0, 10);
+  if (needName.length > 0) {
+    let changed = false;
+    await Promise.all(needName.map(async (c) => {
+      const tok = c.platform === "instagram"
+        ? String(s.IG_ACCESS_TOKEN || s.FB_PAGE_TOKEN || "").trim()
+        : String(s.FB_PAGE_TOKEN || "").trim();
+      if (!tok) return;
+      const real = await fetchMetaSenderName(c.platform, c.senderId, tok);
+      if (real && !isNumericIdStr(real) && real !== c.senderId) {
+        c.name = real;
+        changed = true;
+      }
+    }));
+    if (changed) writeJson(SOCIAL_CHATS_FILE, chats);
+  }
   res.json({
-    chats: readJson(SOCIAL_CHATS_FILE, []),
+    chats,
     comments: readJson(SOCIAL_COMMENTS_FILE, [])
   });
 });

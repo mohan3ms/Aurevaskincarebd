@@ -1780,10 +1780,30 @@
       const comboRule = getActiveRoutineCombo(state.skinType, state.concern);
       const comboBadgeEl = document.getElementById("routineComboBadge");
       const totalEl = document.getElementById("routineBundleTotal");
-      if (comboRule && Number(comboRule.value) > 0 && entries.length > 0) {
-        const comboDisc = comboRule.type === "fixed"
-          ? Math.min(total, Number(comboRule.value))
-          : Math.round((total * Number(comboRule.value)) / 100);
+      const _rfRules = window.__INITIAL_DISCOUNT_RULES__ || {};
+      const _rfAllowOnDisc = _rfRules.allowRoutineComboOnDiscounted !== false;
+      const _rfCustomOnDiscPct = (_rfRules.routineComboOnDiscountedPct === null || _rfRules.routineComboOnDiscountedPct === undefined)
+        ? null
+        : Math.max(0, Math.min(80, Number(_rfRules.routineComboOnDiscountedPct) || 0));
+      const _rfComboDisc = (() => {
+        if (!comboRule || Number(comboRule.value) <= 0 || !entries.length) return 0;
+        if (comboRule.type === "fixed") {
+          const elig = _rfAllowOnDisc ? total : entries.reduce((sum, { product: pr }) => {
+            const hasOff = Number(pr?.offerPrice) > 0 && Number(pr?.offerPrice) < Number(pr?.price);
+            return sum + (hasOff ? 0 : getEffectivePrice(pr));
+          }, 0);
+          return elig > 0 ? Math.min(elig, Number(comboRule.value)) : 0;
+        }
+        const basePct = Number(comboRule.value) || 0;
+        const onDiscPct = !_rfAllowOnDisc ? 0 : (_rfCustomOnDiscPct !== null ? _rfCustomOnDiscPct : basePct);
+        return Math.round(entries.reduce((sum, { product: pr }) => {
+          const hasOff = Number(pr?.offerPrice) > 0 && Number(pr?.offerPrice) < Number(pr?.price);
+          const pctUse = hasOff ? onDiscPct : basePct;
+          return sum + (getEffectivePrice(pr) * pctUse) / 100;
+        }, 0));
+      })();
+      if (comboRule && Number(comboRule.value) > 0 && entries.length > 0 && _rfComboDisc > 0) {
+        const comboDisc = _rfComboDisc;
         const finalBundle = Math.max(0, total - comboDisc);
         if (comboBadgeEl) {
           comboBadgeEl.textContent = comboRule.label || (comboRule.type === "fixed" ? `Combo ৳${comboRule.value} OFF` : `Combo ${comboRule.value}% OFF`);
@@ -2114,6 +2134,7 @@
     let pdSelectedQty = 1;
 
     function closeProductPage(skipHistory) {
+      document.documentElement.classList.remove("ssr-product-boot");
       const catalogEl = document.getElementById("homeCatalogSections");
       const pdEl = document.getElementById("productDetailPage");
       if (pdEl) pdEl.classList.add("hidden");
@@ -2143,6 +2164,7 @@
     function openProductPage(id, skipHistory) {
       const p = PRODUCTS.find(item => item.id === id);
       if (!p) return;
+      document.documentElement.classList.remove("ssr-product-boot");
       state.quickViewId = id;
       pdSelectedQty = 1;
       document.getElementById("pdQtyVal").textContent = "1";
@@ -5110,7 +5132,20 @@
         return s + (p ? effPrice(p) : 0);
       }, 0);
       const pct = Math.max(0, Math.min(80, Number(window.__routineBundlePct ?? 5)));
-      const disc = Math.round(reg * (1 - pct / 100));
+      const _brRules = window.__INITIAL_DISCOUNT_RULES__ || {};
+      const _brAllowOnDisc = _brRules.allowRoutineComboOnDiscounted !== false;
+      const _brOnDiscPct = !_brAllowOnDisc
+        ? 0
+        : ((_brRules.routineComboOnDiscountedPct === null || _brRules.routineComboOnDiscountedPct === undefined)
+            ? pct
+            : Math.max(0, Math.min(80, Number(_brRules.routineComboOnDiscountedPct) || 0)));
+      const _brSave = Math.round(ids.reduce((s, id) => {
+        const p = prods.find(x => String(x.id) === String(id));
+        if (!p) return s;
+        const hasOff = Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
+        return s + (effPrice(p) * (hasOff ? _brOnDiscPct : pct)) / 100;
+      }, 0));
+      const disc = Math.max(0, reg - _brSave);
       const regEl = document.getElementById("rbRegTotal");
       const discEl = document.getElementById("rbDiscTotal");
       if (regEl) regEl.textContent = `৳${reg.toLocaleString()}`;
