@@ -3237,28 +3237,40 @@ function computeCouponDiscount(code, subtotal, items, hasRoutineCombo = false) {
   if (hasRoutineCombo && !rules.allowCouponOnRoutineCombo) {
     return { valid: false, discount: 0, message: "Normal coupon codes cannot be combined with Routine Combo Offers." };
   }
-  let eligibleSub = Number(subtotal) || 0;
-  if (!rules.allowCouponOnDiscounted && Array.isArray(items) && items.length > 0) {
+  const sub = Number(subtotal) || 0;
+  let eligibleSub = sub;
+  let hasIneligibleDiscItem = false;
+  if (Array.isArray(items) && items.length > 0) {
     const prods = getProducts();
-    eligibleSub = items.reduce((sum, it) => {
-      const p = prods.find(x => x.id === (it.id || it.productId));
-      const qty = Math.max(1, Number(it.qty) || 1);
-      if (!p) return sum + (Number(it.price) || 0) * qty;
-      const hasDisc = p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
-      if (hasDisc) return sum;
-      return sum + Number(p.price) * qty;
-    }, 0);
-    if (eligibleSub <= 0) {
-      return { valid: false, discount: 0, message: "Promo codes cannot be applied to already-discounted products." };
+    if (!rules.allowCouponOnDiscounted) {
+      eligibleSub = items.reduce((sum, it) => {
+        const p = prods.find(x => x.id === (it.id || it.productId));
+        const qty = Math.max(1, Number(it.qty) || 1);
+        if (!p) return sum + (Number(it.price) || 0) * qty;
+        const hasDisc = p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
+        if (hasDisc) { hasIneligibleDiscItem = true; return sum; }
+        return sum + Number(p.price) * qty;
+      }, 0);
+      if (eligibleSub <= 0) {
+        return { valid: false, discount: 0, message: "Promo codes cannot be applied to already-discounted products." };
+      }
+    } else if (c.type === "percent") {
+      // Calculate percent coupon off product ORIGINAL price (মূল দাম), not offer price
+      eligibleSub = items.reduce((sum, it) => {
+        const p = prods.find(x => x.id === (it.id || it.productId));
+        const qty = Math.max(1, Number(it.qty) || 1);
+        if (!p) return sum + (Number(it.price) || 0) * qty;
+        const origP = Number(p.price) > 0 ? Number(p.price) : (Number(it.price) || 0);
+        return sum + origP * qty;
+      }, 0);
     }
   }
-  const sub = Number(subtotal) || 0;
   if (c.minOrder && sub < Number(c.minOrder)) {
     return { valid: false, discount: 0, message: `Minimum order ৳${Number(c.minOrder).toLocaleString()} required.` };
   }
   const val = Number(c.value) || 0;
-  const discount = c.type === "percent" ? Math.round((eligibleSub * val) / 100) : Math.min(eligibleSub, Math.round(val));
-  const note = (!rules.allowCouponOnDiscounted && eligibleSub < sub) ? " (regular-price items only)" : "";
+  const discount = c.type === "percent" ? Math.min(sub, Math.round((eligibleSub * val) / 100)) : Math.min(eligibleSub, Math.round(val));
+  const note = (!rules.allowCouponOnDiscounted && hasIneligibleDiscItem) ? " (regular-price items only)" : "";
   return { valid: true, code: norm, discount, finalSubtotal: Math.max(0, sub - discount), message: `Applied ${norm}: -৳${discount.toLocaleString()}${note}` };
 }
 

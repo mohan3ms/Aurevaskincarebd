@@ -2045,7 +2045,14 @@
       const extraBanner = document.getElementById("cartExtraDiscountBanner");
       if (rules.extraDiscountEnabled && rules.extraDiscountMinAmount > 0 && rules.extraDiscountPercent > 0) {
         if (subtotal >= rules.extraDiscountMinAmount) {
-          extraDisc = Math.round((afterPromo * rules.extraDiscountPercent) / 100);
+          const origSubtotal = Object.entries(state.cart).reduce((sum, [id, q]) => {
+            const p = PRODUCTS.find(x => x.id === id);
+            const qty = Math.max(0, Number(q) || 0);
+            if (!p || qty <= 0) return sum;
+            const origP = Number(p.price) > 0 ? Number(p.price) : getEffectivePrice(p);
+            return sum + origP * qty;
+          }, 0);
+          extraDisc = Math.min(afterPromo, Math.round((origSubtotal * rules.extraDiscountPercent) / 100));
           if (extraBanner) {
             extraBanner.className = "text-[11px] font-semibold px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800";
             extraBanner.textContent = `Extra ${rules.extraDiscountPercent}% OFF unlocked! (-৳${extraDisc.toLocaleString()})`;
