@@ -5054,9 +5054,9 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
       const rawDiscPct = s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
       const hasCustomDiscPct = allowOnDisc && rawDiscPct !== "" && rawDiscPct !== undefined && rawDiscPct !== null;
       const customDiscPct = hasCustomDiscPct ? Math.max(0, Math.min(80, Number(rawDiscPct) || 0)) : null;
-      if (!allowOnDisc) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items ONLY (does NOT stack on already-discounted Offer Price items).`;
-      if (hasCustomDiscPct) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted Offer Price items (when ordering Cleanser + Serum + Sunscreen routine bundle).`;
-      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF when ordering Cleanser + Serum + Sunscreen routine bundle (stacks on top of active Offer Prices).`;
+      if (!allowOnDisc) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF (calculated on product original/regular price) on regular-priced items ONLY (does NOT stack on already-discounted Offer Price items).`;
+      if (hasCustomDiscPct) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted items (percentage is always calculated on the product ORIGINAL/regular price, when ordering Cleanser + Serum + Sunscreen routine bundle).`;
+      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF (calculated on the product ORIGINAL/regular price, not the offer price) when ordering Cleanser + Serum + Sunscreen routine bundle.`;
     })(),
     freeThresh > 0
       ? `- Free Delivery Threshold: Free delivery on orders of ৳${freeThresh} or more.`
@@ -5227,6 +5227,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
         id: prod.id,
         name: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
         price: unitPrice,
+        _origPrice: Number(prod.price) > 0 ? Number(prod.price) : unitPrice,
         qty,
         _hasProdOffer
       });
@@ -5265,11 +5266,11 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       ? 0
       : ((_rawOnDiscPct === "" || _rawOnDiscPct === undefined || _rawOnDiscPct === null) ? _bundlePct : Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)));
     const discount = (_bundlePct > 0 && matched.length >= 3)
-      ? Math.round(matched.reduce((s, x) => {
-          const line = x.price * x.qty;
+      ? Math.min(subtotal, Math.round(matched.reduce((s, x) => {
+          const baseLine = (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) * x.qty;
           const pctToUse = x._hasProdOffer ? _onDiscPct : _bundlePct;
-          return s + (line * pctToUse) / 100;
-        }, 0))
+          return s + (baseLine * pctToUse) / 100;
+        }, 0)))
       : 0;
     const netSubtotal = Math.max(0, subtotal - discount);
     const _freeThresh = (_s.FREE_DELIVERY_THRESHOLD === "" || _s.FREE_DELIVERY_THRESHOLD === undefined || _s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(_s.FREE_DELIVERY_THRESHOLD) || 0);

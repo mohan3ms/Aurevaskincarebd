@@ -1799,7 +1799,8 @@
         return Math.round(entries.reduce((sum, { product: pr }) => {
           const hasOff = Number(pr?.offerPrice) > 0 && Number(pr?.offerPrice) < Number(pr?.price);
           const pctUse = hasOff ? onDiscPct : basePct;
-          return sum + (getEffectivePrice(pr) * pctUse) / 100;
+          const baseOrigPrice = Number(pr?.price) > 0 ? Number(pr.price) : getEffectivePrice(pr);
+          return sum + (baseOrigPrice * pctUse) / 100;
         }, 0));
       })();
       if (comboRule && Number(comboRule.value) > 0 && entries.length > 0 && _rfComboDisc > 0) {
@@ -1984,13 +1985,36 @@
       if (state.activeRoutineCombo && Array.isArray(state.activeRoutineCombo.ids) && state.activeRoutineCombo.ids.length > 0) {
         const allPresent = state.activeRoutineCombo.ids.every(id => (Number(state.cart[id]) || 0) > 0);
         if (allPresent) {
+          const _cRules = window.__INITIAL_DISCOUNT_RULES__ || {};
+          const _cAllowOnDisc = _cRules.allowRoutineComboOnDiscounted !== false;
+          const _cCustomOnDiscPct = (_cRules.routineComboOnDiscountedPct === null || _cRules.routineComboOnDiscountedPct === undefined)
+            ? null
+            : Math.max(0, Math.min(80, Number(_cRules.routineComboOnDiscountedPct) || 0));
           const rSum = state.activeRoutineCombo.ids.reduce((s, id) => {
             const p = PRODUCTS.find(x => x.id === id);
             return s + (p ? getEffectivePrice(p) : 0);
           }, 0);
-          routineDisc = state.activeRoutineCombo.type === "fixed"
-            ? Math.min(rSum, Number(state.activeRoutineCombo.value) || 0)
-            : Math.round((rSum * (Number(state.activeRoutineCombo.value) || 0)) / 100);
+          if (state.activeRoutineCombo.type === "fixed") {
+            const elig = _cAllowOnDisc ? rSum : state.activeRoutineCombo.ids.reduce((s, id) => {
+              const p = PRODUCTS.find(x => x.id === id);
+              if (!p) return s;
+              const hasOff = Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
+              return s + (hasOff ? 0 : getEffectivePrice(p));
+            }, 0);
+            routineDisc = elig > 0 ? Math.min(elig, Number(state.activeRoutineCombo.value) || 0) : 0;
+          } else {
+            const basePct = Number(state.activeRoutineCombo.value) || 0;
+            const onDiscPct = !_cAllowOnDisc ? 0 : (_cCustomOnDiscPct !== null ? _cCustomOnDiscPct : basePct);
+            const rawDisc = Math.round(state.activeRoutineCombo.ids.reduce((s, id) => {
+              const p = PRODUCTS.find(x => x.id === id);
+              if (!p) return s;
+              const hasOff = Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
+              const pctUse = hasOff ? onDiscPct : basePct;
+              const baseOrigPrice = Number(p.price) > 0 ? Number(p.price) : getEffectivePrice(p);
+              return s + (baseOrigPrice * pctUse) / 100;
+            }, 0));
+            routineDisc = Math.min(rSum, rawDisc);
+          }
         } else {
           state.activeRoutineCombo = null;
         }
@@ -3097,6 +3121,20 @@
         }
         document.getElementById("cartDrawer").classList.remove("hidden");
       });
+
+      window.applyRoutineComboToCart = (ids, comboObj) => {
+        if (!Array.isArray(ids) || !ids.length || !comboObj || Number(comboObj.value) <= 0) return;
+        const cleanIds = [...new Set(ids.map(String))];
+        if (cleanIds.every(id => (Number(state.cart[id]) || 0) > 0)) {
+          state.activeRoutineCombo = {
+            ids: cleanIds,
+            type: comboObj.type === "fixed" ? "fixed" : "percent",
+            value: Number(comboObj.value),
+            label: comboObj.label || `Routine Combo Save ${Number(comboObj.value)}%`
+          };
+          renderCart();
+        }
+      };
 
       // Product Detail Page & Drawers
       document.getElementById("pdBackBtn").addEventListener("click", () => closeProductPage());
@@ -5143,7 +5181,8 @@
         const p = prods.find(x => String(x.id) === String(id));
         if (!p) return s;
         const hasOff = Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
-        return s + (effPrice(p) * (hasOff ? _brOnDiscPct : pct)) / 100;
+        const baseOrigPrice = Number(p.price) > 0 ? Number(p.price) : effPrice(p);
+        return s + (baseOrigPrice * (hasOff ? _brOnDiscPct : pct)) / 100;
       }, 0));
       const disc = Math.max(0, reg - _brSave);
       const regEl = document.getElementById("rbRegTotal");
@@ -5162,10 +5201,13 @@
     document.getElementById("rbAddAllBtn")?.addEventListener("click", () => {
       const ids = ["rbStep1", "rbStep2", "rbStep3"].map(id => document.getElementById(id)?.value).filter(Boolean);
       ids.forEach(pid => { if (typeof window.addToCart === "function") window.addToCart(pid); });
-      const couponInp = document.getElementById("couponInput");
-      if (couponInp && Number(window.__routineBundlePct ?? 5) > 0) {
-        couponInp.value = "ROUTINE5";
-        document.getElementById("applyCouponBtn")?.click();
+      const pct = Math.max(0, Math.min(80, Number(window.__routineBundlePct ?? 5)));
+      if (pct > 0 && ids.length >= 3 && typeof window.applyRoutineComboToCart === "function") {
+        window.applyRoutineComboToCart(ids, {
+          type: "percent",
+          value: pct,
+          label: `Routine Combo Save ${pct}%`
+        });
       }
       rbModal?.classList.add("hidden");
       document.getElementById("openCartBtn")?.click();

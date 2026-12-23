@@ -1660,6 +1660,16 @@
       </section>
 
       <section id="couponsTab" class="tab-panel hidden space-y-6">
+        <div class="sticky top-2 z-20 bg-[#1F1D1A] text-white rounded-2xl px-5 py-3.5 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-sm">Offers, Routine Combos &amp; Delivery Settings</p>
+            <p class="text-[11px] text-[#E6DEC8]">নিচের সব অপশন পরিবর্তন করে এই একটি বাটন থেকেই একসাথে সেভ করুন।</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="saveAllCouponsSettingsStatus" class="text-xs font-medium hidden"></span>
+            <button id="saveAllCouponsSettingsBtn" type="button" class="px-5 py-2 rounded-full bg-white text-[#1F1D1A] text-xs font-bold hover:bg-[#FAF7F2] transition-colors">Save All Settings</button>
+          </div>
+        </div>
         <!-- Discount & Coupon Rules -->
         <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1667,7 +1677,6 @@
               <h2 class="font-semibold text-base text-[#1F1D1A]">Discount &amp; Coupon Rules</h2>
               <p class="text-xs text-[#645E56]">ডিসকাউন্ট দেওয়া প্রোডাক্টে কুপন কাজ করবে কি না এবং নির্দিষ্ট টাকার বেশি কিনলে এক্সট্রা ডিসকাউন্ট থাকবে কি না সেট করুন।</p>
             </div>
-            <button id="saveDiscountRulesBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Discount Rules</button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div class="sm:col-span-2">
@@ -1726,7 +1735,6 @@
               <h2 class="font-semibold text-base text-[#1F1D1A]">3-Step Routine Combo Offers</h2>
               <p class="text-xs text-[#645E56]">আলাদা প্রোডাক্ট না বানিয়েই সব রুটিন অথবা নির্দিষ্ট স্কিন+কনসার্ন রুটিনে কম্বো অফার সেট করুন।</p>
             </div>
-            <button id="saveRoutineCombosBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Routine Combos</button>
           </div>
           <div class="p-3.5 rounded-xl border border-[#DFD5C3] bg-[#FFF8EE] flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
@@ -1782,10 +1790,7 @@
               <h2 class="font-semibold text-base text-[#1F1D1A]">Storefront Offers &amp; Delivery Rules</h2>
               <p class="text-xs text-[#645E56]">বান্ডেল ডিসকাউন্ট, ফ্রি ডেলিভারি, ফেইক অর্ডার রোধে COD অ্যাডভান্স এবং অনলাইন পেমেন্টের ফ্রি ডেলিভারি রুল এখান থেকে সেট করুন।</p>
             </div>
-            <div class="flex items-center gap-2">
-              <span id="saveOffersDeliveryStatus" class="text-xs font-medium hidden"></span>
-              <button id="saveOffersDeliveryBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Offers &amp; Delivery Rules</button>
-            </div>
+
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
             <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
@@ -4186,25 +4191,73 @@ ${typed}`)
       openNext();
     }
 
-    document.getElementById("saveDiscountRulesBtn")?.addEventListener("click", async () => {
+    // Live-sync both Routine Bundle Discount (%) inputs in Coupons tab
+    (() => {
+      const b1 = document.getElementById("couponRoutineBundlePct");
+      const b2 = document.querySelector('#couponsOffersDeliveryCard [data-offer-setting="ROUTINE_BUNDLE_DISCOUNT_PERCENT"]');
+      if (b1 && b2) {
+        b1.addEventListener("input", () => { b2.value = b1.value; });
+        b2.addEventListener("input", () => { b1.value = b2.value; });
+      }
+    })();
+
+    document.getElementById("saveAllCouponsSettingsBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("saveAllCouponsSettingsBtn");
+      const stEl = document.getElementById("saveAllCouponsSettingsStatus");
+      routineCombosState.allRoutines = {
+        enabled: Boolean(document.getElementById("allRoutineComboEnabled")?.checked),
+        type: document.getElementById("allRoutineComboType")?.value || "percent",
+        value: Number(document.getElementById("allRoutineComboVal")?.value) || 0,
+        label: (document.getElementById("allRoutineComboLabel")?.value || "").trim()
+      };
+      const offerFields = [
+        "FREE_DELIVERY_THRESHOLD",
+        "COD_ADVANCE_MODE",
+        "COD_ADVANCE_FIXED_AMOUNT",
+        "PREPAID_FREE_DELIVERY"
+      ];
+      const bundleEl1 = document.getElementById("couponRoutineBundlePct");
+      const bundleEl2 = document.querySelector('#couponsOffersDeliveryCard [data-offer-setting="ROUTINE_BUNDLE_DISCOUNT_PERCENT"]');
+      const rawBundle = bundleEl1 ? bundleEl1.value : (bundleEl2 ? bundleEl2.value : "0");
+      const bundleVal = String(Math.max(0, Math.min(80, Number(rawBundle ?? 0) || 0)));
+      if (bundleEl1) bundleEl1.value = bundleVal;
+      if (bundleEl2) bundleEl2.value = bundleVal;
+
       const payload = {
         ALLOW_COUPON_ON_DISCOUNTED: document.getElementById("ruleAllowCouponOnDisc")?.checked ? "true" : "false",
         ALLOW_COUPON_ON_ROUTINE_COMBO: document.getElementById("ruleAllowCouponOnRoutineCombo")?.checked ? "true" : "false",
         ALLOW_ROUTINE_COMBO_ON_DISCOUNTED: document.getElementById("ruleAllowRoutineComboOnDisc")?.checked ? "true" : "false",
         ROUTINE_COMBO_ON_DISCOUNTED_PCT: String(document.getElementById("ruleRoutineComboOnDiscPct")?.value ?? "").trim(),
-        ROUTINE_BUNDLE_DISCOUNT_PERCENT: String(Math.max(0, Math.min(80, Number(document.getElementById("couponRoutineBundlePct")?.value ?? 0) || 0))),
+        ROUTINE_BUNDLE_DISCOUNT_PERCENT: bundleVal,
         EXTRA_DISCOUNT_ENABLED: document.getElementById("ruleExtraDiscEnabled")?.checked ? "true" : "false",
         EXTRA_DISCOUNT_MIN: (document.getElementById("ruleExtraDiscMin")?.value || "0").trim(),
         EXTRA_DISCOUNT_PCT: (document.getElementById("ruleExtraDiscPct")?.value || "0").trim(),
-        OFFER_OCCASION: (document.getElementById("ruleOfferOccasion")?.value || "").trim()
+        OFFER_OCCASION: (document.getElementById("ruleOfferOccasion")?.value || "").trim(),
+        ROUTINE_COMBOS_JSON: JSON.stringify(routineCombosState)
       };
-      const r = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+      offerFields.forEach(k => {
+        const el = document.querySelector(`#couponsOffersDeliveryCard [data-offer-setting="${k}"]`);
+        if (el) payload[k] = el.value;
       });
-      if (r.ok) showToast("Discount & Coupon rules saved!");
-      else showToast("Failed to save discount rules.");
+
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-200"; stEl.textContent = "Saving..."; }
+      try {
+        const r = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!r.ok) throw new Error("Failed to save");
+        if (stEl) { stEl.className = "text-xs font-medium text-emerald-300"; stEl.textContent = "✅ All saved!"; }
+        showToast("✅ All Coupons, Combos & Delivery settings saved!");
+        loadDashboard();
+      } catch (err) {
+        if (stEl) { stEl.className = "text-xs font-medium text-rose-300"; stEl.textContent = "Failed to save."; }
+        showToast("Failed to save settings.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Save All Settings"; }
+      }
     });
 
     document.getElementById("saveFollowupSenderBtn")?.addEventListener("click", async () => {
@@ -4570,24 +4623,8 @@ ${typed}`)
       document.getElementById("specComboVal").value = "";
       document.getElementById("specComboLabel").value = "";
       renderRoutineCombosManager();
-      showToast("Added! Click 'Save Routine Combos' to publish.");
+      showToast("Added! Click 'Save All Settings' at the top to publish.");
     });
-    document.getElementById("saveRoutineCombosBtn")?.addEventListener("click", async () => {
-      routineCombosState.allRoutines = {
-        enabled: Boolean(document.getElementById("allRoutineComboEnabled")?.checked),
-        type: document.getElementById("allRoutineComboType")?.value || "percent",
-        value: Number(document.getElementById("allRoutineComboVal")?.value) || 0,
-        label: (document.getElementById("allRoutineComboLabel")?.value || "").trim()
-      };
-      const r = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ROUTINE_COMBOS_JSON: JSON.stringify(routineCombosState) })
-      });
-      if (r.ok) showToast("Routine Combo Offers saved!");
-      else showToast("Failed to save routine combos.");
-    });
-
     document.getElementById("logoutBtn").addEventListener("click", () => {
       adminKey = "";
       document.documentElement.classList.remove("aureva-admin-authed");
@@ -5159,45 +5196,6 @@ ${typed}`)
       }
     });
 
-
-    document.getElementById("saveOffersDeliveryBtn")?.addEventListener("click", async () => {
-      const btn = document.getElementById("saveOffersDeliveryBtn");
-      const stEl = document.getElementById("saveOffersDeliveryStatus");
-      const fields = [
-        "ROUTINE_BUNDLE_DISCOUNT_PERCENT",
-        "FREE_DELIVERY_THRESHOLD",
-        "COD_ADVANCE_MODE",
-        "COD_ADVANCE_FIXED_AMOUNT",
-        "PREPAID_FREE_DELIVERY"
-      ];
-      const payload = {};
-      fields.forEach(k => {
-        const el = document.querySelector(`#couponsOffersDeliveryCard [data-offer-setting="${k}"]`);
-        if (el) payload[k] = el.value;
-      });
-      const cBundle = document.getElementById("couponRoutineBundlePct");
-      if (cBundle && payload.ROUTINE_BUNDLE_DISCOUNT_PERCENT !== undefined) {
-        cBundle.value = payload.ROUTINE_BUNDLE_DISCOUNT_PERCENT;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
-      if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-700"; stEl.textContent = "Saving..."; }
-      try {
-        const res = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error("Failed to save");
-        if (stEl) { stEl.className = "text-xs font-medium text-emerald-700"; stEl.textContent = "✅ Saved!"; }
-        showToast("✅ Offers & Delivery Rules saved!");
-        loadDashboard();
-      } catch (err) {
-        if (stEl) { stEl.className = "text-xs font-medium text-rose-600"; stEl.textContent = "Failed to save."; }
-        showToast("Failed to save Offers & Delivery Rules.");
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Save Offers & Delivery Rules"; }
-      }
-    });
 
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
