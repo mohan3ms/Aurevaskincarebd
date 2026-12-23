@@ -5068,7 +5068,7 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
       const customDiscPct = hasCustomDiscPct ? Math.max(0, Math.min(80, Number(rawDiscPct) || 0)) : null;
       if (!allowOnDisc) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF (calculated on product original/regular price) on regular-priced items ONLY (does NOT stack on already-discounted Offer Price items).`;
       if (hasCustomDiscPct) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted items (percentage is always calculated on the product ORIGINAL/regular price, when ordering Cleanser + Serum + Sunscreen routine bundle).`;
-      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF (calculated on the product ORIGINAL/regular price, not the offer price) when ordering Cleanser + Serum + Sunscreen routine bundle.`;
+      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on the product ORIGINAL/regular price (REPLACES the individual product offer price — not stacked on top of it) when ordering Cleanser + Serum + Sunscreen routine bundle.`;
     })(),
     freeThresh > 0
       ? `- Free Delivery Threshold: Free delivery on orders of ৳${freeThresh} or more.`
@@ -5268,15 +5268,20 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     });
     if (recentDup) return recentDup;
 
-    const subtotal = matched.reduce((s, x) => s + (x.price * x.qty), 0);
     const isDhaka = /dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|dhanmondi|ধানমন্ডি|gulshan|গুলশান|banani|বনানী|mohammadpur|মোহাম্মদপুর|bashundhara|বসুন্ধরা|badda|বাড্ডা|rampura|রামপুরা|motijheel|মতিঝিল|khilgaon|খিলগাঁও|jatrabari|যাত্রাবাড়ী|যাত্রাবাড়ি|wari|ওয়ারী|ওয়ারী|tejgaon|তেজগাঁও|farmgate|ফার্মগেট|shyamoli|শ্যামলী|mugda|মুগদা|malibagh|মালিবাগ|kafrul|কাফরুল|kachukhet|কচুক্ষেত/i.test(address);
     const _s = getSettings();
     const _bundlePct = (_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(_s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
     const _allowComboOnDisc = String(_s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
     const _rawOnDiscPct = _s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
+    const _hasCustomOnDisc = (_rawOnDiscPct !== "" && _rawOnDiscPct !== undefined && _rawOnDiscPct !== null);
     const _onDiscPct = !_allowComboOnDisc
       ? 0
-      : ((_rawOnDiscPct === "" || _rawOnDiscPct === undefined || _rawOnDiscPct === null) ? _bundlePct : Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)));
+      : (_hasCustomOnDisc ? Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)) : _bundlePct);
+    const _replaceOfferWithCombo = Boolean(_bundlePct > 0 && matched.length >= 3 && _allowComboOnDisc && !_hasCustomOnDisc);
+    const subtotal = matched.reduce((s, x) => {
+      const unitP = _replaceOfferWithCombo ? (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) : x.price;
+      return s + (unitP * x.qty);
+    }, 0);
     const discount = (_bundlePct > 0 && matched.length >= 3)
       ? Math.min(subtotal, Math.round(matched.reduce((s, x) => {
           const baseLine = (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) * x.qty;
