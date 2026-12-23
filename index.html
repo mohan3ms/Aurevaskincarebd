@@ -1786,7 +1786,7 @@
       const _rfCustomOnDiscPct = (_rfRules.routineComboOnDiscountedPct === null || _rfRules.routineComboOnDiscountedPct === undefined)
         ? null
         : Math.max(0, Math.min(80, Number(_rfRules.routineComboOnDiscountedPct) || 0));
-      const _rfReplaceOffer = Boolean(_rfAllowOnDisc && _rfCustomOnDiscPct === null && comboRule && Number(comboRule.value) > 0 && comboRule.type !== "fixed");
+      const _rfReplaceOffer = Boolean(_rfAllowOnDisc && comboRule && Number(comboRule.value) > 0 && comboRule.type !== "fixed" && (_rfCustomOnDiscPct === null || _rfCustomOnDiscPct >= Number(comboRule.value) || _rfCustomOnDiscPct === 0));
       const total = _rfReplaceOffer ? totalOrig : totalEff;
       const _rfComboDisc = (() => {
         if (!comboRule || Number(comboRule.value) <= 0 || !entries.length) return 0;
@@ -1798,7 +1798,7 @@
           return elig > 0 ? Math.min(elig, Number(comboRule.value)) : 0;
         }
         const basePct = Number(comboRule.value) || 0;
-        const onDiscPct = !_rfAllowOnDisc ? 0 : (_rfCustomOnDiscPct !== null ? _rfCustomOnDiscPct : basePct);
+        const onDiscPct = !_rfAllowOnDisc ? 0 : (_rfReplaceOffer ? basePct : _rfCustomOnDiscPct);
         return Math.round(entries.reduce((sum, { product: pr }) => {
           const hasOff = Number(pr?.offerPrice) > 0 && Number(pr?.offerPrice) < Number(pr?.price);
           const pctUse = hasOff ? onDiscPct : basePct;
@@ -1973,11 +1973,12 @@
         state.activeRoutineCombo.ids.length > 0 &&
         state.activeRoutineCombo.ids.every(cid => (Number(state.cart[cid]) || 0) > 0)
       );
+      const _comboBasePct = Number(state.activeRoutineCombo?.value) || 0;
       const _comboReplaceOffer = Boolean(
         _comboActiveNow &&
         _preAllowOnDisc &&
-        _preCustomOnDiscPct === null &&
-        state.activeRoutineCombo.type !== "fixed"
+        state.activeRoutineCombo.type !== "fixed" &&
+        (_preCustomOnDiscPct === null || _preCustomOnDiscPct >= _comboBasePct || _preCustomOnDiscPct === 0)
       );
       const _comboIdSet = new Set(_comboActiveNow ? state.activeRoutineCombo.ids.map(String) : []);
       const _unitPriceForCart = (p) => {
@@ -2034,7 +2035,7 @@
             routineDisc = elig > 0 ? Math.min(elig, Number(state.activeRoutineCombo.value) || 0) : 0;
           } else {
             const basePct = Number(state.activeRoutineCombo.value) || 0;
-            const onDiscPct = !_cAllowOnDisc ? 0 : (_cCustomOnDiscPct !== null ? _cCustomOnDiscPct : basePct);
+            const onDiscPct = !_cAllowOnDisc ? 0 : (_comboReplaceOffer ? basePct : _cCustomOnDiscPct);
             const rawDisc = Math.round(state.activeRoutineCombo.ids.reduce((s, id) => {
               const p = PRODUCTS.find(x => x.id === id);
               if (!p) return s;
@@ -3349,11 +3350,12 @@
           state.activeRoutineCombo.ids.length > 0 &&
           state.activeRoutineCombo.ids.every(cid => (Number(state.cart[cid]) || 0) > 0)
         );
+        const _ordBasePct = Number(state.activeRoutineCombo?.value) || 0;
         const _ordReplaceOffer = Boolean(
           _ordComboActive &&
           _ordAllowOnDisc &&
-          _ordCustomOnDiscPct === null &&
-          state.activeRoutineCombo.type !== "fixed"
+          state.activeRoutineCombo.type !== "fixed" &&
+          (_ordCustomOnDiscPct === null || _ordCustomOnDiscPct >= _ordBasePct || _ordCustomOnDiscPct === 0)
         );
         const _ordComboIds = new Set(_ordComboActive ? state.activeRoutineCombo.ids.map(String) : []);
         const items = Object.entries(state.cart).map(([id, qty]) => {
@@ -5217,7 +5219,9 @@
         const matched = prods.filter(filterFn);
         const list = matched.length ? matched : prods;
         const _optRules = window.__INITIAL_DISCOUNT_RULES__ || {};
-        const _optReplace = _optRules.allowRoutineComboOnDiscounted !== false && (_optRules.routineComboOnDiscountedPct === null || _optRules.routineComboOnDiscountedPct === undefined) && Number(window.__routineBundlePct ?? 5) > 0;
+        const _optPct = Number(window.__routineBundlePct ?? 5);
+        const _optCustom = (_optRules.routineComboOnDiscountedPct === null || _optRules.routineComboOnDiscountedPct === undefined) ? null : Number(_optRules.routineComboOnDiscountedPct);
+        const _optReplace = _optRules.allowRoutineComboOnDiscounted !== false && _optPct > 0 && (_optCustom === null || _optCustom >= _optPct || _optCustom === 0);
         sel.innerHTML = list.map(p => {
           const dispP = _optReplace ? (Number(p.price) > 0 ? Number(p.price) : effPrice(p)) : effPrice(p);
           return `<option value="${p.id}">${p.brand ? p.brand + " - " : ""}${p.name} (৳${dispP})</option>`;
@@ -5237,8 +5241,8 @@
       const _brCustomOnDiscPct = (_brRules.routineComboOnDiscountedPct === null || _brRules.routineComboOnDiscountedPct === undefined)
         ? null
         : Math.max(0, Math.min(80, Number(_brRules.routineComboOnDiscountedPct) || 0));
-      const _brReplaceOffer = Boolean(_brAllowOnDisc && _brCustomOnDiscPct === null && pct > 0);
-      const _brOnDiscPct = !_brAllowOnDisc ? 0 : (_brCustomOnDiscPct !== null ? _brCustomOnDiscPct : pct);
+      const _brReplaceOffer = Boolean(_brAllowOnDisc && pct > 0 && (_brCustomOnDiscPct === null || _brCustomOnDiscPct >= pct || _brCustomOnDiscPct === 0));
+      const _brOnDiscPct = !_brAllowOnDisc ? 0 : (_brReplaceOffer ? pct : _brCustomOnDiscPct);
       const reg = ids.reduce((s, id) => {
         const p = prods.find(x => String(x.id) === String(id));
         if (!p) return s;

@@ -5277,7 +5277,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const _onDiscPct = !_allowComboOnDisc
       ? 0
       : (_hasCustomOnDisc ? Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)) : _bundlePct);
-    const _replaceOfferWithCombo = Boolean(_bundlePct > 0 && matched.length >= 3 && _allowComboOnDisc && !_hasCustomOnDisc);
+    const _replaceOfferWithCombo = Boolean(_bundlePct > 0 && matched.length >= 3 && _allowComboOnDisc && (!_hasCustomOnDisc || _onDiscPct >= _bundlePct || _onDiscPct === 0));
     const subtotal = matched.reduce((s, x) => {
       const unitP = _replaceOfferWithCombo ? (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) : x.price;
       return s + (unitP * x.qty);
@@ -5285,7 +5285,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const discount = (_bundlePct > 0 && matched.length >= 3)
       ? Math.min(subtotal, Math.round(matched.reduce((s, x) => {
           const baseLine = (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) * x.qty;
-          const pctToUse = x._hasProdOffer ? _onDiscPct : _bundlePct;
+          const pctToUse = x._hasProdOffer ? (_replaceOfferWithCombo ? _bundlePct : _onDiscPct) : _bundlePct;
           return s + (baseLine * pctToUse) / 100;
         }, 0)))
       : 0;
