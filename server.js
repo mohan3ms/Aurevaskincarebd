@@ -20,6 +20,7 @@ const ADMIN_KEY = process.env.ADMIN_KEY || "aureva-admin-2026";
 
 const DATA_DIR = path.join(__dirname, "data");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
+const RESTOCK_ALERTS_FILE = path.join(DATA_DIR, "restock-alerts.json");
 const CONSULTATIONS_FILE = path.join(DATA_DIR, "consultations.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
@@ -2608,6 +2609,7 @@ app.put("/api/products/:id", async (req, res) => {
 
   const b = req.body || {};
   const cur = products[idx];
+  const _prevStock = Number(cur.stock) || 0;
   const parsedOffer = b.offerPrice !== undefined ? Number(b.offerPrice) : cur.offerPrice;
   products[idx] = {
     ...cur,
@@ -2645,6 +2647,9 @@ app.put("/api/products/:id", async (req, res) => {
     products[idx].images = prevImgs;
   }
   const updatedProd = products[idx];
+  if (_prevStock <= 0 && Number(updatedProd.stock) > 0) {
+    notifyRestockAlertsForProduct(updatedProd).catch(() => {});
+  }
   const updBaseKey = getProductBaseGroupKey(updatedProd.brand, updatedProd.name);
   if (updBaseKey && updBaseKey !== "::") {
     products.forEach((pr, sIdx) => {
@@ -3214,12 +3219,36 @@ function computeCouponDiscount(code, subtotal, items, hasRoutineCombo = false) {
   const cleanPre = String(code || "").trim().toUpperCase();
   const totalQtyPre = Array.isArray(items) ? items.reduce((s, x) => s + (Number(x.qty) || 1), 0) : 0;
   if (cleanPre === "ROUTINE5" && totalQtyPre >= 3 && Number(subtotal) > 0) {
-    const bundlePct = Math.max(0, Math.min(80, Number(getSettings().ROUTINE_BUNDLE_DISCOUNT_PERCENT ?? 5)));
+    const _r5s = getSettings();
+    const bundlePct = (_r5s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || _r5s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || _r5s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null)
+      ? 5
+      : Math.max(0, Math.min(80, Number(_r5s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
     if (bundlePct <= 0) {
       return { valid: false, message: "Routine bundle discount is currently disabled." };
     }
-    const disc = Math.round(Number(subtotal) * (bundlePct / 100));
-    return { valid: true, code: "ROUTINE5", discount: disc, type: "percent", value: bundlePct, message: `3-Step Routine ${bundlePct}% Bundle Discount Applied!` };
+    const allowOnDisc = String(_r5s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
+    const rawOnDisc = _r5s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
+    const hasCustom = allowOnDisc && rawOnDisc !== "" && rawOnDisc !== undefined && rawOnDisc !== null;
+    const customPct = hasCustom ? Math.max(0, Math.min(80, Number(rawOnDisc) || 0)) : null;
+    const isStrictExtra = hasCustom && customPct > 0 && customPct < bundlePct;
+    const prods = getProducts();
+    const origSub = items.reduce((sum, it) => {
+      const p = prods.find(x => x.id === (it.id || it.productId));
+      const qty = Math.max(1, Number(it.qty) || 1);
+      if (!p) return sum + (Number(it.price) || 0) * qty;
+      const origP = Number(p.price) > 0 ? Number(p.price) : (Number(it.price) || 0);
+      return sum + origP * qty;
+    }, 0);
+    const disc = Math.min(Number(subtotal), Math.round(items.reduce((sum, it) => {
+      const p = prods.find(x => x.id === (it.id || it.productId));
+      const qty = Math.max(1, Number(it.qty) || 1);
+      if (!p) return sum + ((Number(it.price) || 0) * qty * bundlePct) / 100;
+      const hasOff = Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price);
+      const pctUse = !hasOff ? bundlePct : (!allowOnDisc ? 0 : (isStrictExtra ? customPct : bundlePct));
+      const origP = Number(p.price) > 0 ? Number(p.price) : (Number(it.price) || 0);
+      return sum + (origP * qty * pctUse) / 100;
+    }, 0)));
+    return { valid: true, code: "ROUTINE5", discount: disc, type: "percent", value: bundlePct, baseSubtotal: origSub, message: `3-Step Routine ${bundlePct}% Bundle Discount Applied!` };
   }
   if (!code) return { valid: false, discount: 0, message: "Enter a promo code." };
   const coupons = readJson(COUPONS_FILE, []);
@@ -4981,7 +5010,84 @@ const DEFAULT_AUREVA_BOT_RULES = [
   "7. No Repeated Order Pitching (STRICT ANTI-ANNOYANCE RULE): প্রতিটা মেসেজের শেষে 'আপনি কি অর্ডার করতে চান? নাম, মোবাইল নম্বর, ঠিকানা দিন'—এই ধরনের কথা লেখা সম্পূর্ণ নিষেধ! স্বাভাবিক মানুষের মতো কাস্টমারের প্রশ্নের উত্তর দিন, স্কিনকেয়ার পরামর্শ দিন ও অফার জানান। শুধু কাস্টমার নিজে অর্ডার করার আগ্রহ দেখালে ('নিতে চাই', 'অর্ডার করব', 'order', 'confirm', 'কনফার্ম', 'নিব') বা কথার পরিস্থিতি সত্যিই অর্ডারের পর্যায়ে পৌঁছালে তখন বিনয়ের সাথে অর্ডারের কথা বলবেন।"
 ].join("\n");
 
-async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false) {
+// --- v1.0.257 AI Helpers: Gemini Vision/Audio, Live Order Tracking, Smart Handoff ---
+function needsHumanHandoff(userText) {
+  const t = String(userText || "").trim();
+  if (!t) return false;
+  return /(মানুষের\s*সাথে|অ্যাডমিন|এডমিন|ম্যানেজার|হেল্পলাইন|কথা\s*বলতে\s*চাই|রিফান্ড|refund|return\s*kor|রিটার্ন\s*কর|ড্যামেজ|ভাঙা|ভাঙ্গা|broken|damaged|ফেইক|নকল|fake|duplicate\s*product|অভিযোগ|complain|scam|প্রতারণা|জ্বলছে|জ্বালাপোড়া|অ্যালার্জি|allergy|rash|reaction)/i.test(t);
+}
+
+function findCustomerOrdersForChat(userText, fallbackPhone = "") {
+  const txt = String(userText || "");
+  const asksOrder = /(অর্ডার|ট্র্যাক|কুরিয়ার|পার্সেল|কোথায়|কবে\s*পাব|ডেলিভারি\s*স্ট্যাটাস|order|track|tracking|parcel|courier|status|deliver)/i.test(txt);
+  const refs = (txt.match(/\b(?:AUR|BOT|ORD|WEB)-[A-Z0-9-]+\b/gi) || []).map(r => r.toUpperCase());
+  const phonesInTxt = (txt.match(/(?:\+?880|0)?1[3-9]\d{8}/g) || []).map(p => formatBdWaPhone(p)).filter(Boolean);
+  const normFallback = formatBdWaPhone(fallbackPhone);
+  if (!asksOrder && refs.length === 0 && phonesInTxt.length === 0) return "";
+  const orders = readJson(ORDERS_FILE, []);
+  if (!Array.isArray(orders) || !orders.length) return "";
+  const matched = orders.filter(o => {
+    const oRef = String(o.orderRef || "").toUpperCase();
+    const oPh = formatBdWaPhone(o.phone);
+    if (refs.length && refs.includes(oRef)) return true;
+    if (phonesInTxt.length && oPh && phonesInTxt.includes(oPh)) return true;
+    if (asksOrder && normFallback && oPh && oPh === normFallback) return true;
+    return false;
+  }).slice(0, 3);
+  if (!matched.length) return "";
+  return matched.map(o => {
+    const st = o.deliveryStatus || o.paymentStatus || "PENDING";
+    const cr = o.courier || o.courierName || "";
+    const tr = o.trackingCode || o.consignmentId || "";
+    const items = (Array.isArray(o.items) ? o.items.map(i => `${i.name} x${i.qty}`).join(", ") : (o.itemsSummary || ""));
+    return `- Order ${o.orderRef}: Status=${st} | Total=৳${o.total || 0}${cr ? " | Courier=" + cr : ""}${tr ? " | Tracking=" + tr : ""}${items ? " | Items=" + items : ""} | Date=${String(o.createdAt || "").slice(0, 10)}`;
+  }).join("\n");
+}
+
+async function fetchIncomingMediaAsInlineData(mediaInfo) {
+  if (!mediaInfo) return null;
+  const s = getSettings();
+  const mType = String(mediaInfo.mediaType || "").toLowerCase();
+  const isImage = /^(image|sticker)$/.test(mType);
+  const isAudio = /^(audio|voice)$/.test(mType);
+  if (!isImage && !isAudio) return null;
+  try {
+    let url = "";
+    const headers = {};
+    if (mediaInfo.mediaId) {
+      const token = String(s.WA_META_TOKEN || s.WHATSAPP_TOKEN || "").trim();
+      if (!token) return null;
+      const metaRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaInfo.mediaId)}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const metaJson = await metaRes.json().catch(() => ({}));
+      if (!metaRes.ok || !metaJson.url) return null;
+      url = metaJson.url;
+      headers.Authorization = `Bearer ${token}`;
+    } else if (mediaInfo.mediaUrl && /^https?:\/\//i.test(String(mediaInfo.mediaUrl))) {
+      url = String(mediaInfo.mediaUrl);
+    } else {
+      return null;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    const binRes = await fetch(url, { headers, signal: ctrl.signal, redirect: "follow" });
+    clearTimeout(t);
+    if (!binRes.ok) return null;
+    const buf = Buffer.from(await binRes.arrayBuffer());
+    if (!buf.length || buf.length > 8 * 1024 * 1024) return null;
+    const rawMime = String(mediaInfo.mimeType || binRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const mimeType = rawMime && (rawMime.startsWith("image/") || rawMime.startsWith("audio/"))
+      ? rawMime
+      : (isImage ? "image/jpeg" : "audio/ogg");
+    return { mimeType, data: buf.toString("base64"), kind: isImage ? "image" : "audio" };
+  } catch (e) {
+    console.warn("[AI media fetch] skipped:", e.message);
+    return null;
+  }
+}
+
+async function generateUnifiedAiReply(platform, threadKey, userText, customerName = "", historyText = "", isComment = false, inlineMedia = null) {
   const s = getSettings();
   const apiKey = String(s.GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return "";
@@ -5039,12 +5145,40 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     return mx;
   }, 0);
   const allCoupons = readJson(COUPONS_FILE, []);
-  const nowTs = Date.now();
+  const todayStr = getDhakaDateStr();
   const activeCoupons = Array.isArray(allCoupons) ? allCoupons.filter(c => {
-    if (!c || c.active === false) return false;
-    if (c.expiresAt && new Date(c.expiresAt).getTime() < nowTs) return false;
+    if (!c || c.active === false || c.archived) return false;
+    if (c.startDate && todayStr < c.startDate) return false;
+    if (c.endDate && todayStr > c.endDate) return false;
+    if (c.expiresAt && new Date(c.expiresAt).getTime() < Date.now()) return false;
     return true;
   }) : [];
+  const allOutOfStock = getProducts().filter(p => !p.excludeFromInventory && Number(p.stock) <= 0);
+  const outOfStockLine = allOutOfStock.length > 0
+    ? allOutOfStock.slice(0, 40).map(p => `${p.brand ? p.brand + " " : ""}${p.name || ""}${p.size ? " (" + p.size + ")" : ""}`.trim()).join("; ")
+    : "";
+  const extraDiscOn = String(s.EXTRA_DISCOUNT_ENABLED) === "true";
+  const extraDiscMin = Math.max(0, Number(s.EXTRA_DISCOUNT_MIN) || 0);
+  const extraDiscPct = Math.max(0, Math.min(99, Number(s.EXTRA_DISCOUNT_PCT) || 0));
+  const offerOccasion = String(s.OFFER_OCCASION || "").trim();
+  const allowCouponOnDisc = String(s.ALLOW_COUPON_ON_DISCOUNTED) !== "false";
+  const allowCouponOnCombo = String(s.ALLOW_COUPON_ON_ROUTINE_COMBO) !== "false";
+  let routineCombosSummary = "";
+  try {
+    const rcParsed = typeof s.ROUTINE_COMBOS_JSON === "string" ? JSON.parse(s.ROUTINE_COMBOS_JSON) : s.ROUTINE_COMBOS_JSON;
+    if (rcParsed && typeof rcParsed === "object") {
+      const parts = [];
+      if (rcParsed.allRoutines?.enabled && Number(rcParsed.allRoutines.value) > 0) {
+        parts.push(`All 3-Step Routines: ${rcParsed.allRoutines.type === "fixed" ? "৳" + rcParsed.allRoutines.value : rcParsed.allRoutines.value + "%"} OFF${rcParsed.allRoutines.label ? " (" + rcParsed.allRoutines.label + ")" : ""}`);
+      }
+      if (Array.isArray(rcParsed.specific)) {
+        rcParsed.specific.filter(sp => sp && Number(sp.value) > 0).slice(0, 8).forEach(sp => {
+          parts.push(`${sp.skin || "any"}/${sp.concern || "any"}: ${sp.type === "fixed" ? "৳" + sp.value : sp.value + "%"} OFF`);
+        });
+      }
+      routineCombosSummary = parts.join(" | ");
+    }
+  } catch {}
   const freeThresh = (s.FREE_DELIVERY_THRESHOLD === "" || s.FREE_DELIVERY_THRESHOLD === undefined || s.FREE_DELIVERY_THRESHOLD === null) ? 2500 : Math.max(0, Number(s.FREE_DELIVERY_THRESHOLD) || 0);
   const prepaidFree = String(s.PREPAID_FREE_DELIVERY ?? "true").toLowerCase() !== "false";
   const bundlePct = (s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === "" || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === undefined || s.ROUTINE_BUNDLE_DISCOUNT_PERCENT === null) ? 5 : Math.max(0, Math.min(80, Number(s.ROUTINE_BUNDLE_DISCOUNT_PERCENT) || 0));
@@ -5058,17 +5192,24 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
       ? `- Active Product Discounts: ${discountedCount} products are currently on discount (up to ${maxDiscPct}% OFF; exact regular & offer prices are listed in the catalog below).`
       : `- Active Product Discounts: Currently no individual product percentage discount is active.`,
     activeCoupons.length > 0
-      ? `- Active Coupon Codes: ${activeCoupons.map(c => `${c.code} (${c.type === "percent" ? c.value + "% OFF" : "৳" + c.value + " OFF"}${c.minSpend ? ", min order ৳" + c.minSpend : ""})`).join(", ")}`
+      ? `- Active Coupon Codes: ${activeCoupons.map(c => `${c.code} (${c.type === "percent" ? c.value + "% OFF" : "৳" + c.value + " OFF"}${Number(c.minOrder) > 0 ? ", min order ৳" + Number(c.minOrder) : ""}${c.endDate ? ", valid till " + c.endDate : ""})`).join(", ")}`
       : `- Active Coupon Codes: None currently active.`,
+    offerOccasion ? `- Current Campaign / Offer Occasion: ${offerOccasion}` : "",
+    (extraDiscOn && extraDiscMin > 0 && extraDiscPct > 0)
+      ? `- Extra Discount on Minimum Purchase: Buy ৳${extraDiscMin}+ and get ${extraDiscPct}% OFF (calculated on product original/regular price).`
+      : `- Extra Discount on Minimum Purchase: Currently disabled.`,
+    `- Coupon Stacking Rules: Coupons on already-discounted products = ${allowCouponOnDisc ? "Allowed (percent calculated on original price)" : "NOT allowed (regular-price items only)"}; Coupons combined with 3-Step Routine Combo = ${allowCouponOnCombo ? "Allowed" : "NOT allowed"}.`,
+    routineCombosSummary ? `- Configured Routine Combo Offers: ${routineCombosSummary}` : "",
     (() => {
       if (bundlePct <= 0) return `- 3-Step Routine Bundle Offer: Currently disabled (0%).`;
       const allowOnDisc = String(s.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
       const rawDiscPct = s.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
       const hasCustomDiscPct = allowOnDisc && rawDiscPct !== "" && rawDiscPct !== undefined && rawDiscPct !== null;
       const customDiscPct = hasCustomDiscPct ? Math.max(0, Math.min(80, Number(rawDiscPct) || 0)) : null;
+      const isStrictExtra = hasCustomDiscPct && customDiscPct > 0 && customDiscPct < bundlePct;
       if (!allowOnDisc) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF (calculated on product original/regular price) on regular-priced items ONLY (does NOT stack on already-discounted Offer Price items).`;
-      if (hasCustomDiscPct) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted items (percentage is always calculated on the product ORIGINAL/regular price, when ordering Cleanser + Serum + Sunscreen routine bundle).`;
-      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on the product ORIGINAL/regular price (REPLACES the individual product offer price — not stacked on top of it) when ordering Cleanser + Serum + Sunscreen routine bundle.`;
+      if (isStrictExtra) return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF on regular-priced items, and ${customDiscPct}% EXTRA OFF on already-discounted items (percentage is always calculated on the product ORIGINAL/regular price, when ordering Cleanser + Serum + Sunscreen routine bundle).`;
+      return `- 3-Step Routine Bundle Offer: ${bundlePct}% OFF calculated on each product's ORIGINAL/Regular price ("Reg" price in catalog). IMPORTANT: This ${bundlePct}% combo discount REPLACES the individual product offer discount — it does NOT stack on top of the 10% offer! NEVER say "10% এর পাশাপাশি আরও ${bundlePct}% এক্সট্রা ছাড়" or imply a combined 25% discount. Example: if total Regular price is ৳3,600, customer pays ৳3,600 - ${bundlePct}% = ৳${Math.round(3600 * (1 - bundlePct / 100))}.`;
     })(),
     freeThresh > 0
       ? `- Free Delivery Threshold: Free delivery on orders of ৳${freeThresh} or more.`
@@ -5083,7 +5224,7 @@ async function generateUnifiedAiReply(platform, threadKey, userText, customerNam
     totalRevCount > 0
       ? `- Website Customer Reviews: ${totalRevCount} verified/customer review(s) live on website (Average rating: ${avgRevRating}/5).`
       : `- Website Customer Reviews: Currently no customer reviews submitted yet (do not claim reviews exist).`
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 
   const inStockCatalog = selectedProds
     .map(p => {
@@ -5141,8 +5282,11 @@ ${liveStatusLines}
 
 LIVE IN-STOCK CATALOG (Recommend ONLY from here with exact ৳ prices, % OFF & links; never invent products, prices, or reviews):
 ${inStockCatalog}
+${outOfStockLine ? `
+CURRENTLY OUT-OF-STOCK PRODUCTS (If customer asks for any of these, clearly say it is currently out of stock and suggest a similar in-stock alternative from above):
+${outOfStockLine}` : ""}
 
-${historyText ? "RECENT CHAT:\n" + historyText + "\n" : ""}
+${(() => { const ordInfo = findCustomerOrdersForChat(userText, platform === "whatsapp" ? threadKey : ""); return ordInfo ? "LIVE CUSTOMER ORDER STATUS (Quote exact status/tracking accurately):\n" + ordInfo + "\n" : ""; })()}${inlineMedia && inlineMedia.kind === "image" ? "ATTACHED IMAGE INSTRUCTION: The customer sent an image/photo. Identify the skincare product (brand/name/size) if it is a product photo and match it against the LIVE IN-STOCK CATALOG (exact price, offer, link) or OUT-OF-STOCK list. If it looks like a skin concern photo (acne, dryness, dark spots), give gentle, non-medical 3-step skincare advice (never diagnose) using in-stock products.\n" : ""}${inlineMedia && inlineMedia.kind === "audio" ? "ATTACHED VOICE MESSAGE INSTRUCTION: Listen carefully to the customer's attached voice message and reply directly in natural text (Bangla if they speak Bengali/Banglish, English if English).\n" : ""}${historyText ? "RECENT CHAT:\n" + historyText + "\n" : ""}
 Customer (${customerName || "Unknown"}): ${userText}
 Your ${platformLabel} reply:`;
 
@@ -5157,7 +5301,14 @@ Your ${platformLabel} reply:`;
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: ctrl.signal,
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
+        body: JSON.stringify({
+          contents: [{
+            parts: inlineMedia
+              ? [{ inline_data: { mime_type: inlineMedia.mimeType, data: inlineMedia.data } }, { text: prompt }]
+              : [{ text: prompt }]
+          }],
+          generationConfig: genCfg
+        })
       });
       clearTimeout(t);
       if (r.ok) {
@@ -5204,7 +5355,7 @@ Your ${platformLabel} reply:`;
   return "";
 }
 
-async function generateWhatsAppAiReply(phone, userText, customerName = "") {
+async function generateWhatsAppAiReply(phone, userText, customerName = "", inlineMedia = null) {
   const waNum = formatBdWaPhone(phone);
   const chats = readJson(WA_CHATS_FILE, []);
   const thread = chats.find(c => c.phone === waNum);
@@ -5213,7 +5364,7 @@ async function generateWhatsAppAiReply(phone, userText, customerName = "") {
     ? allMsgs.slice(0, -1)
     : allMsgs;
   const history = priorMsgs.slice(-18).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
-  return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false);
+  return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false, inlineMedia);
 }
 
 function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackName = "") {
@@ -5277,12 +5428,20 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const _onDiscPct = !_allowComboOnDisc
       ? 0
       : (_hasCustomOnDisc ? Math.max(0, Math.min(80, Number(_rawOnDiscPct) || 0)) : _bundlePct);
-    const _replaceOfferWithCombo = Boolean(_bundlePct > 0 && matched.length >= 3 && _allowComboOnDisc && (!_hasCustomOnDisc || _onDiscPct >= _bundlePct || _onDiscPct === 0));
+    const _uniqueSteps = new Set(matched.map(x => {
+      const nm = String(x.name || "").toLowerCase();
+      if (/cleanser|face\s*wash|foam|micellar/.test(nm)) return "cleanse";
+      if (/serum|toner|essence|ampoule/.test(nm)) return "treat";
+      if (/cream|moistur|sunscreen|spf|gel|lotion|balm/.test(nm)) return "protect";
+      return x.id;
+    }));
+    const _isValidRoutineBundle = matched.length >= 3 && _uniqueSteps.size >= 2;
+    const _replaceOfferWithCombo = Boolean(_bundlePct > 0 && _isValidRoutineBundle && _allowComboOnDisc && (!_hasCustomOnDisc || _onDiscPct >= _bundlePct || _onDiscPct === 0));
     const subtotal = matched.reduce((s, x) => {
       const unitP = _replaceOfferWithCombo ? (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) : x.price;
       return s + (unitP * x.qty);
     }, 0);
-    const discount = (_bundlePct > 0 && matched.length >= 3)
+    const discount = (_bundlePct > 0 && _isValidRoutineBundle)
       ? Math.min(subtotal, Math.round(matched.reduce((s, x) => {
           const baseLine = (Number(x._origPrice) > 0 ? Number(x._origPrice) : x.price) * x.qty;
           const pctToUse = x._hasProdOffer ? (_replaceOfferWithCombo ? _bundlePct : _onDiscPct) : _bundlePct;
@@ -5372,8 +5531,10 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
         body: JSON.stringify({ chatId: `${waNum}@c.us`, urlFile: mediaUrl, fileName: mediaType === "video" ? "product.mp4" : "product.jpg", caption })
       });
       const d = await r.json().catch(() => ({}));
-      logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[Sent ${mediaType}: ${mediaUrl}]`, ok: Boolean(r.ok && d.idMessage) });
-      return { ok: Boolean(r.ok && d.idMessage) };
+      const gOk = Boolean(r.ok && d.idMessage);
+      const gErr = gOk ? undefined : (d.error || d.message || `HTTP ${r.status}`);
+      logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${gOk ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok: gOk, error: gErr });
+      return { ok: gOk, error: gErr };
     }
     const phoneId = String(s.WA_META_PHONE_ID || "").trim();
     const token = String(s.WA_META_TOKEN || "").trim();
@@ -5471,9 +5632,11 @@ async function sendMetaSocialMedia(platform, recipientId, mediaType, mediaUrl) {
     });
     const d = await r.json().catch(() => ({}));
     const ok = Boolean(r.ok && (d.message_id || d.recipient_id));
-    logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[Sent ${mediaType}: ${mediaUrl}]`, ok, error: ok ? undefined : (d.error?.message || `HTTP ${r.status}`) });
-    return { ok };
+    const smErr = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
+    logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: smErr });
+    return { ok, error: smErr };
   } catch (e) {
+    logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[Failed ${mediaType}: ${mediaUrl}]`, ok: false, error: e.message });
     return { ok: false, error: e.message };
   }
 }
@@ -5483,7 +5646,7 @@ function autoDetectBotMediaRequest(userText, replyText, recentMsgs = []) {
   const asksMedia = /(ছবি|চোবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(userText || ""));
   const shortNudge = /^(?:ok\s*)?(?:dao|daw|দাও|koi|কই|pathaw|পাঠাও|dekhaw|দেখাও|send)(?:\s*(?:pls|please|plz|প্লিজ|না|na|to|তো))?[?!.।\s]*$/i.test(String(userText || "").trim());
   const recentAskedMedia = shortNudge && Array.isArray(recentMsgs) && recentMsgs.slice(-6).some(m => /(ছবি|ভিডিও|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(m?.text || "")));
-  const botPromisesMedia = /((?:ছবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)).{0,45}(?:পাঠা|দিচ্ছি|দেওয়া\s*হলো|রিকোয়েস্ট|আবারও|দেখতে\s*পাবেন)|sending.{0,25}(?:photo|image|video)|আশা\s*করছি\s*এবার.{0,25}দেখতে\s*পাবেন)/i.test(String(replyText || ""));
+  const botPromisesMedia = /((?:ছবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও)).{0,30}(?:পাঠাচ্ছি|পাঠিয়ে\s*দিচ্ছি|দিচ্ছি)|sending.{0,20}(?:the\s*)?(?:photo|image|video))/i.test(String(replyText || ""));
   if (!asksMedia && !botPromisesMedia && !recentAskedMedia) return null;
 
   const products = getProducts();
@@ -5578,7 +5741,7 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
     .replace(/\[\[CREATE_ORDER:[\s\S]*?\]\]/g, "")
     .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/g, "")
     .trim();
-  const isAskingConfirm = /(নিশ্চিত\s*করলে|অর্ডার\s*করতে\s*চাচ্ছেন|কনফার্ম\s*করতে\s*চাচ্ছেন|নামগুলো\s*নিশ্চিত|নিশ্চিত\s*করবেন\s*কি)/i.test(clean);
+  const isAskingConfirm = /(নিশ্চিত\s*করলে|অর্ডার\s*করতে\s*চাচ্ছেন|কনফার্ম\s*করতে\s*চাচ্ছেন|নামগুলো\s*নিশ্চিত|নিশ্চিত\s*করবেন\s*কি|confirm\s+your\s+order|would\s+you\s+like\s+to\s+confirm|please\s+confirm|shall\s+i\s+confirm|ready\s+to\s+confirm|want\s+to\s+proceed)/i.test(clean);
   if (ordMatch && ordMatch[1] && !isAskingConfirm) {
     let ord = null;
     try {
@@ -5714,8 +5877,27 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       const aiOn = String(s.WA_AI_AUTO_CHAT || "").toLowerCase() === "true";
       if (!botOn || thread?.aiPaused) return;
 
+      if (needsHumanHandoff(text)) {
+        const waNumH = formatBdWaPhone(fromPhone);
+        const allWaC = readJson(WA_CHATS_FILE, []);
+        const tiH = allWaC.findIndex(c => c.phone === waNumH);
+        if (tiH !== -1) { allWaC[tiH].aiPaused = true; writeJson(WA_CHATS_FILE, allWaC); }
+        const handoffMsg = "আপনার বিষয়টি আমাদের সাপোর্ট টিমের কাছে পাঠানো হয়েছে। কিছুক্ষণের মধ্যেই আমাদের একজন প্রতিনিধি সরাসরি আপনার সাথে যোগাযোগ করবেন 🌸";
+        await sendWhatsAppBotMessage(fromPhone, handoffMsg, { name: senderName, by: "bot" });
+        return;
+      }
+
       if (isNonTextMedia) {
-        const mediaReply = "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+        let visionReply = "";
+        if (aiOn && incomingMedia && /^(image|sticker|audio|voice)$/i.test(String(incomingMedia.mediaType || ""))) {
+          const inlineData = await fetchIncomingMediaAsInlineData(incomingMedia);
+          if (inlineData) {
+            const safeWaNameM = (!isNumericIdStr(senderName) ? senderName : "") || "";
+            const hint = inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]";
+            visionReply = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, hint, safeWaNameM, inlineData), fromPhone, safeWaNameM, [], thread);
+          }
+        }
+        const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
         await sendWhatsAppBotMessage(fromPhone, mediaReply, { name: senderName, by: "ai" });
         return;
       }
@@ -5837,6 +6019,82 @@ app.post("/api/whatsapp/toggle-ai", (req, res) => {
   thread.aiPaused = !thread.aiPaused;
   writeJson(WA_CHATS_FILE, chats);
   res.json({ ok: true, aiPaused: thread.aiPaused });
+});
+
+// Admin AI Quick-Reply Draft & 1-Click Product Sender
+app.post("/api/ai/quick-reply", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { platform, id, phone } = req.body || {};
+  try {
+    let history = "";
+    let lastUser = "";
+    let custName = "";
+    let threadKey = "";
+    if (platform === "whatsapp") {
+      const waNum = formatBdWaPhone(phone);
+      threadKey = waNum;
+      const thread = readJson(WA_CHATS_FILE, []).find(c => c.phone === waNum);
+      if (!thread) return res.status(404).json({ ok: false, error: "Chat not found" });
+      custName = (!isNumericIdStr(thread.name) ? thread.name : "") || "";
+      const msgs = thread.messages || [];
+      const lastIn = [...msgs].reverse().find(m => m.dir === "in");
+      lastUser = lastIn?.text || "Please help the customer concisely.";
+      history = msgs.slice(-15).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+    } else {
+      const thread = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === id);
+      if (!thread) return res.status(404).json({ ok: false, error: "Chat not found" });
+      threadKey = thread.senderId;
+      custName = (!isNumericIdStr(thread.name) ? thread.name : "") || "";
+      const msgs = thread.messages || [];
+      const lastIn = [...msgs].reverse().find(m => m.dir === "in");
+      lastUser = lastIn?.text || "Please help the customer concisely.";
+      history = msgs.slice(-15).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+    }
+    const raw = await generateUnifiedAiReply(platform === "whatsapp" ? "whatsapp" : "messenger", threadKey, lastUser, custName, history, false);
+    const draft = String(raw || "")
+      .replace(/\[\[CREATE_ORDER:[\s\S]*?\]\]/g, "")
+      .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/g, "")
+      .trim();
+    if (!draft) return res.json({ ok: false, error: "Could not generate AI draft (check Gemini API key)." });
+    res.json({ ok: true, draft });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/ai/send-product", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { platform, id, phone, productId } = req.body || {};
+  const prod = getProducts().find(p => p.id === productId);
+  if (!prod) return res.status(404).json({ ok: false, error: "Product not found" });
+  const reg = Number(prod.price) || 0;
+  const off = Number(prod.offerPrice) || 0;
+  const hasDisc = off > 0 && off < reg;
+  const link = `https://www.aurevaskincarebd.com/product/${encodeURIComponent(makeProductSlug(prod))}`;
+  const priceLine = hasDisc ? `অফার দাম: ৳${off} (রেগুলার: ৳${reg})` : `দাম: ৳${reg}`;
+  const stockLine = (!prod.excludeFromInventory && Number(prod.stock) <= 0) ? "বর্তমানে স্টক আউট" : "স্টকে আছে ✅";
+  const text = `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}\n${priceLine} | ${stockLine}\nবিস্তারিত ও অর্ডার: ${link}`.trim();
+  const imgVal = (Array.isArray(prod.botRealImages) && prod.botRealImages[0]) || (Array.isArray(prod.images) && prod.images[0]) || "";
+  const imgUrl = imgVal ? resolvePublicBotImageUrl(prod, imgVal, 0) : "";
+
+  try {
+    if (platform === "whatsapp") {
+      if (!phone) return res.status(400).json({ ok: false, error: "Phone required" });
+      if (imgUrl) await sendWhatsAppBotMedia(phone, "image", imgUrl, `${prod.brand || ""} ${prod.name || ""}`.trim());
+      const r = await sendWhatsAppBotMessage(phone, text, { by: "admin", forceTest: true });
+      return res.json(r);
+    } else {
+      const thread = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === id);
+      if (!thread) return res.status(404).json({ ok: false, error: "Chat not found" });
+      if (imgUrl) await sendMetaSocialMedia(thread.platform, thread.senderId, "image", imgUrl);
+      const r = await sendMetaSocialMessage(thread.platform, thread.senderId, text, { name: thread.name, by: "admin" });
+      return res.json(r);
+    }
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 app.post("/api/whatsapp/test", async (req, res) => {
@@ -6044,24 +6302,52 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         if (platform === "instagram" && String(s.IG_ACCOUNT_ID || "").trim() === String(senderId)) continue;
         if (isDuplicateWebhookId(m.message?.mid || `${platform}_${senderId}_${m.timestamp || ""}`)) continue;
 
-        const firstAtt = hasAttachment ? m.message.attachments[0] : null;
-        const socialMedia = (firstAtt && firstAtt.payload?.url) ? {
-          mediaType: String(firstAtt.type || "file").toLowerCase(),
-          mediaUrl: String(firstAtt.payload.url),
-          fileName: String(firstAtt.payload?.title || "")
-        } : null;
+        const attList = hasAttachment
+          ? m.message.attachments.filter(a => a && a.payload?.url).map(a => ({
+              mediaType: String(a.type || "file").toLowerCase(),
+              mediaUrl: String(a.payload.url),
+              fileName: String(a.payload?.title || "")
+            }))
+          : [];
 
         await enqueueThreadTask(`soc:${platform}_${senderId}`, async () => {
           const existing = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === `${platform}_${senderId}`);
           const rawExistingName = (existing && existing.name !== senderId && !isNumericIdStr(existing.name)) ? existing.name : "";
           const senderName = rawExistingName || (await fetchMetaSenderName(platform, senderId, token));
           const safeSocName = (!isNumericIdStr(senderName) && senderName !== senderId) ? senderName : "";
-          const socLogTxt = text || (socialMedia ? `[Customer sent ${socialMedia.mediaType}]` : "[Customer sent photo/voice/attachment]");
-          const thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: socLogTxt, ...(socialMedia || {}) });
+          let thread = null;
+          if (attList.length > 0) {
+            for (let ai = 0; ai < attList.length; ai++) {
+              const am = attList[ai];
+              const aTxt = (ai === 0 && text) ? text : `[Customer sent ${am.mediaType}]`;
+              thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: aTxt, ...am });
+            }
+          } else {
+            const socLogTxt = text || "[Customer sent photo/voice/attachment]";
+            thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: socLogTxt });
+          }
           if (!dmEnabled || thread?.aiPaused) return;
 
+          if (needsHumanHandoff(text)) {
+            const socAllH = readJson(SOCIAL_CHATS_FILE, []);
+            const tiH = socAllH.findIndex(c => c.id === `${platform}_${senderId}`);
+            if (tiH !== -1) { socAllH[tiH].aiPaused = true; writeJson(SOCIAL_CHATS_FILE, socAllH); }
+            const handoffMsg = "আপনার বিষয়টি আমাদের সাপোর্ট টিমের কাছে পাঠানো হয়েছে। কিছুক্ষণের মধ্যেই আমাদের একজন প্রতিনিধি সরাসরি আপনার সাথে যোগাযোগ করবেন 🌸";
+            await sendMetaSocialMessage(platform, senderId, handoffMsg, { name: safeSocName, by: "bot" });
+            return;
+          }
+
           if (!text && hasAttachment) {
-            const mediaReply = "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+            let visionReply = "";
+            if (attList.length > 0 && /^(image|sticker|audio|voice)$/i.test(String(attList[0].mediaType || ""))) {
+              const inlineData = await fetchIncomingMediaAsInlineData(attList[0]);
+              if (inlineData) {
+                const priorSocM = (thread?.messages || []).slice(-10).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+                const hint = inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]";
+                visionReply = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, hint, safeSocName, priorSocM, false, inlineData), "", safeSocName, [], thread);
+              }
+            }
+            const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
             await sendMetaSocialMessage(platform, senderId, mediaReply, { name: safeSocName, by: "ai" });
             return;
           }
@@ -6131,11 +6417,15 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           const r1 = await replyToMetaComment("messenger", v.comment_id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const fbDmText = pubReply
-              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${pubReply}\n\nঅর্ডার করতে বা বিস্তারিত জানতে এখানেই রিপ্লাই করুন 🌸`
-              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্য বা অর্ডারের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`;
+            const cleanDmBody = String(pubReply || "").replace(/(?:অথবা\s*)?(?:আমাদের\s*)?(?:ইনবক্স\s*করুন|inbox\s*(?:us|করুন))[!।.\s]*/gi, "").trim();
+            const fbDmText = cleanDmBody
+              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${cleanDmBody}\n\nআরও কিছু জানতে চাইলে এখানেই রিপ্লাই করুন 🌸`
+              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। আপনার স্কিনকেয়ার সংক্রান্ত যেকোনো তথ্যের জন্য এখানেই মেসেজ করতে পারেন: https://www.aurevaskincarebd.com`;
             const dmRes = await sendCommentPrivateReply("messenger", v.comment_id, fbDmText);
             dmOk = dmRes.ok;
+            if (dmOk && v.from?.id) {
+              logSocialMessage("messenger", String(v.from.id), senderName, { dir: "out", by: "ai", text: fbDmText, ok: true });
+            }
           }
           logSocialComment({ platform: "facebook", commentId: v.comment_id, user: senderName, comment: String(v.message), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
         } else if (platform === "instagram" && ch.field === "comments") {
@@ -6151,11 +6441,15 @@ app.post("/api/meta-social/webhook", async (req, res) => {
           const r1 = await replyToMetaComment("instagram", v.id, pubReply);
           let dmOk = false;
           if (String(s.SOCIAL_COMMENT_PRIVATE_DM || "").toLowerCase() === "true") {
-            const igDmText = pubReply
-              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${pubReply}\n\nঅর্ডার করতে বা আরও জানতে এখানেই DM করুন 🌸`
-              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে বা অর্ডার করতে এখানেই DM করুন 🌸`;
+            const cleanIgBody = String(pubReply || "").replace(/(?:অথবা\s*)?(?:আমাদের\s*)?(?:ইনবক্স\s*করুন|DM\s*(?:us|করুন)|inbox\s*(?:us|করুন))[!।.\s]*/gi, "").trim();
+            const igDmText = cleanIgBody
+              ? `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ।\n\n${cleanIgBody}\n\nআরও কিছু জানতে চাইলে এখানেই রিপ্লাই করুন 🌸`
+              : `আসসালামু আলাইকুম! আপনার কমেন্টের জন্য ধন্যবাদ। প্রোডাক্ট সম্পর্কে জানতে এখানেই রিপ্লাই করুন 🌸`;
             const dmRes = await sendCommentPrivateReply("instagram", v.id, igDmText);
             dmOk = dmRes.ok;
+            if (dmOk && v.from?.id) {
+              logSocialMessage("instagram", String(v.from.id), senderName, { dir: "out", by: "ai", text: igDmText, ok: true });
+            }
           }
           logSocialComment({ platform: "instagram", commentId: v.id, user: senderName, comment: String(v.text), reply: pubReply, ok: r1.ok, dmSent: dmOk, error: r1.error });
         }
@@ -6534,7 +6828,7 @@ async function runAutoFollowupScheduler(forceManual = false) {
         for (const o of ordersList) {
           if (o.autoOrderFollowupSent || o.remindedAt) continue;
           if (!isOrderDelivered(o)) continue;
-          const ageDays = (now - new Date(o.createdAt || now).getTime()) / (24 * 3600 * 1000);
+          const ageDays = (now - new Date(o.deliveredAt || o.updatedAt || o.createdAt || now).getTime()) / (24 * 3600 * 1000);
           if (ageDays < orderDelayDays) continue;
 
           const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} (${i.qty || 1}x)`).join(", ") : "স্কিনকেয়ার প্রোডাক্ট";
@@ -6564,11 +6858,34 @@ async function runAutoFollowupScheduler(forceManual = false) {
             report.ordersSent++;
           }
         }
+        // 2b. Automated Review Request (6+ days after delivery)
+        for (const o of ordersList) {
+          if (o.reviewRequestSent) continue;
+          if (!isOrderDelivered(o)) continue;
+          const revAgeDays = (now - new Date(o.deliveredAt || o.updatedAt || o.createdAt || now).getTime()) / (24 * 3600 * 1000);
+          if (revAgeDays < 6) continue;
+          const firstItem = Array.isArray(o.items) && o.items[0] ? o.items[0].name : "স্কিনকেয়ার প্রোডাক্ট";
+          const revMsg = `Assalamu Alaikum${o.name ? " " + String(o.name).trim().split(" ")[0] : ""}! Aureva Skincare থেকে আপনার ${firstItem} কেমন লাগছে? ওয়েবসাইটে ১টি ছোট রিভিউ দিলে আপনি সাথে সাথে পাচ্ছেন ১টি Loyalty Point (৳১ ডিসকাউন্ট)! লিংক: https://www.aurevaskincarebd.com`;
+          let revSent = false;
+          if (o.email) {
+            const er = await sendAutoFollowupEmail(o.email, "Share your Aureva Skincare review (+1 Loyalty Point)", revMsg, o.orderRef);
+            if (er.ok) revSent = true;
+          }
+          if (o.phone && waTplName) {
+            const wr = await sendAutoFollowupWhatsApp(o.phone, revMsg, o.name, waTplName);
+            if (wr.ok) revSent = true;
+          }
+          if (revSent) {
+            o.reviewRequestSent = true;
+            o.reviewRequestAt = new Date().toISOString();
+            ordChanged = true;
+          }
+        }
         if (ordChanged) {
           const ordMap = new Map(ordersList.map(x => [String(x.orderRef || "").trim().toUpperCase(), x]));
           const latestOrd = readJson(ORDERS_FILE, []).map(x => {
             const u = ordMap.get(String(x.orderRef || "").trim().toUpperCase());
-            return u && u.autoOrderFollowupSent ? { ...x, autoOrderFollowupSent: true, remindedAt: u.remindedAt || x.remindedAt } : x;
+            return (u && (u.autoOrderFollowupSent || u.reviewRequestSent)) ? { ...x, autoOrderFollowupSent: u.autoOrderFollowupSent || x.autoOrderFollowupSent, remindedAt: u.remindedAt || x.remindedAt, reviewRequestSent: u.reviewRequestSent || x.reviewRequestSent, reviewRequestAt: u.reviewRequestAt || x.reviewRequestAt } : x;
           });
           writeJson(ORDERS_FILE, latestOrd);
         }
@@ -6702,9 +7019,118 @@ app.post("/api/followups/run-auto", async (req, res) => {
   res.json({ ok: true, report });
 });
 
-// Background 5-minute scheduler check for Auto-Schedule AI Follow-Ups
+// --- v1.0.258: Back-in-Stock Alerts & Daily Admin WhatsApp Summary ---
+async function notifyRestockAlertsForProduct(prod) {
+  if (!prod || !prod.id) return { sent: 0 };
+  const alerts = readJson(RESTOCK_ALERTS_FILE, []);
+  if (!Array.isArray(alerts) || !alerts.length) return { sent: 0 };
+  const waiting = alerts.filter(a => a && !a.notified && String(a.productId) === String(prod.id));
+  if (!waiting.length) return { sent: 0 };
+  const link = `https://www.aurevaskincarebd.com/product/${encodeURIComponent(makeProductSlug(prod))}`;
+  const reg = Number(prod.price) || 0;
+  const off = Number(prod.offerPrice) || 0;
+  const priceStr = (off > 0 && off < reg) ? `৳${off} (রেগুলার: ৳${reg})` : `৳${reg}`;
+  const waTplName = String(getSettings().AUTO_WA_TEMPLATE_NAME || "").trim();
+  let sent = 0;
+  for (const a of waiting) {
+    const msg = `Assalamu Alaikum${a.name ? " " + String(a.name).trim().split(" ")[0] : ""}! সুখবর 🌸 আপনার পছন্দের ${prod.brand ? prod.brand + " " : ""}${prod.name || ""} এখন আবার স্টকে চলে এসেছে! দাম: ${priceStr}। অর্ডার করতে ভিজিট করুন: ${link}`;
+    let ok = false;
+    if (a.phone) {
+      const wr = await sendAutoFollowupWhatsApp(a.phone, msg, a.name || "", waTplName);
+      if (wr && wr.ok) ok = true;
+    }
+    if (!ok && a.email) {
+      const er = await sendAutoFollowupEmail(a.email, `Back in Stock: ${prod.name}`, msg, null);
+      if (er && er.ok) ok = true;
+    }
+    if (ok) {
+      a.notified = true;
+      a.notifiedAt = new Date().toISOString();
+      sent++;
+    }
+  }
+  writeJson(RESTOCK_ALERTS_FILE, alerts);
+  return { sent };
+}
+
+app.post("/api/restock-alerts", (req, res) => {
+  const { productId, phone, email, name } = req.body || {};
+  if (!productId || (!phone && !email)) return res.status(400).json({ ok: false, error: "productId and phone or email required" });
+  const prod = getProducts().find(p => p.id === productId);
+  if (!prod) return res.status(404).json({ ok: false, error: "Product not found" });
+  const alerts = readJson(RESTOCK_ALERTS_FILE, []);
+  const normPh = formatBdWaPhone(phone);
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const exists = alerts.find(a => !a.notified && String(a.productId) === String(productId) && ((normPh && formatBdWaPhone(a.phone) === normPh) || (cleanEmail && String(a.email || "").toLowerCase() === cleanEmail)));
+  if (exists) return res.json({ ok: true, alreadyRegistered: true });
+  alerts.unshift({
+    id: `RA_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    productId: String(productId),
+    productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}`.trim(),
+    phone: normPh || String(phone || "").trim(),
+    email: cleanEmail,
+    name: String(name || "").trim(),
+    notified: false,
+    createdAt: new Date().toISOString()
+  });
+  writeJson(RESTOCK_ALERTS_FILE, alerts);
+  res.json({ ok: true });
+});
+
+app.get("/api/restock-alerts", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.json(readJson(RESTOCK_ALERTS_FILE, []));
+});
+
+let lastDailySummaryDate = "";
+async function sendAdminDailySummary(forceManual = false) {
+  const s = getSettings();
+  const adminPhone = formatBdWaPhone(s.ADMIN_ALERT_PHONE || s.WA_BOT_NUMBER || "");
+  if (!adminPhone) return { ok: false, error: "No ADMIN_ALERT_PHONE or WA_BOT_NUMBER configured" };
+  const todayStr = getDhakaDateStr();
+  if (!forceManual) {
+    if (lastDailySummaryDate === todayStr) return { ok: false, skipped: true };
+    const dhakaHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }).format(new Date()));
+    if (dhakaHour < 21) return { ok: false, skipped: true };
+  }
+  const orders = readJson(ORDERS_FILE, []);
+  const todayOrders = orders.filter(o => {
+    if (!o.createdAt) return false;
+    const ds = String(o.deliveryStatus || "").toUpperCase();
+    if (ds === "CANCELLED") return false;
+    return getDhakaDateStr(new Date(o.createdAt)) === todayStr;
+  });
+  const todaySales = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const pendingCount = orders.filter(o => {
+    const ds = String(o.deliveryStatus || "").toUpperCase();
+    return !ds || ds === "PENDING" || ds === "PROCESSING";
+  }).length;
+  const lowStock = getProducts().filter(p => !p.excludeFromInventory && Number(p.stock) <= 3);
+  const lowLines = lowStock.slice(0, 8).map(p => `- ${p.brand ? p.brand + " " : ""}${p.name} (${Number(p.stock) <= 0 ? "OUT" : Number(p.stock) + " left"})`).join("\n");
+  const msg = [
+    `📊 Aureva Daily Summary (${todayStr})`,
+    `• আজকের অর্ডার: ${todayOrders.length}টি`,
+    `• আজকের বিক্রি: ৳${todaySales.toLocaleString()}`,
+    `• মোট পেন্ডিং অর্ডার: ${pendingCount}টি`,
+    lowStock.length ? `\n⚠️ লো-স্টক / স্টক-আউট (${lowStock.length}টি):\n${lowLines}` : `\n✅ সব প্রোডাক্ট পর্যাপ্ত স্টকে আছে।`
+  ].join("\n");
+  const r = await sendWhatsAppBotMessage(adminPhone, msg, { by: "bot", forceTest: true });
+  if (r && r.ok) lastDailySummaryDate = todayStr;
+  return r;
+}
+
+app.post("/api/admin/send-daily-summary", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const r = await sendAdminDailySummary(true);
+  res.json(r);
+});
+
+// Background 5-minute scheduler check for Auto-Schedule AI Follow-Ups & Daily Summary
 setInterval(() => {
   runAutoFollowupScheduler(false).catch(() => {});
+  sendAdminDailySummary(false).catch(() => {});
 }, 5 * 60 * 1000);
 
 // Consultation Form

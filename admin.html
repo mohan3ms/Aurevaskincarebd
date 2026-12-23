@@ -134,6 +134,32 @@
         </div>
       </div>
 
+      <!-- AI Bot Sales & Performance Card (v1.0.259) -->
+      <div id="aiBotPerfCard" class="bg-gradient-to-r from-[#1F1D1A] to-[#3A332C] text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-[#E6DEC8] font-semibold">🤖 AI Bot Sales &amp; Performance</p>
+          <p class="text-[11px] text-[#D8CEBC] mt-0.5">WhatsApp, Messenger ও Instagram AI চ্যাট থেকে আসা অর্ডার ও বিক্রি (ক্যানসেলড অর্ডার বাদে)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-center">
+          <div>
+            <p class="text-[10px] text-[#D8CEBC] uppercase">Bot Orders</p>
+            <p id="statBotOrders" class="text-xl font-bold text-white">0</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-[#D8CEBC] uppercase">Bot Sales</p>
+            <p id="statBotSales" class="text-xl font-bold text-emerald-300">৳0</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-[#D8CEBC] uppercase">WA Chats</p>
+            <p id="statWaChatCount" class="text-xl font-bold text-white">0</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-[#D8CEBC] uppercase">FB/IG Chats</p>
+            <p id="statSocChatCount" class="text-xl font-bold text-white">0</p>
+          </div>
+        </div>
+      </div>
+
 
       <!-- Real-Time New Order Alert Banner -->
       <div id="newOrderAlertBanner" class="hidden rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
@@ -2410,6 +2436,11 @@
                 <span class="font-semibold text-[#645E56]">বাম পাশ থেকে একটি চ্যাট সিলেক্ট করুন</span>
               </div>
               <div id="waChatMessages" class="p-4 space-y-2 max-h-[300px] overflow-y-auto text-xs flex-1"></div>
+              <div class="px-3 py-2 bg-[#F7F2E8] border-t border-[#E6DEC8] flex flex-wrap items-center gap-2 text-[11px]">
+                <select id="waQuickProdSelect" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-white"></select>
+                <button id="waSendProdBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Send Product</button>
+                <button id="waAiDraftBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 font-semibold hover:bg-emerald-200">✨ AI Draft</button>
+              </div>
               <form id="waManualReplyForm" class="p-3 bg-white border-t border-[#E6DEC8] flex items-center gap-2 text-xs">
                 <input id="waManualReplyInput" type="text" placeholder="এখান থেকে সরাসরি WhatsApp রিপ্লাই লিখুন..." class="flex-1 px-3 py-2 rounded-xl border border-[#DFD5C3]" />
                 <button type="submit" class="px-4 py-2 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Send</button>
@@ -2436,6 +2467,11 @@
                 <span class="font-semibold text-[#645E56]">বাম পাশ থেকে একটি চ্যাট সিলেক্ট করুন</span>
               </div>
               <div id="socialChatMessages" class="p-4 space-y-2 max-h-[260px] overflow-y-auto text-xs flex-1"></div>
+              <div class="px-3 py-2 bg-[#EEF4FF] border-t border-[#D8E2FA] flex flex-wrap items-center gap-2 text-[11px]">
+                <select id="socialQuickProdSelect" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-[#C7D5F5] bg-white"></select>
+                <button id="socialSendProdBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Send Product</button>
+                <button id="socialAiDraftBtn" type="button" class="px-3 py-1.5 rounded-full bg-blue-100 text-blue-900 font-semibold hover:bg-blue-200">✨ AI Draft</button>
+              </div>
               <form id="socialManualReplyForm" class="p-3 bg-white border-t border-[#E6DEC8] flex items-center gap-2 text-xs">
                 <input id="socialManualReplyInput" type="text" placeholder="এখান থেকে সরাসরি Messenger / IG রিপ্লাই লিখুন..." class="flex-1 px-3 py-2 rounded-xl border border-[#DFD5C3]" />
                 <button type="submit" class="px-4 py-2 rounded-full bg-blue-700 text-white font-semibold hover:bg-blue-800">Send</button>
@@ -2529,6 +2565,19 @@
             <div>
               <label class="block text-[#645E56] mb-1">Gemini API Key (for Auto-Fill product details &amp; 3-Step Kit suggestion)</label>
               <input name="GEMINI_API_KEY" type="password" placeholder="AIza..." class="w-full sm:w-96 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-3">
+            <h3 class="font-semibold text-sm">9. Daily Admin Summary Alert (WhatsApp)</h3>
+            <p class="text-[11px] text-[#645E56]">প্রতিদিন রাত ৯টার পর (ঢাকা সময়) আজকের মোট অর্ডার, বিক্রি, পেন্ডিং অর্ডার ও লো-স্টক রিপোর্ট এই WhatsApp নম্বরে অটো পাঠানো হবে।</p>
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <label class="block text-[#645E56] mb-1">Admin WhatsApp Number (যেমন: 8801XXXXXXXXX)</label>
+                <input name="ADMIN_ALERT_PHONE" type="text" placeholder="8801911100441" class="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              </div>
+              <button id="sendTestDailySummaryBtn" type="button" class="px-4 py-2 rounded-full bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">Send Test Summary</button>
+              <span id="sendTestDailySummaryStatus" class="text-xs font-medium hidden"></span>
             </div>
           </div>
 
@@ -2859,6 +2908,19 @@
         document.getElementById("statPaid").textContent = orders.filter(o => o.paymentStatus === "PAID").length;
         document.getElementById("statProducts").textContent = products.length;
         document.getElementById("statConsults").textContent = consults.length;
+        try {
+          const botOrds = orders.filter(o => o.isBotAutoOrder && String(o.deliveryStatus || "").toUpperCase() !== "CANCELLED");
+          const botRev = botOrds.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+          if (document.getElementById("statBotOrders")) document.getElementById("statBotOrders").textContent = botOrds.length;
+          if (document.getElementById("statBotSales")) document.getElementById("statBotSales").textContent = "৳" + botRev.toLocaleString();
+          Promise.all([
+            fetch(`/api/whatsapp/chats?key=${encodeURIComponent(adminKey)}`).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`/api/social/chats?key=${encodeURIComponent(adminKey)}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+          ]).then(([waC, socD]) => {
+            if (document.getElementById("statWaChatCount")) document.getElementById("statWaChatCount").textContent = Array.isArray(waC) ? waC.length : 0;
+            if (document.getElementById("statSocChatCount")) document.getElementById("statSocChatCount").textContent = Array.isArray(socD?.chats) ? socD.chats.length : 0;
+          });
+        } catch {}
 
         // Low Stock Alert Banner
         const lowProds = products.filter(p => !p.excludeFromInventory && Number(p.stock) > 0 && Number(p.stock) <= 3);
@@ -5352,7 +5414,8 @@ ${typed}`)
         <table><thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Amount</th></tr></thead><tbody>${itemsRows}</tbody></table>
         <div class="tot">${o.discount ? `<p>Promo (${o.couponCode || ""}): -৳${Number(o.discount).toLocaleString()}</p>` : ""}${o.deliveryCharge ? `<p>Delivery: ৳${Number(o.deliveryCharge).toLocaleString()}</p>` : ""}<h3>Total Payable: ৳${Number(o.total || 0).toLocaleString()}</h3></div>
         <button onclick="window.print()" style="margin-top:24px;padding:10px 22px;background:#1F1D1A;color:#fff;border:none;border-radius:99px;cursor:pointer;">Print Invoice</button>
-      </body></html>`);
+      
+</body></html>`);
       win.document.close();
     }
 
@@ -7405,6 +7468,127 @@ ${typed}`)
     document.querySelector('[data-tab="designTab"]')?.addEventListener("click", () => setTimeout(loadFaqsAdmin, 150));
     setTimeout(loadFaqsAdmin, 1500);
   })();
+  </script>
+  <script>
+    // v1.0.257: Populate 1-Click Product Sender dropdowns & wire AI Draft buttons
+    async function populateQuickSendProducts() {
+      try {
+        const res = await fetch("/api/products");
+        if (!res.ok) return;
+        const prods = await res.json();
+        if (!Array.isArray(prods)) return;
+        const opts = ['<option value="">প্রোডাক্ট সিলেক্ট করুন...</option>'].concat(
+          prods.map(p => {
+            const reg = Number(p.price) || 0;
+            const off = Number(p.offerPrice) || 0;
+            const dp = (off > 0 && off < reg) ? off : reg;
+            const stk = (!p.excludeFromInventory && Number(p.stock) <= 0) ? " [Stock Out]" : "";
+            return `<option value="${p.id}">${(p.brand ? p.brand + " " : "") + (p.name || "")} — ৳${dp}${stk}</option>`;
+          })
+        ).join("");
+        const wSel = document.getElementById("waQuickProdSelect");
+        const sSel = document.getElementById("socialQuickProdSelect");
+        if (wSel) wSel.innerHTML = opts;
+        if (sSel) sSel.innerHTML = opts;
+      } catch {}
+    }
+    setTimeout(populateQuickSendProducts, 1500);
+
+    document.getElementById("waAiDraftBtn")?.addEventListener("click", async () => {
+      if (!selectedWaPhone) return showToast("একটি WhatsApp চ্যাট সিলেক্ট করুন!");
+      const btn = document.getElementById("waAiDraftBtn");
+      const inp = document.getElementById("waManualReplyInput");
+      if (btn) { btn.disabled = true; btn.textContent = "Drafting..."; }
+      try {
+        const r = await fetch(`/api/ai/quick-reply?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform: "whatsapp", phone: selectedWaPhone })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok && d.draft && inp) { inp.value = d.draft; inp.focus(); showToast("AI Draft ready! দেখে সেন্ড করুন।"); }
+        else showToast(d.error || "Draft failed");
+      } finally { if (btn) { btn.disabled = false; btn.textContent = "✨ AI Draft"; } }
+    });
+
+    document.getElementById("socialAiDraftBtn")?.addEventListener("click", async () => {
+      if (!selectedSocialId) return showToast("একটি Messenger/IG চ্যাট সিলেক্ট করুন!");
+      const btn = document.getElementById("socialAiDraftBtn");
+      const inp = document.getElementById("socialManualReplyInput");
+      if (btn) { btn.disabled = true; btn.textContent = "Drafting..."; }
+      try {
+        const r = await fetch(`/api/ai/quick-reply?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform: "social", id: selectedSocialId })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok && d.draft && inp) { inp.value = d.draft; inp.focus(); showToast("AI Draft ready! দেখে সেন্ড করুন।"); }
+        else showToast(d.error || "Draft failed");
+      } finally { if (btn) { btn.disabled = false; btn.textContent = "✨ AI Draft"; } }
+    });
+
+    document.getElementById("waSendProdBtn")?.addEventListener("click", async () => {
+      if (!selectedWaPhone) return showToast("একটি WhatsApp চ্যাট সিলেক্ট করুন!");
+      const pid = document.getElementById("waQuickProdSelect")?.value;
+      if (!pid) return showToast("আগে একটি প্রোডাক্ট সিলেক্ট করুন!");
+      const btn = document.getElementById("waSendProdBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+      try {
+        const r = await fetch(`/api/ai/send-product?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform: "whatsapp", phone: selectedWaPhone, productId: pid })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok) { showToast("✅ প্রোডাক্ট ও ছবি পাঠানো হয়েছে!"); loadWaChats(); }
+        else showToast(d.error || "Send failed");
+      } finally { if (btn) { btn.disabled = false; btn.textContent = "Send Product"; } }
+    });
+
+    document.getElementById("socialSendProdBtn")?.addEventListener("click", async () => {
+      if (!selectedSocialId) return showToast("একটি Messenger/IG চ্যাট সিলেক্ট করুন!");
+      const pid = document.getElementById("socialQuickProdSelect")?.value;
+      if (!pid) return showToast("আগে একটি প্রোডাক্ট সিলেক্ট করুন!");
+      const btn = document.getElementById("socialSendProdBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+      try {
+        const r = await fetch(`/api/ai/send-product?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform: "social", id: selectedSocialId, productId: pid })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok) { showToast("✅ প্রোডাক্ট ও ছবি পাঠানো হয়েছে!"); loadSocialChats(); }
+        else showToast(d.error || "Send failed");
+      } finally { if (btn) { btn.disabled = false; btn.textContent = "Send Product"; } }
+    });
+
+    document.getElementById("sendTestDailySummaryBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("sendTestDailySummaryBtn");
+      const stEl = document.getElementById("sendTestDailySummaryStatus");
+      const phoneInp = document.querySelector('#settingsForm [name="ADMIN_ALERT_PHONE"]');
+      if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+      if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-700"; stEl.textContent = "Sending..."; }
+      try {
+        // Save ADMIN_ALERT_PHONE first if filled so the test uses the latest number
+        if (phoneInp && phoneInp.value.trim()) {
+          await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ADMIN_ALERT_PHONE: phoneInp.value.trim() })
+          });
+        }
+        const r = await fetch(`/api/admin/send-daily-summary?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok) {
+          if (stEl) { stEl.className = "text-xs font-medium text-emerald-700"; stEl.textContent = "✅ Test summary sent!"; }
+          showToast("✅ Daily Summary WhatsApp-এ পাঠানো হয়েছে!");
+        } else {
+          if (stEl) { stEl.className = "text-xs font-medium text-rose-600"; stEl.textContent = d.error || "Failed"; }
+          showToast(d.error || "Failed to send summary");
+        }
+      } catch (e) {
+        if (stEl) { stEl.className = "text-xs font-medium text-rose-600"; stEl.textContent = "Error"; }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Send Test Summary"; }
+      }
+    });
   </script>
 </body>
 </html>
