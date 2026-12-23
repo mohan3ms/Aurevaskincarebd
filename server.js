@@ -5627,6 +5627,7 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       return;
     }
 
+    let incomingMedia = null;
     // Meta Cloud API format
     const metaMsg = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (metaMsg && metaMsg.from) {
@@ -5641,8 +5642,19 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
         || metaMsg.video?.caption
         || metaMsg.document?.caption
         || "";
-      if (!text && /^(image|audio|voice|video|sticker|document)$/i.test(String(metaMsg.type || ""))) {
-        isNonTextMedia = true;
+      const mType = String(metaMsg.type || "").toLowerCase();
+      if (/^(image|audio|voice|video|sticker|document)$/.test(mType)) {
+        const mObj = metaMsg[mType] || (mType === "voice" ? metaMsg.audio : null);
+        if (mObj && mObj.id) {
+          incomingMedia = {
+            mediaType: mType,
+            mediaId: String(mObj.id),
+            mediaUrl: `/api/wa/media/${encodeURIComponent(String(mObj.id))}`,
+            mimeType: String(mObj.mime_type || ""),
+            fileName: String(mObj.filename || "")
+          };
+        }
+        if (!text) isNonTextMedia = true;
       }
     }
     // GREEN-API format
@@ -5654,17 +5666,31 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
         || body.messageData?.extendedTextMessageData?.text
         || body.messageData?.fileMessageData?.caption
         || "";
-      if (!text && body.messageData?.typeMessage && /image|audio|voice|video|sticker|document/i.test(body.messageData.typeMessage)) {
+      const gType = String(body.messageData?.typeMessage || "").toLowerCase();
+      const fmd = body.messageData?.fileMessageData;
+      if (fmd && fmd.downloadUrl) {
+        const inferredType = /video/.test(gType) || /^video\//i.test(fmd.mimeType || "") ? "video"
+          : /audio|voice/.test(gType) || /^audio\//i.test(fmd.mimeType || "") ? "audio"
+          : /image|sticker/.test(gType) || /^image\//i.test(fmd.mimeType || "") ? "image"
+          : "document";
+        incomingMedia = {
+          mediaType: inferredType,
+          mediaUrl: String(fmd.downloadUrl),
+          mimeType: String(fmd.mimeType || ""),
+          fileName: String(fmd.fileName || "")
+        };
+      }
+      if (!text && gType && /image|audio|voice|video|sticker|document/i.test(gType)) {
         isNonTextMedia = true;
       }
     }
 
-    if (!fromPhone || (!text.trim() && !isNonTextMedia)) return;
+    if (!fromPhone || (!text.trim() && !isNonTextMedia && !incomingMedia)) return;
     if (isDuplicateWebhookId(incomingMsgId)) return;
 
     await enqueueThreadTask(`wa:${formatBdWaPhone(fromPhone) || fromPhone}`, async () => {
-      const logTxt = text.trim() || "[Customer sent photo/voice/media]";
-      const thread = logWaMessage(fromPhone, senderName, { dir: "in", by: "customer", text: logTxt });
+      const logTxt = text.trim() || (incomingMedia ? `[Customer sent ${incomingMedia.mediaType}]` : "[Customer sent photo/voice/media]");
+      const thread = logWaMessage(fromPhone, senderName, { dir: "in", by: "customer", text: logTxt, ...(incomingMedia || {}) });
       const s = getSettings();
       const botOn = String(s.WA_BOT_ENABLED || "").toLowerCase() === "true";
       const aiOn = String(s.WA_AI_AUTO_CHAT || "").toLowerCase() === "true";
@@ -5724,6 +5750,54 @@ app.get("/api/whatsapp/chats", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   res.json(readJson(WA_CHATS_FILE, []));
+});
+
+app.get("/api/wa/media/:mediaId", async (req, res) => {
+  try {
+    const s = getSettings();
+    const key = req.query.key || req.headers["x-admin-key"];
+    if (key !== (s.ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+    const mediaId = String(req.params.mediaId || "").trim();
+    if (!mediaId) return res.status(400).json({ error: "Missing mediaId" });
+    const token = String(s.WA_META_TOKEN || s.WHATSAPP_TOKEN || "").trim();
+    if (!token) return res.status(400).json({ error: "WA_META_TOKEN not configured" });
+
+    const metaRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const metaJson = await metaRes.json().catch(() => ({}));
+    if (!metaRes.ok || !metaJson.url) {
+      return res.status(404).json({ error: metaJson.error?.message || "Media not found or expired" });
+    }
+
+    const binRes = await fetch(metaJson.url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!binRes.ok) {
+      return res.status(502).json({ error: `Failed to fetch media binary (${binRes.status})` });
+    }
+
+    const contentType = metaJson.mime_type || binRes.headers.get("content-type") || "application/octet-stream";
+    const extMap = {
+      "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+      "video/mp4": "mp4", "video/3gpp": "3gp", "video/quicktime": "mov",
+      "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr",
+      "application/pdf": "pdf"
+    };
+    const baseMime = String(contentType).split(";")[0].trim().toLowerCase();
+    const ext = extMap[baseMime] || "bin";
+    const safeName = `wa-media-${mediaId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-16) || "file"}.${ext}`;
+    const disp = String(req.query.download || "") === "1" ? "attachment" : "inline";
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", `${disp}; filename="${safeName}"`);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    const arrBuf = await binRes.arrayBuffer();
+    res.send(Buffer.from(arrBuf));
+  } catch (err) {
+    console.error("WA media proxy error:", err);
+    res.status(500).json({ error: err.message || "Media proxy error" });
+  }
 });
 
 app.post("/api/whatsapp/send", async (req, res) => {
@@ -5952,12 +6026,20 @@ app.post("/api/meta-social/webhook", async (req, res) => {
         if (platform === "instagram" && String(s.IG_ACCOUNT_ID || "").trim() === String(senderId)) continue;
         if (isDuplicateWebhookId(m.message?.mid || `${platform}_${senderId}_${m.timestamp || ""}`)) continue;
 
+        const firstAtt = hasAttachment ? m.message.attachments[0] : null;
+        const socialMedia = (firstAtt && firstAtt.payload?.url) ? {
+          mediaType: String(firstAtt.type || "file").toLowerCase(),
+          mediaUrl: String(firstAtt.payload.url),
+          fileName: String(firstAtt.payload?.title || "")
+        } : null;
+
         await enqueueThreadTask(`soc:${platform}_${senderId}`, async () => {
           const existing = readJson(SOCIAL_CHATS_FILE, []).find(c => c.id === `${platform}_${senderId}`);
           const rawExistingName = (existing && existing.name !== senderId && !isNumericIdStr(existing.name)) ? existing.name : "";
           const senderName = rawExistingName || (await fetchMetaSenderName(platform, senderId, token));
           const safeSocName = (!isNumericIdStr(senderName) && senderName !== senderId) ? senderName : "";
-          const thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: text || "[Customer sent photo/voice/attachment]" });
+          const socLogTxt = text || (socialMedia ? `[Customer sent ${socialMedia.mediaType}]` : "[Customer sent photo/voice/attachment]");
+          const thread = logSocialMessage(platform, senderId, safeSocName, { dir: "in", by: "customer", text: socLogTxt, ...(socialMedia || {}) });
           if (!dmEnabled || thread?.aiPaused) return;
 
           if (!text && hasAttachment) {

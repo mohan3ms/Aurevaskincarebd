@@ -1775,6 +1775,53 @@
             <div id="specRoutineCombosList" class="space-y-1.5 pt-1"></div>
           </div>
         </div>
+        <!-- Storefront Offers & Delivery Rules (moved from Settings tab) -->
+        <div id="couponsOffersDeliveryCard" class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-base text-[#1F1D1A]">Storefront Offers &amp; Delivery Rules</h2>
+              <p class="text-xs text-[#645E56]">বান্ডেল ডিসকাউন্ট, ফ্রি ডেলিভারি, ফেইক অর্ডার রোধে COD অ্যাডভান্স এবং অনলাইন পেমেন্টের ফ্রি ডেলিভারি রুল এখান থেকে সেট করুন।</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="saveOffersDeliveryStatus" class="text-xs font-medium hidden"></span>
+              <button id="saveOffersDeliveryBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Offers &amp; Delivery Rules</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
+              <label class="block font-semibold text-[#1F1D1A]">3-Step Routine Bundle Discount (%)</label>
+              <input data-offer-setting="ROUTINE_BUNDLE_DISCOUNT_PERCENT" type="number" min="0" max="80" step="1" placeholder="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold" />
+              <p class="text-[11px] text-[#645E56]">কাস্টমার ৩-স্টেপ রুটিন বান্ডেল (ক্লিনজার + সিরাম + ময়েশ্চারাইজার/সানস্ক্রিন) নিলে এই % ছাড় পাবে। <b>0</b> দিলে বন্ধ থাকবে।</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
+              <label class="block font-semibold text-[#1F1D1A]">Free Delivery Threshold (BDT)</label>
+              <input data-offer-setting="FREE_DELIVERY_THRESHOLD" type="number" min="0" step="1" placeholder="2500" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold" />
+              <p class="text-[11px] text-[#645E56]">এই টাকার সমান বা বেশি অর্ডার করলে ডেলিভারি চার্জ ৳0 (ফ্রি) হবে। যেমন: <b>2500</b>। <b>0</b> দিলে এই অফার বন্ধ থাকবে।</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
+              <label class="block font-semibold text-[#1F1D1A]">COD Partial Advance (ফেইক অর্ডার রোধে)</label>
+              <select data-offer-setting="COD_ADVANCE_MODE" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
+                <option value="none">Disabled (Full Cash on Delivery)</option>
+                <option value="delivery">Delivery Charge Only Advance</option>
+                <option value="fixed">Custom Fixed Amount Advance</option>
+              </select>
+              <p class="text-[11px] text-[#645E56]"><b>Disabled</b> = পুরো টাকা হাতে পেয়ে পরিশোধ। <b>Delivery Only</b> = শুধু ডেলিভারি চার্জ আগে নেওয়া। <b>Fixed Amount</b> = নিচের নির্দিষ্ট টাকা আগে নেওয়া।</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
+              <label class="block font-semibold text-[#1F1D1A]">COD Fixed Advance Amount (BDT)</label>
+              <input data-offer-setting="COD_ADVANCE_FIXED_AMOUNT" type="number" min="0" step="1" placeholder="100" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold" />
+              <p class="text-[11px] text-[#645E56]">উপরের অপশনে <b>Custom Fixed Amount Advance</b> সিলেক্ট করলে কাস্টমারকে এই পরিমাণ টাকা আগে পে করতে হবে (যেমন: <b>100</b>)।</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-1.5">
+              <label class="block font-semibold text-[#1F1D1A]">SSLCommerz Prepaid Free Delivery</label>
+              <select data-offer-setting="PREPAID_FREE_DELIVERY" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
+                <option value="true">Enabled (Free Delivery)</option>
+                <option value="false">Disabled</option>
+              </select>
+              <p class="text-[11px] text-[#645E56]"><b>Enabled</b> করলে SSLCommerz দিয়ে পুরো টাকা অনলাইনে পে করলে অর্ডারের পরিমাণ যাই হোক না কেন ডেলিভারি ফ্রি পাবে।</p>
+            </div>
+          </div>
+        </div>
         <div class="bg-white rounded-2xl border border-[#E6DEC8] p-6 space-y-4">
           <h2 class="font-semibold text-base">Create Promo / Coupon Code</h2>
           <form id="addCouponForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
@@ -2480,42 +2527,8 @@
             </div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-3">
-            <h3 class="font-semibold text-sm">9. Storefront Offers &amp; Delivery Rules</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[#645E56] mb-1">3-Step Routine Bundle Discount (%)</label>
-                <input name="ROUTINE_BUNDLE_DISCOUNT_PERCENT" type="number" min="0" max="80" step="1" placeholder="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-                <p class="text-[10px] text-[#645E56] mt-1">Coupons ট্যাব থেকেও এটি কন্ট্রোল করা যাবে (0 দিলে বন্ধ থাকবে)</p>
-              </div>
-              <div>
-                <label class="block text-[#645E56] mb-1">Free Delivery Threshold (BDT)</label>
-                <input name="FREE_DELIVERY_THRESHOLD" type="number" min="0" step="1" placeholder="2500" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-              </div>
-              <div>
-                <label class="block text-[#645E56] mb-1">COD Partial Advance (ফেইক অর্ডার রোধে)</label>
-                <select name="COD_ADVANCE_MODE" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
-                  <option value="none">Disabled (Full Cash on Delivery)</option>
-                  <option value="delivery">Delivery Charge Only Advance</option>
-                  <option value="fixed">Custom Fixed Amount Advance</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[#645E56] mb-1">COD Fixed Advance Amount (BDT)</label>
-                <input name="COD_ADVANCE_FIXED_AMOUNT" type="number" min="0" step="1" placeholder="100" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-              </div>
-              <div>
-                <label class="block text-[#645E56] mb-1">SSLCommerz Prepaid Free Delivery</label>
-                <select name="PREPAID_FREE_DELIVERY" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
-                  <option value="true">Enabled (Free Delivery)</option>
-                  <option value="false">Disabled</option>
-                </select>
-              </div>
-            </div>
-            <div class="pt-2 flex flex-wrap items-center gap-3">
-              <button id="saveOffersDeliveryBtn" type="button" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Offers &amp; Delivery Rules</button>
-              <span id="saveOffersDeliveryStatus" class="text-xs font-medium hidden"></span>
-            </div>
+          <div class="p-3 rounded-xl bg-[#FAF7F2] border border-[#E6DEC8] text-xs text-[#645E56]">
+            💡 <b>Storefront Offers &amp; Delivery Rules</b> এখন <b>Coupons</b> ট্যাবে সরিয়ে নেওয়া হয়েছে — ডিসকাউন্ট ও ডেলিভারি সংক্রান্ত সব অপশন এক জায়গা থেকে কন্ট্রোল করুন।
           </div>
 
           <div class="p-4 rounded-xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-2 text-xs">
@@ -2813,6 +2826,10 @@
         if (document.getElementById("ruleAllowRoutineComboOnDisc")) document.getElementById("ruleAllowRoutineComboOnDisc").checked = String(settings?.ALLOW_ROUTINE_COMBO_ON_DISCOUNTED) !== "false";
         if (document.getElementById("ruleRoutineComboOnDiscPct") && settings?.ROUTINE_COMBO_ON_DISCOUNTED_PCT !== undefined) document.getElementById("ruleRoutineComboOnDiscPct").value = settings.ROUTINE_COMBO_ON_DISCOUNTED_PCT;
         if (document.getElementById("couponRoutineBundlePct") && settings?.ROUTINE_BUNDLE_DISCOUNT_PERCENT !== undefined) document.getElementById("couponRoutineBundlePct").value = settings.ROUTINE_BUNDLE_DISCOUNT_PERCENT;
+        document.querySelectorAll("#couponsOffersDeliveryCard [data-offer-setting]").forEach(el => {
+          const k = el.getAttribute("data-offer-setting");
+          if (k && settings?.[k] !== undefined) el.value = settings[k];
+        });
         if (document.getElementById("ruleExtraDiscEnabled")) document.getElementById("ruleExtraDiscEnabled").checked = String(settings?.EXTRA_DISCOUNT_ENABLED) === "true";
         if (document.getElementById("ruleExtraDiscMin")) document.getElementById("ruleExtraDiscMin").value = settings?.EXTRA_DISCOUNT_MIN || "";
         if (document.getElementById("ruleExtraDiscPct")) document.getElementById("ruleExtraDiscPct").value = settings?.EXTRA_DISCOUNT_PCT || "";
@@ -5144,10 +5161,8 @@ ${typed}`)
 
 
     document.getElementById("saveOffersDeliveryBtn")?.addEventListener("click", async () => {
-      const form = document.getElementById("settingsForm");
       const btn = document.getElementById("saveOffersDeliveryBtn");
       const stEl = document.getElementById("saveOffersDeliveryStatus");
-      if (!form) return;
       const fields = [
         "ROUTINE_BUNDLE_DISCOUNT_PERCENT",
         "FREE_DELIVERY_THRESHOLD",
@@ -5157,9 +5172,13 @@ ${typed}`)
       ];
       const payload = {};
       fields.forEach(k => {
-        const el = form.elements.namedItem(k);
+        const el = document.querySelector(`#couponsOffersDeliveryCard [data-offer-setting="${k}"]`);
         if (el) payload[k] = el.value;
       });
+      const cBundle = document.getElementById("couponRoutineBundlePct");
+      if (cBundle && payload.ROUTINE_BUNDLE_DISCOUNT_PERCENT !== undefined) {
+        cBundle.value = payload.ROUTINE_BUNDLE_DISCOUNT_PERCENT;
+      }
       if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
       if (stEl) { stEl.classList.remove("hidden"); stEl.className = "text-xs font-medium text-amber-700"; stEl.textContent = "Saving..."; }
       try {
@@ -5867,11 +5886,15 @@ ${typed}`)
       msgBox.innerHTML = (thread.messages || []).map(m => {
         const isOut = m.dir === "out";
         const tag = m.by === "ai" ? "🤖 AI" : m.by === "admin" ? "👤 Admin" : m.by === "bot" ? "⚡ Auto" : "Customer";
+        const mediaHtml = (typeof window.__renderChatMediaHtml === "function") ? window.__renderChatMediaHtml(m, isOut) : "";
+        const rawTxt = String(m.text || "");
+        const hidePlaceholder = Boolean(mediaHtml && /^\[Customer sent (photo\/voice\/media|photo\/voice\/attachment|image|video|audio|voice|sticker|document|file)\]$/i.test(rawTxt.trim()));
         return `
           <div class="flex ${isOut ? "justify-end" : "justify-start"}">
             <div class="max-w-[80%] px-3 py-2 rounded-2xl ${isOut ? "bg-emerald-700 text-white" : "bg-white border border-[#E6DEC8] text-[#1F1D1A]"}">
               <div class="text-[9px] opacity-75 font-semibold mb-0.5">${tag} ${m.ok === false ? "• ❌ Failed: " + (m.error || "") : ""}</div>
-              <div class="whitespace-pre-wrap">${m.text || ""}</div>
+              ${mediaHtml}
+              ${hidePlaceholder ? "" : `<div class="whitespace-pre-wrap">${rawTxt}</div>`}
             </div>
           </div>`;
       }).join("");
@@ -5900,6 +5923,30 @@ ${typed}`)
     // ============================================================
     // MESSENGER & INSTAGRAM DM + COMMENT LOGS JS
     // ============================================================
+    function renderChatMediaHtml(m, isOut) {
+      if (!m || !m.mediaUrl) return "";
+      const isProxy = String(m.mediaUrl).startsWith("/api/wa/media/");
+      const viewUrl = isProxy ? `${m.mediaUrl}?key=${encodeURIComponent(adminKey)}` : m.mediaUrl;
+      const dlUrl = isProxy ? `${m.mediaUrl}?key=${encodeURIComponent(adminKey)}&download=1` : m.mediaUrl;
+      const mType = String(m.mediaType || "").toLowerCase();
+      const safeFile = (m.fileName || `${mType || "media"}`).replace(/"/g, "&quot;");
+      const btnCls = isOut
+        ? "inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white text-[10px] font-semibold"
+        : "inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-[#EFE8DB] border border-[#DFD5C3] text-[#1F1D1A] text-[10px] font-semibold";
+      let preview = "";
+      if (mType === "image" || mType === "sticker") {
+        preview = `<a href="${viewUrl}" target="_blank" rel="noopener" class="block"><img src="${viewUrl}" alt="${safeFile}" loading="lazy" class="max-w-[230px] max-h-[260px] rounded-xl object-cover border border-black/10 bg-black/5" /></a>`;
+      } else if (mType === "video") {
+        preview = `<video src="${viewUrl}" controls preload="metadata" class="max-w-[250px] max-h-[260px] rounded-xl border border-black/10 bg-black"></video>`;
+      } else if (mType === "audio" || mType === "voice") {
+        preview = `<audio src="${viewUrl}" controls preload="metadata" class="max-w-[240px] w-full"></audio>`;
+      } else {
+        preview = `<div class="text-[11px] font-medium underline"><a href="${viewUrl}" target="_blank" rel="noopener">📎 ${safeFile}</a></div>`;
+      }
+      return `<div class="mb-1.5">${preview}<div class="flex items-center gap-2"><a href="${dlUrl}" download="${safeFile}" target="_blank" rel="noopener" class="${btnCls}">⬇ Download</a><a href="${viewUrl}" target="_blank" rel="noopener" class="${btnCls}">↗ Open</a></div></div>`;
+    }
+    window.__renderChatMediaHtml = renderChatMediaHtml;
+
     let socialChatsData = [];
     let socialCommentsData = [];
     let selectedSocialId = "";
@@ -5974,11 +6021,15 @@ ${typed}`)
       msgBox.innerHTML = (thread.messages || []).map(m => {
         const isOut = m.dir === "out";
         const tag = m.by === "ai" ? "🤖 AI" : m.by === "admin" ? "👤 Admin" : m.by === "bot" ? "⚡ Auto" : "Customer";
+        const mediaHtml = (typeof window.__renderChatMediaHtml === "function") ? window.__renderChatMediaHtml(m, isOut) : "";
+        const rawTxt = String(m.text || "");
+        const hidePlaceholder = Boolean(mediaHtml && /^\[Customer sent (photo\/voice\/media|photo\/voice\/attachment|image|video|audio|voice|sticker|document|file)\]$/i.test(rawTxt.trim()));
         return `
           <div class="flex ${isOut ? "justify-end" : "justify-start"}">
             <div class="max-w-[80%] px-3 py-2 rounded-2xl ${isOut ? "bg-blue-700 text-white" : "bg-white border border-[#E6DEC8] text-[#1F1D1A]"}">
               <div class="text-[9px] opacity-75 font-semibold mb-0.5">${tag} ${m.ok === false ? "• ❌ Failed: " + (m.error || "") : ""}</div>
-              <div class="whitespace-pre-wrap">${m.text || ""}</div>
+              ${mediaHtml}
+              ${hidePlaceholder ? "" : `<div class="whitespace-pre-wrap">${rawTxt}</div>`}
             </div>
           </div>`;
       }).join("");
