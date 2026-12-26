@@ -5014,7 +5014,10 @@ const DEFAULT_AUREVA_BOT_RULES = [
 function needsHumanHandoff(userText) {
   const t = String(userText || "").trim();
   if (!t) return false;
-  return /(মানুষের\s*সাথে|অ্যাডমিন|এডমিন|ম্যানেজার|হেল্পলাইন|কথা\s*বলতে\s*চাই|রিফান্ড|refund|return\s*kor|রিটার্ন\s*কর|ড্যামেজ|ভাঙা|ভাঙ্গা|broken|damaged|ফেইক|নকল|fake|duplicate\s*product|অভিযোগ|complain|scam|প্রতারণা|জ্বলছে|জ্বালাপোড়া|অ্যালার্জি|allergy|rash|reaction)/i.test(t);
+  // Ignore normal pre-purchase authenticity questions like "original নাকি fake?" / "নকল হবে না তো?"
+  const isAuthQuestion = /(আসল\s*নাকি\s*নকল|অরিজিনাল\s*নাকি\s*(?:ফেইক|নকল)|original\s*(?:or|naki)\s*fake|নকল\s*হবে\s*না|ফেইক\s*না\s*তো|is\s+(?:it|this)\s+(?:real|original|authentic|fake))/i.test(t);
+  const fakeComplaint = !isAuthQuestion && /(ফেইক\s*(?:প্রোডাক্ট\s*)?(?:দি|পাঠা|পে|হয়|হয়ে|পাই|পড়)|নকল\s*(?:প্রোডাক্ট\s*)?(?:দি|পাঠা|পে|হয়|হয়ে|পাই|পড়)|(?:got|received|sent)\s+(?:a\s*)?fake|this\s+(?:product\s+)?is\s+fake|duplicate\s+product)/i.test(t);
+  return fakeComplaint || /(মানুষের\s*সাথে|অ্যাডমিন|এডমিন|ম্যানেজার|হেল্পলাইন|কথা\s*বলতে\s*চাই|রিফান্ড|refund|return\s*kor|রিটার্ন\s*কর|ড্যামেজ|ভাঙা|ভাঙ্গা|broken|damaged|অভিযোগ|complain|scam|প্রতারণা|জ্বলছে|জ্বালাপোড়া|অ্যালার্জি|allergy|rash|reaction)/i.test(t);
 }
 
 function findCustomerOrdersForChat(userText, fallbackPhone = "") {
@@ -5030,8 +5033,12 @@ function findCustomerOrdersForChat(userText, fallbackPhone = "") {
     const oRef = String(o.orderRef || "").toUpperCase();
     const oPh = formatBdWaPhone(o.phone);
     if (refs.length && refs.includes(oRef)) return true;
-    if (phonesInTxt.length && oPh && phonesInTxt.includes(oPh)) return true;
-    if (asksOrder && normFallback && oPh && oPh === normFallback) return true;
+    // Privacy guard: on WhatsApp only match sender's own verified phone (never dump other people's orders)
+    if (normFallback) {
+      if (asksOrder && oPh && oPh === normFallback) return true;
+      if (phonesInTxt.length && oPh && phonesInTxt.includes(oPh) && oPh === normFallback) return true;
+      return false;
+    }
     return false;
   }).slice(0, 3);
   if (!matched.length) return "";
@@ -5266,8 +5273,9 @@ ${!isComment ? `CHAT-TO-ORDER RULE (STRICT — ONLY WHEN CUSTOMER WANTS TO ORDER
 - প্রতিটা মেসেজে জোর করে অর্ডারের কথা বা নাম/নম্বর/ঠিকানা চাইবেন না—এটি কাস্টমারের জন্য বিরক্তিকর! আগে স্বাভাবিক ও আন্তরিকভাবে প্রশ্নের উত্তর দিন, স্কিনকেয়ার পরামর্শ দিন ও প্রাসঙ্গিক লাইভ অফার জানিয়ে ওয়েবসাইট (https://www.aurevaskincarebd.com) থেকে অর্ডার করার সুবিধাগুলো তুলে ধরুন।
 - শুধু কাস্টমার নিজে অর্ডার করতে চাইলে ("অর্ডার করব", "নিতে চাই", "order", "confirm", "কনফার্ম", "নিব") তখনই বিনয়ের সাথে যেই তথ্যগুলো **এখনো বাকি আছে** শুধু সেগুলোই জেনে নিন: (১) নাম, (২) মোবাইল নম্বর, (৩) সম্পূর্ণ ডেলিভারি ঠিকানা, (৪) প্রোডাক্ট ও পরিমাণ।
 - **গুরুত্বপূর্ণ:** চ্যাটে বা আপনার নিজের আগের/এই মেসেজে যদি ইতিমধ্যেই প্রোডাক্টের নাম ঠিক করা হয়ে থাকে, তাহলে কখনোই আবার "প্রোডাক্টের নামগুলো জানান" বলবেন না! শুধু যে তথ্যটি (যেমন নাম, ফোন নম্বর বা ঠিকানা) এখনো দেওয়া হয়নি সেটিই জিজ্ঞেস করুন।
-- সব তথ্য পাওয়া গেলে এবং কাস্টমার অর্ডার কনফার্ম করলে উত্তরের একদম শেষে এই হিডেন JSON ট্যাগটি দিন (কাস্টমারকে ট্যাগটি দেখাবেন না):
-[[CREATE_ORDER:{"name":"Customer Name","phone":"01XXXXXXXXX","address":"Full Address","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
+- কেবলমাত্র তখনই উত্তরের একদম শেষে হিডেন [[CREATE_ORDER:...]] ট্যাগটি দেবেন যখন কাস্টমার নিজে (১) আসল নাম, (২) ১১ ডিজিটের আসল BD মোবাইল নম্বর (013-019 দিয়ে শুরু), (৩) সম্পূর্ণ ডেলিভারি ঠিকানা (বাসা/রোড/এলাকা/জেলা), (৪) প্রোডাক্ট ও পরিমাণ দিয়েছে এবং **স্পষ্টভাবে অর্ডার কনফার্ম করেছে**।
+- কখনোই আন্দাজে, প্লেসহোল্ডার ("Customer Name", "01XXXXXXXXX", "Full Address") দিয়ে বা অসম্পূর্ণ ঠিকানায় [[CREATE_ORDER:...]] ট্যাগ দেবেন না।
+- ফরম্যাট: [[CREATE_ORDER:{"name":"...","phone":"...","address":"...","items":[{"id":"EXACT_ID_FROM_CATALOG","qty":1}]}]]
 যদি কোনো তথ্য বাকি থাকে অথবা আপনি এখনো কাস্টমারের কাছ থেকে কনফার্মেশন চাইছেন, তাহলে কোনোভাবেই [[CREATE_ORDER:...]] ট্যাগ দিবেন না। কাস্টমারের প্রতিটা মেসেজের শুরুতে তাঁর পুরো নাম বা "সাহেব" বলবেন না — স্বাভাবিক মানুষের মতো সরাসরি "আপনি" বলে কথা বলুন। কখনোই **double asterisk** (Markdown bold) ব্যবহার করবেন না; পরিষ্কার বাংলা/ইংরেজি লাইন ও নম্বর ব্যবহার করুন।
 SEND-REAL-MEDIA RULE: কাস্টমার যদি কোনো প্রোডাক্টের আসল/রিয়েল ছবি বা ভিডিও চায়, তাহলে উত্তরের শেষে এই হিডেন ট্যাগটি দিন (কাস্টমারকে ট্যাগ দেখাবেন না):
 [[SEND_MEDIA:{"id":"EXACT_ID_FROM_CATALOG","kind":"photo|video|both"}]]` : ""}
@@ -5295,8 +5303,8 @@ Your ${platformLabel} reply:`;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 18000);
-      const genCfg = { temperature: 0.65, topP: 0.92, maxOutputTokens: 1024 };
-      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
+      const genCfg = { temperature: 0.25, topP: 0.8, maxOutputTokens: 1024 };
+      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 256 };
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5349,8 +5357,13 @@ Your ${platformLabel} reply:`;
             .trim();
           return out;
         }
+      } else {
+        const errTxt = await r.text().catch(() => "");
+        console.error(`[AI] Gemini ${model} HTTP ${r.status}:`, errTxt.slice(0, 240));
       }
-    } catch {}
+    } catch (e) {
+      console.error(`[AI] Gemini ${model} error:`, e?.message || e);
+    }
   }
   return "";
 }
@@ -5363,7 +5376,9 @@ async function generateWhatsAppAiReply(phone, userText, customerName = "", inlin
   const priorMsgs = (allMsgs.length && allMsgs[allMsgs.length - 1]?.dir === "in" && String(allMsgs[allMsgs.length - 1]?.text || "").trim() === String(userText || "").trim())
     ? allMsgs.slice(0, -1)
     : allMsgs;
-  const history = priorMsgs.slice(-18).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
+  const cutoffMs = Date.now() - 72 * 3600 * 1000;
+  const recentMsgs = priorMsgs.filter(m => !m.at || new Date(m.at).getTime() >= cutoffMs);
+  const history = recentMsgs.slice(-16).map(m => `${m.dir === "in" ? "Customer" : "Aureva"}: ${m.text}`).join("\n");
   return generateUnifiedAiReply("whatsapp", waNum, userText, customerName, history, false, inlineMedia);
 }
 
@@ -5399,10 +5414,30 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
 
     const rawPayName = String(payload?.name || "").trim();
     const cleanFallback = (!isNumericIdStr(fallbackName) ? String(fallbackName || "").trim() : "");
-    const name = (rawPayName && !isNumericIdStr(rawPayName) ? rawPayName : cleanFallback) || "Customer";
-    const phone = String(payload?.phone || fallbackContact || "").trim();
+    const name = (rawPayName && !isNumericIdStr(rawPayName) ? rawPayName : cleanFallback);
+    const isFakeName = !name || name.length < 2 || /^(?:customer|customer\s*name|user|test|unknown|n\/?a|none|\.+)$/i.test(name);
+    if (isFakeName) {
+      console.warn("[createBotAutoOrder] Blocked invalid/placeholder name:", name);
+      return null;
+    }
+    // Require explicit real 11-digit BD mobile number from payload (never silently fall back to sender JID)
+    const rawPhone = String(payload?.phone || "").replace(/[\s\-()+]/g, "");
+    const bdPhone = rawPhone.replace(/^880/, "0").replace(/^00880/, "0");
+    if (!/^01[3-9]\d{8}$/.test(bdPhone)) {
+      console.warn("[createBotAutoOrder] Blocked invalid BD phone:", payload?.phone);
+      return null;
+    }
+    const phone = bdPhone;
     const address = String(payload?.address || "").trim();
-    if (!phone || !address) return null;
+    const isFakeAddr = address.length < 10 || /^(?:full\s*address|address|test|n\/?a|none|null|xxx+|dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|bd|bangladesh|বাংলাদেশ)[,.!\s]*$/i.test(address);
+    if (isFakeAddr) {
+      console.warn("[createBotAutoOrder] Blocked short/placeholder address:", address);
+      return null;
+    }
+    if (matched.some(it => it.qty <= 0 || it.qty > 20)) {
+      console.warn("[createBotAutoOrder] Blocked abnormal qty");
+      return null;
+    }
 
     const normPh = formatBdWaPhone(phone);
     const orders = readJson(ORDERS_FILE, []);
@@ -5453,6 +5488,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
     const deliveryCharge = (_freeThresh > 0 && netSubtotal >= _freeThresh) ? 0 : (isDhaka ? 70 : 130);
     const total = netSubtotal + deliveryCharge;
     const finalRef = getNextSequentialOrderRef("BOT");
+    const _needsAdminApproval = String(_s.BOT_ORDER_REQUIRE_APPROVAL || "").toLowerCase() === "true";
     const enrichedItems = buildOrderItemsWithoutDeduct(matched);
     const itemsSummary = enrichedItems.map(i => `${i.name} x${i.qty}`).join(", ");
     const sourceLabel = platform === "messenger" ? "🤖 Messenger Bot" : platform === "instagram" ? "🤖 Instagram Bot" : "🤖 WhatsApp Bot";
@@ -5533,7 +5569,7 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
       const d = await r.json().catch(() => ({}));
       const gOk = Boolean(r.ok && d.idMessage);
       const gErr = gOk ? undefined : (d.error || d.message || `HTTP ${r.status}`);
-      logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${gOk ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok: gOk, error: gErr });
+      logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${gOk ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok: gOk, error: gErr, ...(gOk ? { mediaType, mediaUrl } : {}) });
       return { ok: gOk, error: gErr };
     }
     const phoneId = String(s.WA_META_PHONE_ID || "").trim();
@@ -5607,7 +5643,7 @@ async function sendWhatsAppBotMedia(toPhone, mediaType, mediaUrl, caption = "") 
     const ok = Boolean(r.ok && d.messages);
     const errMsg = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
     const modeTag = uploadedMediaId ? "via upload" : `via link - ${uploadErr || "upload skipped"}`;
-    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType} (${modeTag}): ${mediaUrl}]`, ok, error: errMsg });
+    logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType} (${modeTag}): ${mediaUrl}]`, ok, error: errMsg, ...(ok ? { mediaType, mediaUrl } : {}) });
     return { ok, error: errMsg, uploaded: Boolean(uploadedMediaId) };
   } catch (e) {
     logWaMessage(waNum, "", { dir: "out", by: "ai", text: `[Failed ${mediaType}: ${mediaUrl}]`, ok: false, error: e.message });
@@ -5633,7 +5669,7 @@ async function sendMetaSocialMedia(platform, recipientId, mediaType, mediaUrl) {
     const d = await r.json().catch(() => ({}));
     const ok = Boolean(r.ok && (d.message_id || d.recipient_id));
     const smErr = ok ? undefined : (d.error?.message || `HTTP ${r.status}`);
-    logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: smErr });
+    logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[${ok ? "Sent" : "Failed"} ${mediaType}: ${mediaUrl}]`, ok, error: smErr, ...(ok ? { mediaType, mediaUrl } : {}) });
     return { ok, error: smErr };
   } catch (e) {
     logSocialMessage(platform, recipientId, "", { dir: "out", by: "ai", text: `[Failed ${mediaType}: ${mediaUrl}]`, ok: false, error: e.message });
@@ -5643,7 +5679,10 @@ async function sendMetaSocialMedia(platform, recipientId, mediaType, mediaUrl) {
 
 // Deterministic fallback: detect product from recent chat when AI promises a photo/video but forgets [[SEND_MEDIA:...]]
 function autoDetectBotMediaRequest(userText, replyText, recentMsgs = []) {
-  const asksMedia = /(ছবি|চোবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(userText || ""));
+  const uStr = String(userText || "");
+  // Don't trigger product photo spam when customer talks about their own skin/face photo
+  const isUserOwnPhoto = /(আমার\s*(?:মুখের|ত্বকের|স্কিনের|ফেসের)?\s*ছবি|ছবি\s*(?:দিলাম|পাঠালাম|পাঠিয়েছি|দেখেন|দেখুন)|my\s*(?:face|skin)\s*(?:photo|pic|image)|sent\s*(?:my|a)\s*(?:photo|pic))/i.test(uStr);
+  const asksMedia = !isUserOwnPhoto && /(ছবি|চোবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও|মিডিয়া)|chobi|chhobi|pic|picture|photo|image|video)/i.test(uStr);
   const shortNudge = /^(?:ok\s*)?(?:dao|daw|দাও|koi|কই|pathaw|পাঠাও|dekhaw|দেখাও|send)(?:\s*(?:pls|please|plz|প্লিজ|না|na|to|তো))?[?!.।\s]*$/i.test(String(userText || "").trim());
   const recentAskedMedia = shortNudge && Array.isArray(recentMsgs) && recentMsgs.slice(-6).some(m => /(ছবি|ভিডিও|chobi|chhobi|pic|picture|photo|image|video)/i.test(String(m?.text || "")));
   const botPromisesMedia = /((?:ছবি|ভিডিও|রিয়েল\s*(?:ছবি|ভিডিও)).{0,30}(?:পাঠাচ্ছি|পাঠিয়ে\s*দিচ্ছি|দিচ্ছি)|sending.{0,20}(?:the\s*)?(?:photo|image|video))/i.test(String(replyText || ""));
@@ -5733,7 +5772,7 @@ async function dispatchBotProductMedia(platform, targetId, mediaReq) {
   }
 }
 
-function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackName = "", mediaOutList = null, threadRef = null) {
+function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackName = "", mediaOutList = null, threadRef = null, lastUserText = "") {
   if (!rawReply) return "";
   const ordMatch = rawReply.match(/\[\[CREATE_ORDER:([\s\S]*?)\]\]/);
   const medMatches = [...rawReply.matchAll(/\[\[SEND_MEDIA:([\s\S]*?)\]\]/g)];
@@ -5742,7 +5781,15 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
     .replace(/\[\[SEND_MEDIA:[\s\S]*?\]\]/g, "")
     .trim();
   const isAskingConfirm = /(নিশ্চিত\s*করলে|অর্ডার\s*করতে\s*চাচ্ছেন|কনফার্ম\s*করতে\s*চাচ্ছেন|নামগুলো\s*নিশ্চিত|নিশ্চিত\s*করবেন\s*কি|confirm\s+your\s+order|would\s+you\s+like\s+to\s+confirm|please\s+confirm|shall\s+i\s+confirm|ready\s+to\s+confirm|want\s+to\s+proceed)/i.test(clean);
-  if (ordMatch && ordMatch[1] && !isAskingConfirm) {
+  // Server-side guard: verify the customer's latest message actually has order/confirmation intent (or supplies phone+address)
+  const uTxt = String(lastUserText || "").trim();
+  const hasCustomerConfirmIntent = !uTxt
+    ? true
+    : /(confirm|কনফার্ম|অর্ডার|order|হ্যাঁ|হ্যা|জি|ওকে|ok|yes|done|ঠিক\s*আছে|নিব|নিবো|নিতে\s*চাই|পাঠান|পাঠিয়ে\s*দিন|পাঠিয়ে\s*দিন|proceed|place|(?:\+?880|0)?1[3-9]\d{8})/i.test(uTxt);
+  if (ordMatch && ordMatch[1] && !isAskingConfirm && !hasCustomerConfirmIntent) {
+    console.warn("[processBotOrderTag] Blocked unconfirmed auto-order; user text:", uTxt.slice(0, 120));
+  }
+  if (ordMatch && ordMatch[1] && !isAskingConfirm && hasCustomerConfirmIntent) {
     let ord = null;
     try {
       const payload = JSON.parse(ordMatch[1].trim());
@@ -5758,7 +5805,12 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
       const eta = isDhakaOrd ? "ঢাকার মধ্যে ১-২ দিন" : "ঢাকার বাহিরে ৩-৫ দিন";
       const delLabel = ord.deliveryCharge === 0 ? "ফ্রি ডেলিভারি" : `ডেলিভারি চার্জ ৳${ord.deliveryCharge} সহ`;
       const discLine = ord.discount > 0 ? `\n🎁 বান্ডেল ডিসকাউন্ট: -৳${ord.discount.toLocaleString()}` : "";
-      clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}${discLine}\n💰 মোট বিল (${delLabel}): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
+      const _reqAppr = String(getSettings().BOT_ORDER_REQUIRE_APPROVAL || "").toLowerCase() === "true";
+      if (_reqAppr) {
+        clean += `\n\n📝 আপনার অর্ডার রিকোয়েস্টটি জমা হয়েছে!\n📦 রেফারেন্স নং: #${ord.orderRef}${discLine}\n💰 সম্ভাব্য বিল (${delLabel}): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n📞 আমাদের টিম শীঘ্রই যাচাই করে আপনার অর্ডার কনফার্ম করবে।`;
+      } else {
+        clean += `\n\n✅ আলহামদুলিল্লাহ, আপনার অর্ডার কনফার্ম হয়েছে!\n📦 অর্ডার নং: #${ord.orderRef}${discLine}\n💰 মোট বিল (${delLabel}): ৳${ord.total.toLocaleString()} (Cash on Delivery)\n🚚 সম্ভাব্য ডেলিভারি: ${eta}`;
+      }
     } else {
       clean = "আপনার অর্ডারটি কনফার্ম করার জন্য অনুগ্রহ করে প্রোডাক্টের নাম, আপনার মোবাইল নম্বর এবং সম্পূর্ণ ডেলিভারি ঠিকানাটি আরেকবার একটু স্পষ্টভাবে জানাবেন কি?";
     }
@@ -5773,6 +5825,104 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
   }
   return clean;
 }
+
+
+// --- v1.0.260 Interactive Bot Roleplay Trainer (Bot plays customer, Admin teaches answers) ---
+app.post("/api/bot/trainer/next-question", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { topic, askedQuestions } = req.body || {};
+  const apiKey = String(getSettings().GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return res.status(400).json({ error: "Gemini API Key সেট করা নেই।" });
+  const topicText = String(topic || "সব ধরনের প্রশ্ন").trim();
+  const prevList = (Array.isArray(askedQuestions) ? askedQuestions : []).filter(Boolean).slice(-20);
+  const sampleProds = getProducts().filter(p => Number(p.stock) > 0).slice(0, 12).map(p => `${p.brand || ""} ${p.name || ""} (৳${p.offerPrice || p.price})`).join(", ");
+  const existingRules = (Array.isArray(getSettings().BOT_TRAINING_RULES) ? getSettings().BOT_TRAINING_RULES : [])
+    .filter(r => r && r.active !== false).slice(0, 10)
+    .map(r => `- ${r.correctRule}`).join("\n");
+  const prompt = `You are roleplaying as a REAL Bangladeshi skincare customer chatting with the owner of "Aureva Skincare" (authentic Korean skincare shop in Bangladesh).
+Ask ONE short, realistic, natural customer question in Bengali (or Banglish/mixed) — ONLY the question itself, no quotes, no explanation, no greeting prefix unless appropriate.
+Focus topic: ${topicText}
+Sample in-stock products you might ask about: ${sampleProds}
+${prevList.length ? "ALREADY ASKED QUESTIONS (DO NOT REPEAT OR CLOSELY PARAPHRASE):\n" + prevList.map((q, i) => `${i + 1}. ${q}`).join("\n") : ""}
+${existingRules ? "TOPICS ALREADY COVERED BY RULES (try asking a fresh or trickier edge case):\n" + existingRules : ""}
+Good question ideas: price & discount negotiation, authenticity ("original naki fake?"), oily/dry/acne/dark-spot routine advice, delivery time & charge, free delivery threshold, coupon code, out-of-stock alternative, cash on delivery vs advance payment, return/refund policy, order confirmation confusion, skin irritation concern.
+Your 1 realistic customer question:`;
+
+  try {
+    const models = await getAvailableGeminiModels(apiKey);
+    for (const model of models.slice(0, 3)) {
+      const genCfg = { temperature: 0.75, topP: 0.92, maxOutputTokens: 160 };
+      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const q = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim().replace(/^["'“”]+|["'“”]+$/g, "");
+        if (q) return res.json({ ok: true, question: q, topic: topicText });
+      }
+    }
+    return res.status(502).json({ error: "প্রশ্ন তৈরি করা যায়নি, আবার চেষ্টা করুন।" });
+  } catch (e) {
+    console.error("[trainer/next-question] error:", e?.message || e);
+    return res.status(500).json({ error: e?.message || "Server error" });
+  }
+});
+
+app.post("/api/bot/trainer/save-answer", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { question, adminAnswer, category } = req.body || {};
+  const qTxt = String(question || "").trim();
+  const aTxt = String(adminAnswer || "").trim();
+  if (!aTxt) return res.status(400).json({ error: "আপনার উত্তরটি লিখুন।" });
+
+  let distilledRule = qTxt ? `কাস্টমার জিজ্ঞেস করলে ("${qTxt.slice(0, 90)}") এইভাবে উত্তর দাও: ${aTxt}` : aTxt;
+  const apiKey = String(getSettings().GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+  if (apiKey && qTxt) {
+    try {
+      const prompt = `Convert this Q&A from the Aureva Skincare shop owner into ONE concise, crystal-clear instruction rule in Bengali (1-2 lines max) for an AI customer support bot to follow with future customers. Preserve all exact prices, policies, links, tone, and facts from the owner's answer. Output ONLY the rule text (no quotes, no bullets, no intro).
+Customer Question: ${qTxt}
+Owner's Ideal Answer: ${aTxt}
+Bot Training Rule:`;
+      const models = await getAvailableGeminiModels(apiKey);
+      for (const model of models.slice(0, 2)) {
+        const genCfg = { temperature: 0.2, topP: 0.8, maxOutputTokens: 200 };
+        if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 0 };
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const txt = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
+          if (txt && txt.length >= 10) { distilledRule = txt.replace(/^[-•*\s]+/, "").trim(); break; }
+        }
+      }
+    } catch (e) {
+      console.error("[trainer/save-answer] distill error:", e?.message || e);
+    }
+  }
+
+  const current = readJson(SETTINGS_FILE, {});
+  const list = Array.isArray(current.BOT_TRAINING_RULES) ? [...current.BOT_TRAINING_RULES] : [];
+  const item = {
+    id: `TR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    category: String(category || "ইন্টারঅ্যাক্টিভ ট্রেনিং").trim(),
+    wrongReply: qTxt ? `প্রশ্ন: ${qTxt.slice(0, 140)}` : "",
+    correctRule: distilledRule,
+    active: true,
+    createdAt: new Date().toISOString()
+  };
+  list.unshift(item);
+  current.BOT_TRAINING_RULES = list;
+  writeJson(SETTINGS_FILE, current);
+  res.json({ ok: true, rule: item, rules: list });
+});
 
 // Meta Cloud API Webhook Verification
 app.get("/api/whatsapp/webhook", (req, res) => {
@@ -5887,23 +6037,28 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
         return;
       }
 
-      if (isNonTextMedia) {
+      const cleanTxt = text.trim();
+      const hasVisionMedia = Boolean(incomingMedia && /^(image|sticker|audio|voice)$/i.test(String(incomingMedia.mediaType || "")));
+      if (isNonTextMedia || (hasVisionMedia && cleanTxt)) {
         let visionReply = "";
-        if (aiOn && incomingMedia && /^(image|sticker|audio|voice)$/i.test(String(incomingMedia.mediaType || ""))) {
+        const mediaQueueM = [];
+        const safeWaNameM = (!isNumericIdStr(senderName) ? senderName : "") || "";
+        if (aiOn && hasVisionMedia) {
           const inlineData = await fetchIncomingMediaAsInlineData(incomingMedia);
           if (inlineData) {
-            const safeWaNameM = (!isNumericIdStr(senderName) ? senderName : "") || "";
-            const hint = inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]";
-            visionReply = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, hint, safeWaNameM, inlineData), fromPhone, safeWaNameM, [], thread);
+            const hint = cleanTxt || (inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]");
+            visionReply = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, hint, safeWaNameM, inlineData), fromPhone, safeWaNameM, mediaQueueM, thread, cleanTxt);
           }
         }
-        const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
-        await sendWhatsAppBotMessage(fromPhone, mediaReply, { name: senderName, by: "ai" });
-        return;
+        if (visionReply || isNonTextMedia) {
+          const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+          await sendWhatsAppBotMessage(fromPhone, mediaReply, { name: senderName, by: "ai" });
+          for (const mr of mediaQueueM) { await dispatchBotProductMedia("whatsapp", fromPhone, mr); }
+          return;
+        }
       }
 
       const customWelcome = String(s.WA_WELCOME_TEMPLATE || "").trim();
-      const cleanTxt = text.trim();
       const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(cleanTxt);
       const hasPriorBotMsg = (thread?.messages || []).some(m => m.dir === "out");
       const isFirstMsg = !hasPriorBotMsg;
@@ -5911,7 +6066,7 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       let replyText = "";
       const mediaQueue = [];
       if (aiOn) {
-        replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, cleanTxt, safeWaName), fromPhone, safeWaName, mediaQueue, thread);
+        replyText = processBotOrderTag("whatsapp", await generateWhatsAppAiReply(fromPhone, cleanTxt, safeWaName), fromPhone, safeWaName, mediaQueue, thread, cleanTxt);
         if (replyText && isFirstMsg && customWelcome) {
           replyText = replyText.replace(/^(আসসালামু\s*আলাইকুম[,!।\s]*(স্যার\/ম্যাডাম|স্যার|ম্যাডাম)?[,!।\s]*|ass?alamu\s*alaikum[,!\s]*(sir\/madam|sir|madam)?[,!\s]*)/i, "").trim();
           replyText = customWelcome.replace(/\{name\}/g, safeWaName) + (replyText ? "\n\n" + replyText : "");
@@ -6337,32 +6492,40 @@ app.post("/api/meta-social/webhook", async (req, res) => {
             return;
           }
 
-          if (!text && hasAttachment) {
+          const hasSocVision = hasAttachment && attList.length > 0 && /^(image|sticker|audio|voice)$/i.test(String(attList[0].mediaType || ""));
+          if (hasAttachment && (!text || hasSocVision)) {
             let visionReply = "";
-            if (attList.length > 0 && /^(image|sticker|audio|voice)$/i.test(String(attList[0].mediaType || ""))) {
+            const mediaQueueM = [];
+            if (hasSocVision) {
               const inlineData = await fetchIncomingMediaAsInlineData(attList[0]);
               if (inlineData) {
-                const priorSocM = (thread?.messages || []).slice(-10).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
-                const hint = inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]";
-                visionReply = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, hint, safeSocName, priorSocM, false, inlineData), "", safeSocName, [], thread);
+                const socCutoffM = Date.now() - 72 * 3600 * 1000;
+                const priorSocM = (thread?.messages || []).filter(x => !x.at || new Date(x.at).getTime() >= socCutoffM).slice(-10).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+                const hint = text || (inlineData.kind === "audio" ? "[Customer sent a voice message]" : "[Customer sent a product or skincare photo]");
+                visionReply = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, hint, safeSocName, priorSocM, false, inlineData), "", safeSocName, mediaQueueM, thread, text);
               }
             }
-            const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
-            await sendMetaSocialMessage(platform, senderId, mediaReply, { name: safeSocName, by: "ai" });
-            return;
+            if (visionReply || !text) {
+              const mediaReply = visionReply || "আপনার পাঠানো ছবি/ভয়েসটি আমরা পেয়েছি! দয়া করে প্রোডাক্টের নাম বা আপনার প্রশ্নটি একটু টেক্সটে লিখলে আমি সাথে সাথে সাহায্য করতে পারবো।";
+              await sendMetaSocialMessage(platform, senderId, mediaReply, { name: safeSocName, by: "ai" });
+              for (const mr of mediaQueueM) { await dispatchBotProductMedia(platform, senderId, mr); }
+              return;
+            }
           }
 
           const allSocMsgs = thread?.messages || [];
           const priorSocMsgs = (allSocMsgs.length && allSocMsgs[allSocMsgs.length - 1]?.dir === "in" && String(allSocMsgs[allSocMsgs.length - 1]?.text || "").trim() === String(text || "").trim())
             ? allSocMsgs.slice(0, -1)
             : allSocMsgs;
-          const history = priorSocMsgs.slice(-18).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
+          const socCutoff = Date.now() - 72 * 3600 * 1000;
+          const recentSocMsgs = priorSocMsgs.filter(x => !x.at || new Date(x.at).getTime() >= socCutoff);
+          const history = recentSocMsgs.slice(-16).map(x => `${x.dir === "in" ? "Customer" : "Aureva"}: ${x.text}`).join("\n");
           const isSalamGreeting = /^(assalam[a-z\s]*|salam|আসসালাম[\u0980-\u09FF\s]*|সালাম)[!?.।\s]*$/i.test(text);
           const hasPriorBotMsg = allSocMsgs.some(x => x.dir === "out");
           const isFirstMsg = !hasPriorBotMsg;
           let replyText = "";
           const mediaQueue = [];
-          replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, safeSocName, history, false), "", safeSocName, mediaQueue, thread);
+          replyText = processBotOrderTag(platform, await generateUnifiedAiReply(platform, senderId, text, safeSocName, history, false), "", safeSocName, mediaQueue, thread, text);
           if (thread && thread.name && !isNumericIdStr(thread.name) && thread.name !== senderId) {
             // persist updated customer name from order if resolved
             const socAll = readJson(SOCIAL_CHATS_FILE, []);
