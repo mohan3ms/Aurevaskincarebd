@@ -939,6 +939,7 @@ function renderGuidesShell(origin, meta, bodyHtml, schemaObj) {
     h2{font-size:20px;margin:24px 0 8px;color:#1F1D1A}
     .article{background:#fff;border:1px solid #E6DEC8;border-radius:18px;padding:24px;margin-top:14px}
     .article ul,.article ol{padding-left:22px}
+    .article img{max-width:100%;height:auto;border-radius:12px;margin:12px 0;display:block}
     .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:14px}
     .prod-card{background:#fff;border:1px solid #E6DEC8;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
     .prod-card img{width:100%;height:160px;object-fit:cover;border-radius:10px;background:#FAF7F2}
@@ -970,6 +971,7 @@ app.get("/guides", (req, res) => {
   const guides = getGuides();
   const cards = guides.map(g => `
     <article class="card">
+      ${g.coverImage ? `<a href="/guides/${encodeURIComponent(g.slug)}"><img src="${esc(g.coverImage)}" alt="${esc(g.title)}" loading="lazy" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:4px;background:#FAF7F2" /></a>` : ""}
       <span class="badge">${esc(g.category || "Skincare Guide")}</span>
       <h2 style="font-size:17px;margin:2px 0"><a href="/guides/${encodeURIComponent(g.slug)}" style="color:#1F1D1A">${esc(g.title)}</a></h2>
       <p style="margin:0;font-size:13px;color:#524C45;flex:1">${esc(g.summary || g.metaDescription || "")}</p>
@@ -1038,7 +1040,8 @@ app.get("/guides/:slug", (req, res) => {
       ${faqs.map(f => `<div class="faq"><strong>${esc(f.q)}</strong><p style="margin:4px 0 0;font-size:14px;color:#4A443D">${esc(f.a)}</p></div>`).join("")}
     </section>` : "";
 
-  const firstImg = relProds.length ? String(relProds[0].imageUrl || (Array.isArray(relProds[0].images) && relProds[0].images[0]) || "").trim() : "";
+  const covImg = String(guide.coverImage || "").trim();
+  const firstImg = (covImg && !covImg.startsWith("data:")) ? covImg : (relProds.length ? String(relProds[0].imageUrl || (Array.isArray(relProds[0].images) && relProds[0].images[0]) || "").trim() : "");
   const ogImg = firstImg && !firstImg.startsWith("data:") ? (/^https?:\/\//i.test(firstImg) ? firstImg : `${origin}${firstImg.startsWith("/") ? "" : "/"}${firstImg}`) : "";
   const pageUrl = `${origin}/guides/${encodeURIComponent(guide.slug)}`;
   const schema = {
@@ -1073,6 +1076,7 @@ app.get("/guides/:slug", (req, res) => {
   const body = `
     <div style="font-size:12px;color:#645E56"><a href="/">Home</a> / <a href="/guides">Guides</a> / ${esc(guide.category || "Guide")}</div>
     <article class="article">
+      ${covImg ? `<img src="${esc(covImg)}" alt="${esc(guide.title)}" style="width:100%;max-height:380px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#FAF7F2" />` : ""}
       <span class="badge">${esc(guide.category || "Skincare Guide")}</span>
       <h1>${esc(guide.title)}</h1>
       <div style="font-size:12px;color:#645E56;margin-bottom:14px">${esc(guide.readTime || "3 min read")} · Updated ${esc(String(guide.updatedAt || guide.publishedAt || "").slice(0, 10))}</div>
@@ -1116,7 +1120,8 @@ app.post("/api/guides", (req, res) => {
     metaTitle: String(b.metaTitle || `${title} | Aureva Skincare`).trim(),
     metaDescription: String(b.metaDescription || b.summary || "").trim(),
     category: String(b.category || "Skincare Guide").trim(),
-    readTime: String(b.readTime || "3 min read").trim(),
+    readTime: String(b.readTime || "6 min read").trim(),
+    coverImage: String(b.coverImage || "").trim(),
     summary: String(b.summary || "").trim(),
     contentHtml: String(b.contentHtml || "").trim(),
     productIds: prodIds,
@@ -1128,6 +1133,102 @@ app.post("/api/guides", (req, res) => {
   else list.unshift(rec);
   writeJson(GUIDES_FILE, list);
   res.json({ ok: true, guide: rec, guides: list });
+});
+
+
+app.post("/api/guides/generate-ai", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const topic = String(req.body?.topic || "").trim();
+  const extraNotes = String(req.body?.notes || "").trim();
+  if (!topic) return res.status(400).json({ error: "গাইডের বিষয় (Topic) লিখুন।" });
+  const apiKey = String(getSettings().GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return res.status(400).json({ error: "Gemini API Key সেট করা নেই।" });
+
+  const liveProds = getProducts().slice(0, 60).map(p => ({
+    sku: String(p.sku || p.id || "").trim(),
+    brand: String(p.brand || "").trim(),
+    name: String(p.name || "").trim(),
+    category: String(p.category || "").trim(),
+    skinType: String(p.skinType || "All").trim(),
+    price: Number(p.offerPrice && Number(p.offerPrice) > 0 ? p.offerPrice : p.price) || 0
+  })).filter(p => p.sku && p.name);
+
+  const catalogLines = liveProds.map(p => `- SKU: ${p.sku} | ${p.brand} ${p.name} | Cat: ${p.category} | Skin: ${p.skinType} | ৳${p.price}`).join("\n");
+  const prompt = `You are a senior Korean Skincare SEO content writer for "Aureva Skincare Bangladesh" (https://www.aurevaskincarebd.com).
+Write a LONG, DETAILED, IN-DEPTH, well-structured SEO guide article in natural, easy-to-read Bengali (mixing English brand/product names naturally, like real Bangladeshi beauty readers search on Google).
+
+TOPIC: ${topic}
+${extraNotes ? "EXTRA INSTRUCTIONS FROM OWNER: " + extraNotes : ""}
+
+LIVE STORE CATALOG (Pick 2-4 most relevant REAL SKUs ONLY from this list for productIds):
+${catalogLines}
+
+REQUIREMENTS:
+1. Return ONLY a valid JSON object (no markdown fences, no commentary) with exact keys:
+   - "title": catchy SEO title in Bengali+English
+   - "slug": lowercase english-hyphen-slug (e.g. "oily-skin-cleanser-guide-bd")
+   - "category": short English category (e.g. "Skincare Guide", "Product Review", "Routine Guide", "Authenticity Guide")
+   - "readTime": e.g. "7 min read"
+   - "summary": 1-2 crisp sentences in Bengali (max 160 chars) for meta description
+   - "productIds": array of 2-4 exact SKU strings copied verbatim from LIVE STORE CATALOG
+   - "contentHtml": LONG, DETAILED article (900 to 1,400 words in Bengali) formatted cleanly with semantic HTML (<p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>). Include:
+     * Strong engaging intro addressing Bangladesh's humid climate / buyer pain points
+     * Multiple rich <h2> sections covering science/ingredients (accurate), how it works, step-by-step usage routine (AM/PM), who should use & who should avoid, common mistakes, authenticity/batch-code verification tips, and a helpful comparison/recommendation section referencing the selected live products with real ৳ prices
+     * 2-3 natural internal HTML links to /brand/<slug> or /category/<slug> or /guides
+     * Brief conclusion encouraging authentic purchase with COD in Bangladesh
+   - "faqs": array of 4 realistic Q&A objects [{"q":"...","a":"..."}] in Bengali targeting Google "People Also Ask" searches.
+
+Output strictly valid JSON now:`;
+
+  try {
+    const models = await getAvailableGeminiModels(apiKey);
+    for (const model of models.slice(0, 3)) {
+      const genCfg = { temperature: 0.45, topP: 0.9, maxOutputTokens: 4096, responseMimeType: "application/json" };
+      if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 256 };
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genCfg })
+      });
+      if (!r.ok) {
+        const errTxt = await r.text().catch(() => "");
+        console.error(`[guides/generate-ai] ${model} HTTP ${r.status}:`, errTxt.slice(0, 200));
+        continue;
+      }
+      const j = await r.json();
+      const rawTxt = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
+      const cleanedJson = rawTxt.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/, "").trim();
+      let parsed = null;
+      try { parsed = JSON.parse(cleanedJson); } catch {
+        const m = cleanedJson.match(/\{[\s\S]*\}/);
+        if (m) parsed = JSON.parse(m[0]);
+      }
+      if (parsed && parsed.title && parsed.contentHtml) {
+        const validSkus = new Set(liveProds.map(p => p.sku.toUpperCase()));
+        const picked = (Array.isArray(parsed.productIds) ? parsed.productIds : [])
+          .map(x => String(x || "").trim())
+          .filter(x => x && validSkus.has(x.toUpperCase()));
+        return res.json({
+          ok: true,
+          guide: {
+            title: String(parsed.title).trim(),
+            slug: slugifySeoSegment(parsed.slug || parsed.title),
+            category: String(parsed.category || "Skincare Guide").trim(),
+            readTime: String(parsed.readTime || "7 min read").trim(),
+            summary: String(parsed.summary || "").trim(),
+            productIds: picked,
+            contentHtml: String(parsed.contentHtml).trim(),
+            faqs: Array.isArray(parsed.faqs) ? parsed.faqs.filter(f => f && f.q && f.a).slice(0, 6) : []
+          }
+        });
+      }
+    }
+    return res.status(502).json({ error: "AI গাইড তৈরি করতে পারেনি, আবার চেষ্টা করুন।" });
+  } catch (e) {
+    console.error("[guides/generate-ai] error:", e?.message || e);
+    return res.status(500).json({ error: e?.message || "Server error" });
+  }
 });
 
 app.delete("/api/guides/:slug", (req, res) => {

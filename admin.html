@@ -2604,7 +2604,19 @@
           </div>
 
           <form id="guideEditorForm" class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-2.5 text-xs">
-            <div class="font-bold text-sm text-[#1F1D1A]">নতুন গাইড লিখুন / এডিট করুন</div>
+            <div class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 space-y-2">
+              <div class="font-bold text-xs text-indigo-900">✨ AI দিয়ে বিস্তারিত SEO গাইড লিখুন (৯০০–১৪০০ শব্দ + অটো SKU + FAQ)</div>
+              <div class="flex flex-wrap gap-2">
+                <input id="gAiTopic" placeholder="বিষয় লিখুন (যেমন: Oily skin er jonno bhalo cleanser o sunscreen)" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs" />
+                <button id="gAiGenerateBtn" type="button" class="px-4 py-2 rounded-full bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold whitespace-nowrap">✨ AI দিয়ে লিখুন</button>
+              </div>
+              <input id="gAiNotes" placeholder="ঐচ্ছিক নির্দেশনা (যেমন: তুলনা টেবিল বা নির্দিষ্ট কোনো প্রোডাক্ট নিয়ে লিখুন)" class="w-full px-3 py-1.5 rounded-xl bg-white/90 border border-indigo-200 text-[11px]" />
+              <details id="gAiIdeasWrap" open class="pt-1.5">
+                <summary class="cursor-pointer text-[11px] font-bold text-indigo-800 select-none">💡 রেডি SEO গাইড আইডিয়া (১২টি) — ক্লিক করে বসান বা সরাসরি জেনারেট করুন</summary>
+                <div id="gAiIdeasGrid" class="mt-2 grid sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+              </details>
+            </div>
+            <div class="font-bold text-sm text-[#1F1D1A] pt-1">নতুন গাইড লিখুন / এডিট করুন</div>
             <div class="grid sm:grid-cols-2 gap-2.5">
               <input id="gTitle" required placeholder="শিরোনাম (যেমন: Oily Skin এর জন্য সেরা সানস্ক্রিন)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
               <input id="gSlug" placeholder="URL slug (ফাঁকা রাখলে শিরোনাম থেকে হবে)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
@@ -2612,7 +2624,36 @@
               <input id="gProductIds" placeholder="Products ট্যাবের ID/SKU দিন (কমা দিয়ে, যেমন: BOJ-RSAFRB-50ML, SK1004-MCHCWF-50ML)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
             </div>
             <input id="gSummary" placeholder="সংক্ষিপ্ত সারাংশ / Meta Description" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-            <textarea id="gContentHtml" rows="5" placeholder="আর্টিকেলের মূল লেখা (HTML বা সাধারণ প্যারাগ্রাফ)..." class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-mono"></textarea>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="gCoverImage" placeholder="কভার ছবির লিংক (URL) দিন অথবা পাশের বাটন থেকে আপলোড করুন" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              <label class="px-3.5 py-2 rounded-full bg-[#EFE8DB] hover:bg-[#E2D6C1] border border-[#DFD5C3] text-[11px] font-semibold cursor-pointer whitespace-nowrap">
+                📷 কভার ছবি আপলোড
+                <input id="gCoverFile" type="file" accept="image/*" class="hidden" />
+              </label>
+              <img id="gCoverPreview" class="hidden w-12 h-12 rounded-lg object-cover border border-[#DFD5C3]" alt="Cover" />
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-[#E6DEC8] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-[#5D4A35]">🛍️ ক্লিক করে প্রোডাক্ট SKU অটো অ্যাড করুন:</span>
+                <input id="gSkuSearch" placeholder="প্রোডাক্ট খুঁজুন..." class="px-2.5 py-1 rounded-lg border border-[#DFD5C3] text-[11px] w-44" />
+              </div>
+              <div id="gSkuPicker" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto"></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-t-xl bg-[#EFE8DB] border border-b-0 border-[#DFD5C3]">
+                <button type="button" data-gcmd="bold" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] font-bold hover:bg-[#FAF7F2]" title="Bold">B</button>
+                <button type="button" data-gcmd="italic" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] italic hover:bg-[#FAF7F2]" title="Italic">I</button>
+                <button type="button" data-gcmd="h2" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] font-semibold hover:bg-[#FAF7F2]" title="শিরোনাম">H2</button>
+                <button type="button" data-gcmd="ul" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] hover:bg-[#FAF7F2]" title="বুলেট লিস্ট">• List</button>
+                <button type="button" data-gcmd="ol" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] hover:bg-[#FAF7F2]" title="নম্বর লিস্ট">1. List</button>
+                <button type="button" data-gcmd="link" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] hover:bg-[#FAF7F2]" title="লিংক যোগ করুন">🔗 Link</button>
+                <button type="button" data-gcmd="imgurl" class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] hover:bg-[#FAF7F2]" title="ছবির লিংক বসান">🖼️ Img URL</button>
+                <label class="px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] hover:bg-[#FAF7F2] cursor-pointer" title="ফোন/পিসি থেকে ছবি আপলোড">📷 Upload<input id="gInlineImgFile" type="file" accept="image/*" class="hidden" /></label>
+                <button type="button" id="gToggleCodeBtn" class="ml-auto px-2.5 py-1 rounded-lg bg-white border border-[#DFD5C3] text-[11px] font-semibold hover:bg-[#FAF7F2]">Code দেখুন</button>
+              </div>
+              <div id="gRichEditor" contenteditable="true" data-placeholder="এখানে সাধারণ বাংলা/ইংরেজিতে লিখুন—কোনো কোড লাগবে না!" class="w-full min-h-[160px] max-h-[380px] overflow-y-auto px-3.5 py-2.5 rounded-b-xl bg-white border border-[#DFD5C3] text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#8C7355]/40"></div>
+              <textarea id="gContentHtml" rows="6" placeholder="আর্টিকেলের মূল লেখা..." class="hidden w-full px-3 py-2 rounded-b-xl bg-white border border-[#DFD5C3] font-mono text-[11px]"></textarea>
+            </div>
             <div class="flex gap-2">
               <button type="submit" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#3A332C]">💾 Save Guide</button>
               <button id="gResetBtn" type="button" class="px-3 py-2 rounded-full bg-white border border-[#DFD5C3] font-semibold">Clear</button>
@@ -7997,6 +8038,7 @@ ${typed}`)
     let adminGuidesData = [];
     function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
     function renderGuidesAdmin() {
+      if (typeof renderGuideIdeas === "function") renderGuideIdeas();
       const box = document.getElementById("adminGuidesList");
       if (!box) return;
       if (!adminGuidesData.length) {
@@ -8035,6 +8077,16 @@ ${typed}`)
       document.getElementById("gProductIds").value = (g.productIds || []).join(", ");
       document.getElementById("gSummary").value = g.summary || g.metaDescription || "";
       document.getElementById("gContentHtml").value = g.contentHtml || "";
+      const _ed = document.getElementById("gRichEditor");
+      if (_ed) _ed.innerHTML = g.contentHtml || "";
+      window.__currentGuideFaqs = Array.isArray(g.faqs) ? g.faqs : [];
+      const _cov = document.getElementById("gCoverImage");
+      const _prev = document.getElementById("gCoverPreview");
+      if (_cov) _cov.value = g.coverImage || "";
+      if (_prev) {
+        if (g.coverImage) { _prev.src = g.coverImage; _prev.classList.remove("hidden"); }
+        else _prev.classList.add("hidden");
+      }
       document.getElementById("guideEditorForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
     };
     window.__deleteAdminGuide = async (slug) => {
@@ -8049,10 +8101,19 @@ ${typed}`)
         title: document.getElementById("gTitle").value.trim(),
         slug: document.getElementById("gSlug").value.trim(),
         category: document.getElementById("gCategory").value.trim(),
+        coverImage: (document.getElementById("gCoverImage")?.value || "").trim(),
         productIds: document.getElementById("gProductIds").value.trim(),
         summary: document.getElementById("gSummary").value.trim(),
         metaDescription: document.getElementById("gSummary").value.trim(),
-        contentHtml: document.getElementById("gContentHtml").value.trim()
+        faqs: Array.isArray(window.__currentGuideFaqs) ? window.__currentGuideFaqs : [],
+        contentHtml: (function() {
+          const _ed = document.getElementById("gRichEditor");
+          const _ta = document.getElementById("gContentHtml");
+          if (_ed && !_ed.classList.contains("hidden")) {
+            _ta.value = _ed.innerHTML.trim();
+          }
+          return (_ta.value || "").trim();
+        })()
       };
       const r = await fetch(`/api/guides?key=${encodeURIComponent(adminKey)}`, {
         method: "POST",
@@ -8068,9 +8129,296 @@ ${typed}`)
         showToast(d.error || "Save failed");
       }
     });
-    document.getElementById("gResetBtn")?.addEventListener("click", () => document.getElementById("guideEditorForm")?.reset());
-    document.getElementById("refreshGuidesBtn")?.addEventListener("click", loadAdminGuides);
-    document.querySelector('[data-tab="guidesTab"]')?.addEventListener("click", () => setTimeout(loadAdminGuides, 100));
+    document.getElementById("gResetBtn")?.addEventListener("click", () => {
+      document.getElementById("guideEditorForm")?.reset();
+      const _ed = document.getElementById("gRichEditor");
+      if (_ed) _ed.innerHTML = "";
+    });
+    document.querySelectorAll("[data-gcmd]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-gcmd");
+        const _ed = document.getElementById("gRichEditor");
+        if (!_ed || _ed.classList.contains("hidden")) return;
+        _ed.focus();
+        if (cmd === "bold") document.execCommand("bold");
+        else if (cmd === "italic") document.execCommand("italic");
+        else if (cmd === "ul") document.execCommand("insertUnorderedList");
+        else if (cmd === "ol") document.execCommand("insertOrderedList");
+        else if (cmd === "h2") document.execCommand("formatBlock", false, "H2");
+        else if (cmd === "link") {
+          const url = prompt("লিংক URL দিন (যেমন: /brand/cosrx বা /category/sunscreen):");
+          if (url && url.trim()) document.execCommand("createLink", false, url.trim());
+        }
+        else if (cmd === "imgurl") {
+          const url = prompt("ছবির লিংক (URL) দিন:");
+          if (url && url.trim()) document.execCommand("insertHTML", false, `<img src="${url.trim()}" alt="Guide image" style="max-width:100%;border-radius:12px;margin:10px 0;" />`);
+        }
+        document.getElementById("gContentHtml").value = _ed.innerHTML;
+      });
+    });
+    document.getElementById("gToggleCodeBtn")?.addEventListener("click", () => {
+      const _ed = document.getElementById("gRichEditor");
+      const _ta = document.getElementById("gContentHtml");
+      const _btn = document.getElementById("gToggleCodeBtn");
+      if (!_ed || !_ta) return;
+      if (_ta.classList.contains("hidden")) {
+        _ta.value = _ed.innerHTML;
+        _ed.classList.add("hidden");
+        _ta.classList.remove("hidden");
+        if (_btn) _btn.textContent = "Visual এডিটর";
+      } else {
+        _ed.innerHTML = _ta.value;
+        _ta.classList.add("hidden");
+        _ed.classList.remove("hidden");
+        if (_btn) _btn.textContent = "Code দেখুন";
+      }
+    });
+    function fileToCompressedDataUrl(file, maxW = 1000, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("File read failed"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(String(reader.result || ""));
+          img.onload = () => {
+            const scale = Math.min(1, maxW / Math.max(1, img.width));
+            const c = document.createElement("canvas");
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            resolve(c.toDataURL("image/jpeg", quality));
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    function renderGuideSkuPicker() {
+      const box = document.getElementById("gSkuPicker");
+      if (!box) return;
+      const list = (typeof productsData !== "undefined" && Array.isArray(productsData)) ? productsData : [];
+      const q = (document.getElementById("gSkuSearch")?.value || "").trim().toLowerCase();
+      const inp = document.getElementById("gProductIds");
+      const current = new Set((inp?.value || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean));
+      const filtered = list.filter(p => !q || `${p.sku || ""} ${p.id || ""} ${p.brand || ""} ${p.name || ""}`.toLowerCase().includes(q)).slice(0, 40);
+      if (!filtered.length) {
+        box.innerHTML = '<span class="text-[11px] text-[#645E56]">Products ট্যাব লোড হলে এখানে SKU তালিকা দেখাবে।</span>';
+        return;
+      }
+      box.innerHTML = filtered.map(p => {
+        const code = String(p.sku || p.id || "").trim();
+        const active = current.has(code.toUpperCase());
+        return `<button type="button" data-gsku="${esc(code)}" class="px-2 py-1 rounded-full text-[10px] font-semibold border transition-colors ${active ? "bg-[#1F1D1A] text-white border-[#1F1D1A]" : "bg-[#FAF7F2] text-[#1F1D1A] border-[#DFD5C3] hover:bg-[#EFE8DB]"}">${active ? "✓ " : "+ "}${esc(code)} · ${esc((p.name || "").slice(0, 22))}</button>`;
+      }).join("");
+      box.querySelectorAll("[data-gsku]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const code = btn.getAttribute("data-gsku");
+          const curArr = (inp.value || "").split(",").map(s => s.trim()).filter(Boolean);
+          const idx = curArr.findIndex(s => s.toUpperCase() === code.toUpperCase());
+          if (idx !== -1) curArr.splice(idx, 1);
+          else curArr.push(code);
+          inp.value = curArr.join(", ");
+          renderGuideSkuPicker();
+        });
+      });
+    }
+    document.getElementById("gSkuSearch")?.addEventListener("input", renderGuideSkuPicker);
+    document.getElementById("gProductIds")?.addEventListener("input", renderGuideSkuPicker);
+    document.getElementById("gCoverImage")?.addEventListener("input", (e) => {
+      const v = (e.target.value || "").trim();
+      const prev = document.getElementById("gCoverPreview");
+      if (prev) { if (v) { prev.src = v; prev.classList.remove("hidden"); } else prev.classList.add("hidden"); }
+    });
+    document.getElementById("gCoverFile")?.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const dataUrl = await fileToCompressedDataUrl(f, 1100, 0.78);
+        document.getElementById("gCoverImage").value = dataUrl;
+        const prev = document.getElementById("gCoverPreview");
+        if (prev) { prev.src = dataUrl; prev.classList.remove("hidden"); }
+        showToast("✅ কভার ছবি যুক্ত হয়েছে!");
+      } catch { showToast("ছবি পড়া যায়নি!"); }
+      e.target.value = "";
+    });
+    document.getElementById("gInlineImgFile")?.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const dataUrl = await fileToCompressedDataUrl(f, 950, 0.76);
+        const _ed = document.getElementById("gRichEditor");
+        if (_ed) {
+          _ed.focus();
+          document.execCommand("insertHTML", false, `<img src="${dataUrl}" alt="Guide photo" style="max-width:100%;border-radius:12px;margin:10px 0;" />`);
+          document.getElementById("gContentHtml").value = _ed.innerHTML;
+          showToast("✅ ছবি আর্টিকেলে যুক্ত হয়েছে!");
+        }
+      } catch { showToast("ছবি যোগ করা যায়নি!"); }
+      e.target.value = "";
+    });
+    const AUREVA_GUIDE_IDEAS = [
+      {
+        category: "Comparison",
+        title: "ANUA Rice Milky Toner নাকি I'M FROM Rice Toner",
+        topic: "ANUA Rice Milky Toner নাকি I'M FROM Rice Toner — কোনটি আপনার স্কিনের জন্য সেরা?",
+        notes: "বাংলাদেশের গরম ও আর্দ্র আবহাওয়া মাথায় রেখে কোন স্কিন টাইপের জন্য কোনটা হালকা বা বেশি হাইড্রেটিং, সকাল-রাতের রুটিনে কখন ব্যবহার করবে, এবং কোনটার মিনি সাইজ আগে ট্রাই করা ভালো—তা সহজ বাংলায় লিখুন। শেষে ২টা প্রোডাক্টের তুলনামূলক পয়েন্ট রাখুন।",
+        keys: ["rice milky", "i'm from rice", "rice toner"]
+      },
+      {
+        category: "How-to",
+        title: "COSRX Acne Pimple Master Patch ব্যবহারের নিয়ম",
+        topic: "COSRX Acne Pimple Master Patch ব্যবহারের সঠিক নিয়ম — কখন লাগাবেন ও কখন খুলবেন?",
+        notes: "মুখ ধোয়ার পর কোন ধাপে লাগাবেন, পিম্পল ফাটানো উচিত কিনা, কতক্ষণ রাখতে হবে, মেকআপ বা সানস্ক্রিনের আগে না পরে লাগাবেন এবং কোন ধরনের ব্রণে কাজ করে না—বাস্তবসম্মত ও স্পষ্ট বাংলায় লিখুন।",
+        keys: ["pimple master patch", "pimple patch"]
+      },
+      {
+        category: "Comparison",
+        title: "ANUA Niacinamide 10% TXA 4% নাকি Azelaic Acid 10",
+        topic: "ANUA Niacinamide 10% TXA 4% নাকি Azelaic Acid 10 — দাগ ও লালচে ভাব কমাতে কোনটি নেবেন?",
+        notes: "কালো দাগ (PIH), লালচে দাগ (PIE), ব্রণ ও সেনসিটিভ স্কিনে কোনটা ভালো কাজ করবে, সপ্তাহে কতদিন ব্যবহার শুরু করতে হবে এবং কোন দুটো একসাথে না লাগানো ভালো—সতর্কতাসহ লিখুন।",
+        keys: ["azelaic", "txa 4"]
+      },
+      {
+        category: "Comparison",
+        title: "COSRX Low pH নাকি Salicylic Acid Cleanser",
+        topic: "COSRX Low pH Good Morning নাকি Salicylic Acid Cleanser — কোন স্কিনের জন্য কোনটি ভালো?",
+        notes: "অয়েলি, ব্রণপ্রবণ, ড্রাই ও সেনসিটিভ স্কিনের জন্য দুটির পার্থক্য, দিনে কতবার ব্যবহার করা নিরাপদ, ওভার-ক্লিনজিং এড়ানোর টিপস এবং কোনটির সাথে ময়েশ্চারাইজার কীভাবে পেয়ার করবেন লিখুন।",
+        keys: ["low ph", "salicylic acid cleanser"]
+      },
+      {
+        category: "Comparison",
+        title: "Snail 92 vs Dr. Althea 345 vs Dynasty Cream",
+        topic: "COSRX Snail 92 Cream নাকি Dr. Althea 345 Relief Cream নাকি Beauty of Joseon Dynasty Cream — তুলনা",
+        notes: "টেক্সচার, অয়েলি বনাম ড্রাই স্কিনে মানানসই কিনা, গরমে ভারী লাগে কিনা, কোনটি ব্রণ-ফ্রেন্ডলি এবং কার কোনটি নেওয়া উচিত তা সহজ তুলনামূলক গাইড আকারে লিখুন।",
+        keys: ["dynasty cream", "345 relief"]
+      },
+      {
+        category: "How-to",
+        title: "বাংলাদেশের আবহাওয়ায় Double Cleansing নিয়ম",
+        topic: "বাংলাদেশের আবহাওয়ায় Double Cleansing করার সঠিক নিয়ম (SKIN1004 Light Cleansing Oil দিয়ে)",
+        notes: "সানস্ক্রিন ও ধুলাবালি তুলতে রাতে কীভাবে ক্লিনজিং অয়েল ও ফোমিং ক্লিনজার ব্যবহার করবেন, ইমালসিফাই করার ধাপ, কাদের জন্য প্রতিদিন দরকার এবং ভুল ধারণাগুলো পরিষ্কার করুন।",
+        keys: ["double cleansing", "cleansing oil"]
+      },
+      {
+        category: "Routine",
+        title: "শীত ও সেনসিটিভ স্কিনের ব্যারিয়ার রিপেয়ার রুটিন",
+        topic: "শীত ও সেনসিটিভ স্কিনের জন্য ব্যারিয়ার রিপেয়ার রুটিন (Probio-Cica ও Rice Ceramide)",
+        notes: "ড্যামেজড স্কিন ব্যারিয়ারের লক্ষণ, লালচে ভাব ও জ্বালাপোড়া কমাতে SKIN1004 Probio-Cica Enrich Cream ও The Face Shop Rice Ceramide Cream কীভাবে সকাল-রাতে ব্যবহার করবেন লিখুন।",
+        keys: ["probio-cica", "rice ceramide", "ব্যারিয়ার"]
+      },
+      {
+        category: "How-to",
+        title: "ভিটামিন সি ও ব্রাইটেনিং সিরাম ব্যবহারের নিয়ম",
+        topic: "ভিটামিন সি ও ব্রাইটেনিং সিরাম ব্যবহারের নিয়ম (ARENCIA Vitamin C Booster Shot ও SKIN1004 Tone Brightening)",
+        notes: "সকাল-রাতে কখন লাগাবেন, সানস্ক্রিন কেন জরুরি, সেনসিটিভ স্কিনে কীভাবে প্যাচ টেস্ট করবেন এবং কত সপ্তাহে ফলাফল আশা করা যায়—বাস্তবসম্মত বাংলায় লিখুন।",
+        keys: ["vitamin c", "arencia", "tone brightening"]
+      },
+      {
+        category: "Eye Care",
+        title: "KSecret Seoul 1988 Eye Cream গাইড",
+        topic: "চোখের নিচের কালো দাগ ও ফাইন লাইনের জন্য KSecret Seoul 1988 Eye Cream ব্যবহারের গাইড",
+        notes: "রাতে কতটুকু পরিমাণে ও কীভাবে লাগাবেন, রেটিনাল/ফার্মেন্টেড উপাদানের সতর্কতা, সপ্তাহে কতদিন দিয়ে শুরু করবেন এবং সানস্ক্রিন ব্যবহারের গুরুত্ব লিখুন।",
+        keys: ["eye cream", "seoul 1988", "ksecret"]
+      },
+      {
+        category: "Body Care",
+        title: "APLB Glutathione Niacinamide বডি কেয়ার রুটিন",
+        topic: "হাত-পা ও শরীরের গ্লো ফেরাতে APLB Glutathione Niacinamide রুটিন (Body Wash, Lotion ও Tablet)",
+        notes: "বডি ওয়াশ, লোশন ও কোলাজেন পেপটাইড বিউটি ট্যাবলেট কীভাবে রুটিনে রাখবেন, সান-ড্যামেজ এড়াতে দিনের বেলায় কী করবেন এবং ধৈর্য ধরে ব্যবহারের বাস্তবসম্মত গাইড লিখুন।",
+        keys: ["aplb", "body lotion", "body wash", "glutathione"]
+      },
+      {
+        category: "Body Care",
+        title: "Nella Underarm Cream ব্যবহারের নিয়ম ও সতর্কতা",
+        topic: "আন্ডারআর্মের কালো দাগ কমাতে Nella White Snow Fermented Underarm Cream ব্যবহারের নিয়ম ও সতর্কতা",
+        notes: "আন্ডারআর্ম কালো হওয়ার সাধারণ কারণ, শেভিং/ওয়াক্সিংয়ের পর কখন লাগাবেন, ডিওডোরেন্টের সাথে ব্যবহারের নিয়ম এবং সেনসিটিভ স্কিনে প্যাচ টেস্টের গুরুত্ব লিখুন।",
+        keys: ["nella", "underarm"]
+      },
+      {
+        category: "Budget",
+        title: "কম বাজেটে Mini Size কোরিয়ান স্কিনকেয়ার গাইড",
+        topic: "কম বাজেটে কোরিয়ান স্কিনকেয়ার ট্রাই করুন: Mini Size প্রোডাক্ট গাইড (15ml, 30ml, 50g)",
+        notes: "নতুনরা ফুল সাইজ কেনার আগে কীভাবে মিনি সাইজ (COSRX Snail 92 Mini, SKIN1004 Sun Serum Mini, Cleansing Oil Mini, Dr. Althea 15ml) নিয়ে নিজের স্কিনে স্যুট করে কিনা টেস্ট করবেন—তা লিখুন।",
+        keys: ["mini size", "মিনি সাইজ"]
+      }
+    ];
+    function isGuideIdeaPublished(idea) {
+      if (!Array.isArray(adminGuidesData) || !adminGuidesData.length) return false;
+      return adminGuidesData.some(g => {
+        const hay = ((g.title || "") + " " + (g.slug || "")).toLowerCase();
+        return (idea.keys || []).some(k => hay.includes(k.toLowerCase()));
+      });
+    }
+    window.renderGuideIdeas = () => {
+      const grid = document.getElementById("gAiIdeasGrid");
+      if (!grid) return;
+      grid.innerHTML = AUREVA_GUIDE_IDEAS.map((idea, idx) => {
+        const pub = isGuideIdeaPublished(idea);
+        return `<div class="p-2.5 rounded-xl bg-white border ${pub ? "border-emerald-300" : "border-indigo-100"} flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">${esc(idea.category)}</span>
+              ${pub ? '<span class="text-[10px] font-bold text-emerald-700">✅ পাবলিশড</span>' : '<span class="text-[10px] text-[#8B8378]">#' + (idx + 1) + '</span>'}
+            </div>
+            <div class="font-semibold text-[11px] text-[#1F1D1A] mt-1 leading-snug">${esc(idea.title)}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="window.__pickGuideIdea(${idx}, false)" class="flex-1 px-2 py-1 rounded-lg bg-[#FAF7F2] hover:bg-[#EFE8DB] border border-[#DFD5C3] text-[10px] font-semibold text-[#1F1D1A]">বসান</button>
+            <button type="button" onclick="window.__pickGuideIdea(${idx}, true)" class="flex-1 px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-semibold">✨ জেনারেট</button>
+          </div>
+        </div>`;
+      }).join("");
+    };
+    window.__pickGuideIdea = (idx, autoGen) => {
+      const idea = AUREVA_GUIDE_IDEAS[idx];
+      if (!idea) return;
+      const t = document.getElementById("gAiTopic");
+      const n = document.getElementById("gAiNotes");
+      if (t) t.value = idea.topic;
+      if (n) n.value = idea.notes;
+      t?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (autoGen) {
+        document.getElementById("gAiGenerateBtn")?.click();
+      } else {
+        showToast("টপিক ও নোট বসানো হয়েছে — এখন 'AI দিয়ে লিখুন' চাপুন।");
+      }
+    };
+    renderGuideIdeas();
+    document.getElementById("gAiGenerateBtn")?.addEventListener("click", async () => {
+      if (!adminKey) return showToast("আগে Admin Key দিয়ে লগইন করুন!");
+      const topic = (document.getElementById("gAiTopic")?.value || "").trim();
+      const notes = (document.getElementById("gAiNotes")?.value || "").trim();
+      if (!topic) return showToast("আগে গাইডের বিষয় লিখুন!");
+      const btn = document.getElementById("gAiGenerateBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "AI লিখছে (১৫-২৫ সেকেন্ড)..."; }
+      try {
+        const r = await fetch(`/api/guides/generate-ai?key=${encodeURIComponent(adminKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, notes })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok || !d.guide) return showToast(d.error || "AI গাইড তৈরি ব্যর্থ!");
+        const g = d.guide;
+        document.getElementById("gTitle").value = g.title || "";
+        document.getElementById("gSlug").value = g.slug || "";
+        document.getElementById("gCategory").value = g.category || "Skincare Guide";
+        document.getElementById("gProductIds").value = (g.productIds || []).join(", ");
+        document.getElementById("gSummary").value = g.summary || "";
+        document.getElementById("gContentHtml").value = g.contentHtml || "";
+        const _ed = document.getElementById("gRichEditor");
+        if (_ed) _ed.innerHTML = g.contentHtml || "";
+        window.__currentGuideFaqs = Array.isArray(g.faqs) ? g.faqs : [];
+        renderGuideSkuPicker();
+        showToast("✨ বিস্তারিত AI গাইড ও অটো SKU তৈরি হয়েছে! ছবি দিয়ে Save করুন।");
+      } catch (err) {
+        showToast("সার্ভার এরর: " + (err?.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "✨ AI দিয়ে লিখুন"; }
+      }
+    });
+    document.getElementById("refreshGuidesBtn")?.addEventListener("click", () => { loadAdminGuides(); renderGuideSkuPicker(); });
+    document.querySelector('[data-tab="guidesTab"]')?.addEventListener("click", () => setTimeout(() => { loadAdminGuides(); renderGuideSkuPicker(); }, 100));
   })();
   </script>
 </body>
