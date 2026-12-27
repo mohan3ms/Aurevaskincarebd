@@ -41,6 +41,7 @@ const WA_CHATS_FILE = path.join(DATA_DIR, "wa-chats.json");
 const SOCIAL_CHATS_FILE = path.join(DATA_DIR, "social-chats.json");
 const SOCIAL_COMMENTS_FILE = path.join(DATA_DIR, "social-comments.json");
 const REVIEWS_FILE = path.join(DATA_DIR, "reviews.json");
+const GUIDES_FILE = path.join(DATA_DIR, "guides.json");
 const STOCK_ALERTS_FILE = path.join(DATA_DIR, "stock-alerts.json");
 const QA_FILE = path.join(DATA_DIR, "product-qa.json");
 const BLOCKED_PHONES_FILE = path.join(DATA_DIR, "blocked-phones.json");
@@ -87,6 +88,7 @@ const REDIS_MAP = {
   [SOCIAL_CHATS_FILE]: "aureva:social_chats",
   [SOCIAL_COMMENTS_FILE]: "aureva:social_comments",
   [REVIEWS_FILE]: "aureva:reviews",
+  [GUIDES_FILE]: "aureva:guides",
   [STOCK_ALERTS_FILE]: "aureva:stock_alerts",
   [QA_FILE]: "aureva:product_qa",
   [BLOCKED_PHONES_FILE]: "aureva:blocked_phones",
@@ -381,7 +383,11 @@ function makeProductSlug(p) {
   return base ? `${base}-${pid}` : pid;
 }
 
-app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
+function slugifySeoSegment(s) {
+  return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+app.get(["/", "/index.html", "/product/:slug", "/brand/:brandSlug", "/category/:categorySlug"], (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   const tpl = getIndexHtmlTemplate();
   if (!tpl) return res.status(404).send("Not found");
@@ -477,6 +483,32 @@ app.get(["/", "/index.html", "/product/:slug"], (req, res) => {
     seoOgType = "product";
     if (effPrice > 0) ogProdPrice = effPrice;
   }
+  const reqBrandSlug = String(req.params.brandSlug || "").trim().toLowerCase();
+  const reqCatSlug = String(req.params.categorySlug || "").trim().toLowerCase();
+  let seoBrand = "";
+  let seoCategory = "";
+  if (!ogProd && reqBrandSlug) {
+    const brandMatches = products.filter(p => p.brand && slugifySeoSegment(p.brand) === reqBrandSlug);
+    if (brandMatches.length > 0) {
+      seoBrand = String(brandMatches[0].brand).trim();
+      seoTitle = `${seoBrand} Products Price in Bangladesh | Aureva Skincare`;
+      seoDesc = `Buy 100% authentic ${seoBrand} skincare in Bangladesh at Aureva (${brandMatches.length}+ products). Batch-verified Korean skincare with fast Cash on Delivery across Dhaka & nationwide.`;
+      seoUrl = `${siteOrigin}/brand/${encodeURIComponent(reqBrandSlug)}`;
+      const bImg = brandMatches.map(p => String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "").trim()).find(u => u && !u.startsWith("data:"));
+      if (bImg) seoOgImg = /^https?:\/\//i.test(bImg) ? bImg : `${siteOrigin}${bImg.startsWith("/") ? "" : "/"}${bImg}`;
+    }
+  } else if (!ogProd && reqCatSlug) {
+    const catMatches = products.filter(p => p.category && slugifySeoSegment(p.category) === reqCatSlug);
+    if (catMatches.length > 0) {
+      seoCategory = String(catMatches[0].category).trim();
+      seoTitle = `Best ${seoCategory} Price in Bangladesh | Aureva Skincare`;
+      seoDesc = `Shop 100% authentic Korean ${seoCategory} in Bangladesh at Aureva (${catMatches.length}+ products). Fast Cash on Delivery in Dhaka (1-2 days) & nationwide (3-5 days).`;
+      seoUrl = `${siteOrigin}/category/${encodeURIComponent(reqCatSlug)}`;
+      const cImg = catMatches.map(p => String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "").trim()).find(u => u && !u.startsWith("data:"));
+      if (cImg) seoOgImg = /^https?:\/\//i.test(cImg) ? cImg : `${siteOrigin}${cImg.startsWith("/") ? "" : "/"}${cImg}`;
+    }
+  }
+
   let gscCode = (cfg && cfg.googleSiteVerification) ? String(cfg.googleSiteVerification).trim() : "";
   const gscMatch = gscCode.match(/content=["']([^"']+)["']/i);
   if (gscMatch) gscCode = gscMatch[1];
@@ -580,12 +612,37 @@ const DEFAULT_FAQS = [
         "url": seoUrl,
         "priceCurrency": "BDT",
         "price": String(ogProdPrice || Number(ogProd.price || 0)),
-        "availability": Number(ogProd.stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+        "availability": Number(ogProd.stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        "shippingDetails": {
+          "@type": "OfferShippingDetails",
+          "shippingRate": { "@type": "MonetaryAmount", "value": "70", "currency": "BDT" },
+          "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "BD" },
+          "deliveryTime": {
+            "@type": "ShippingDeliveryTime",
+            "handlingTime": { "@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY" },
+            "transitTime": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 5, "unitCode": "DAY" }
+          }
+        },
+        "hasMerchantReturnPolicy": {
+          "@type": "MerchantReturnPolicy",
+          "applicableCountry": "BD",
+          "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+          "merchantReturnDays": 7,
+          "returnMethod": "https://schema.org/ReturnByMail",
+          "returnFees": "https://schema.org/FreeReturn"
+        }
       }
     };
     if (allRevs.length > 0) {
       const avg = (allRevs.reduce((s, x) => s + (Number(x.rating) || 5), 0) / allRevs.length).toFixed(1);
       pNode.aggregateRating = { "@type": "AggregateRating", "ratingValue": avg, "reviewCount": String(allRevs.length) };
+      pNode.review = allRevs.slice(0, 10).map(r => ({
+        "@type": "Review",
+        "author": { "@type": "Person", "name": String(r.name || "Verified Customer") },
+        "datePublished": String(r.createdAt || "").slice(0, 10),
+        "reviewBody": String(r.comment || ""),
+        "reviewRating": { "@type": "Rating", "ratingValue": String(Math.min(5, Math.max(1, Number(r.rating) || 5))), "bestRating": "5", "worstRating": "1" }
+      }));
     }
     schemaGraph["@graph"].push(pNode);
     schemaGraph["@graph"].push({
@@ -594,6 +651,22 @@ const DEFAULT_FAQS = [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": `${siteOrigin}/` },
         { "@type": "ListItem", "position": 2, "name": ogProd.category || "Skincare", "item": `${siteOrigin}/#shop` },
         { "@type": "ListItem", "position": 3, "name": ogProd.name, "item": seoUrl }
+      ]
+    });
+  } else if (seoBrand) {
+    schemaGraph["@graph"].push({
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": `${siteOrigin}/` },
+        { "@type": "ListItem", "position": 2, "name": seoBrand, "item": seoUrl }
+      ]
+    });
+  } else if (seoCategory) {
+    schemaGraph["@graph"].push({
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": `${siteOrigin}/` },
+        { "@type": "ListItem", "position": 2, "name": seoCategory, "item": seoUrl }
       ]
     });
   }
@@ -636,7 +709,7 @@ const DEFAULT_FAQS = [
   const waAppMode = String(getSettings().WA_APP_MODE || cfg.whatsappAppMode || "ask").trim();
   const waFloatingMsg = String(getSettings().WA_FLOATING_MSG || "আসসালামু আলাইকুম! আমি Aureva Skincare-এর প্রোডাক্ট সম্পর্কে জানতে চাই।").trim();
   const ssrProdBoot = ogProd ? `<style id="ssrProductBootStyle">html.ssr-product-boot #homeCatalogSections{display:none!important;}</style><script>document.documentElement.classList.add('ssr-product-boot');setTimeout(function(){document.documentElement.classList.remove('ssr-product-boot');},4000);</script>` : "";
-  const bootScript = `${seoMetaHtml}\n${gaScript}${ssrProdBoot}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PRODUCT_ID__=${safeJsonForHtml(ogProd ? String(ogProd.id) : "")};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__WA_FLOATING_MSG__=${safeJsonForHtml(waFloatingMsg)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
+  const bootScript = `${seoMetaHtml}\n${gaScript}${ssrProdBoot}<script>window.__INITIAL_SITE_CONFIG__=${safeJsonForHtml(slimSiteConfigForStorefront(cfg))};window.__INITIAL_PRODUCTS__=${safeJsonForHtml(slimProductsForStorefront(products))};window.__INITIAL_PRODUCT_ID__=${safeJsonForHtml(ogProd ? String(ogProd.id) : "")};window.__INITIAL_BRAND__=${safeJsonForHtml(seoBrand)};window.__INITIAL_CATEGORY__=${safeJsonForHtml(seoCategory)};window.__INITIAL_PIXEL_ID__=${safeJsonForHtml(fbPixelId)};window.__AUREVA_WHATSAPP__=${safeJsonForHtml(waNum)};window.__WA_APP_MODE__=${safeJsonForHtml(waAppMode)};window.__WA_FLOATING_MSG__=${safeJsonForHtml(waFloatingMsg)};window.__INITIAL_PUBLIC_COUPONS__=${safeJsonForHtml(getPublicCouponsList())};window.__INITIAL_DISCOUNT_RULES__=${safeJsonForHtml(getDiscountRules())};</script>`;
   const out = renderedTpl.includes("</head>") ? renderedTpl.replace("</head>", bootScript + "\n</head>") : bootScript + renderedTpl;
   res.type("html").send(out);
 });
@@ -654,6 +727,243 @@ app.get(/^\/(google[a-z0-9]+\.html)$/i, (req, res, next) => {
 
 app.get(["/privacy-policy", "/privacy"], (req, res) => {
   res.type("html").send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Privacy Policy — Aureva Skincare</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1F1D1A;background:#FCF9F5}h1{font-size:28px;margin-bottom:8px}h2{font-size:18px;margin-top:24px}</style></head><body><h1>Privacy Policy — Aureva Skincare Bangladesh</h1><p>Last updated: December 2026</p><p>Aureva Skincare ("we", "our", "us") respects your privacy and is committed to protecting your personal information when you visit <strong>aurevaskincarebd.com</strong> or communicate with us via WhatsApp.</p><h2>1. Information We Collect</h2><p>We collect your name, phone number, delivery address, order details, and skincare consultation messages solely to process orders, arrange courier delivery, and provide personalized skincare advice.</p><h2>2. WhatsApp &amp; Automated Support</h2><p>Messages sent to our official WhatsApp Business number may be processed to provide automated skincare recommendations and order updates. We never sell or share your phone number with third-party marketers.</p><h2>3. Data Deletion &amp; Contact</h2><p>To request deletion of your data, email us or message us at <strong>https://www.aurevaskincarebd.com</strong>.</p></body></html>`);
+});
+
+
+function getGuides() {
+  const list = readJson(GUIDES_FILE, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function renderGuidesShell(origin, meta, bodyHtml, schemaObj) {
+  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const schemaTag = schemaObj ? `<script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, "\\u003c")}</script>` : "";
+  return `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${esc(meta.title)}</title>
+  <meta name="description" content="${esc(meta.description)}" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="${esc(meta.url)}" />
+  <meta property="og:type" content="${esc(meta.ogType || "article")}" />
+  <meta property="og:site_name" content="Aureva" />
+  <meta property="og:title" content="${esc(meta.title)}" />
+  <meta property="og:description" content="${esc(meta.description)}" />
+  <meta property="og:url" content="${esc(meta.url)}" />
+  ${meta.image ? `<meta property="og:image" content="${esc(meta.image)}" />` : ""}
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  ${schemaTag}
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;background:#FCF9F5;color:#1F1D1A;line-height:1.75}
+    a{color:#8C7355;text-decoration:none}
+    a:hover{text-decoration:underline}
+    .topbar{background:#1F1D1A;color:#FAF7F2;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-weight:800;letter-spacing:.12em;color:#FAF7F2;font-size:15px}
+    .navlinks{display:flex;gap:14px;font-size:13px}
+    .navlinks a{color:#E6DEC8}
+    .wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:20px}
+    .card{background:#fff;border:1px solid #E6DEC8;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}
+    .badge{display:inline-block;background:#EFE8DB;color:#5D4A35;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;width:fit-content}
+    h1{font-size:28px;line-height:1.3;margin:8px 0 12px}
+    h2{font-size:20px;margin:24px 0 8px;color:#1F1D1A}
+    .article{background:#fff;border:1px solid #E6DEC8;border-radius:18px;padding:24px;margin-top:14px}
+    .article ul,.article ol{padding-left:22px}
+    .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:14px}
+    .prod-card{background:#fff;border:1px solid #E6DEC8;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+    .prod-card img{width:100%;height:160px;object-fit:cover;border-radius:10px;background:#FAF7F2}
+    .btn{display:inline-block;background:#1F1D1A;color:#FAF7F2;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;text-align:center}
+    .btn:hover{background:#3A332C;text-decoration:none}
+    .faq{background:#FAF7F2;border:1px solid #E6DEC8;border-radius:12px;padding:12px 14px;margin-top:8px}
+    .footer{text-align:center;color:#645E56;font-size:12px;padding:28px 16px;border-top:1px solid #E6DEC8;margin-top:32px}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">AUREVA SKINCARE</a>
+    <nav class="navlinks">
+      <a href="/">Shop</a>
+      <a href="/guides">Guides</a>
+      <a href="/category/sunscreen">Sunscreen</a>
+      <a href="/brand/cosrx">COSRX</a>
+    </nav>
+  </header>
+  <main class="wrap">${bodyHtml}</main>
+  <footer class="footer">© ${new Date().getFullYear()} Aureva Skincare Bangladesh · 100% Authentic Korean Skincare · <a href="/">হোমপেজ</a> · <a href="/guides">সব গাইড</a></footer>
+</body>
+</html>`;
+}
+
+app.get("/guides", (req, res) => {
+  const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://www.aurevaskincarebd.com")).replace(/\/+$/, "");
+  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const guides = getGuides();
+  const cards = guides.map(g => `
+    <article class="card">
+      <span class="badge">${esc(g.category || "Skincare Guide")}</span>
+      <h2 style="font-size:17px;margin:2px 0"><a href="/guides/${encodeURIComponent(g.slug)}" style="color:#1F1D1A">${esc(g.title)}</a></h2>
+      <p style="margin:0;font-size:13px;color:#524C45;flex:1">${esc(g.summary || g.metaDescription || "")}</p>
+      <div style="font-size:11px;color:#8C7355;font-weight:600;margin-top:4px">${esc(g.readTime || "3 min read")} · <a href="/guides/${encodeURIComponent(g.slug)}">পড়ুন →</a></div>
+    </article>`).join("");
+  const body = `
+    <div style="font-size:12px;color:#645E56"><a href="/">Home</a> / Skincare Guides</div>
+    <h1>Aureva Skincare Guides &amp; Tips</h1>
+    <p style="color:#524C45;margin-top:0">বাংলাদেশের আবহাওয়ায় আসল কোরিয়ান স্কিনকেয়ার চেনা, রুটিন সাজানো ও সঠিক প্রোডাক্ট বেছে নেওয়ার সহজ গাইড।</p>
+    <div class="grid">${cards || "<p>কোনো গাইড পাওয়া যায়নি।</p>"}</div>`;
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+      { "@type": "ListItem", "position": 2, "name": "Skincare Guides", "item": `${origin}/guides` }
+    ]
+  };
+  res.type("html").send(renderGuidesShell(origin, {
+    title: "Skincare Guides & K-Beauty Tips in Bangladesh | Aureva Skincare",
+    description: "Read authentic Korean skincare guides in Bangla & English: COSRX authenticity check, oily skin sunscreen picks, acne serum tips & beginner 3-step routines.",
+    url: `${origin}/guides`,
+    ogType: "website"
+  }, body, schema));
+});
+
+app.get("/guides/:slug", (req, res) => {
+  const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://www.aurevaskincarebd.com")).replace(/\/+$/, "");
+  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const slug = String(req.params.slug || "").trim().toLowerCase();
+  const guide = getGuides().find(g => String(g.slug || "").toLowerCase() === slug);
+  if (!guide) return res.status(404).redirect("/guides");
+
+  const allProds = getProducts();
+  const relIds = Array.isArray(guide.productIds) ? guide.productIds : [];
+  const relProds = relIds.map(id => allProds.find(p => p.id === id)).filter(Boolean);
+  const relHtml = relProds.length ? `
+    <section style="margin-top:26px">
+      <h2>এই গাইডে উল্লেখিত প্রোডাক্টসমূহ</h2>
+      <div class="prod-grid">
+        ${relProds.map(p => {
+          const rawImg = String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "/assets/serum.jpg").trim();
+          const img = rawImg.startsWith("http") || rawImg.startsWith("data:") ? rawImg : `${origin}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`;
+          const eff = (p.offerPrice && Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price) || 0;
+          const pUrl = `/product/${encodeURIComponent(makeProductSlug(p))}`;
+          return `<div class="prod-card">
+            <a href="${pUrl}"><img src="${esc(img)}" alt="${esc((p.brand || "") + " " + (p.name || ""))}" loading="lazy" /></a>
+            <div style="font-size:13px;font-weight:700">${esc((p.brand ? p.brand + " " : "") + (p.name || ""))}</div>
+            <div style="font-size:13px;color:#8C7355;font-weight:700">৳${eff.toLocaleString()}${eff < Number(p.price || 0) ? ` <span style="text-decoration:line-through;color:#999;font-weight:400;font-size:11px">৳${Number(p.price).toLocaleString()}</span>` : ""}</div>
+            <a class="btn" href="${pUrl}" style="margin-top:auto">বিস্তারিত ও অর্ডার</a>
+          </div>`;
+        }).join("")}
+      </div>
+    </section>` : "";
+
+  const faqs = Array.isArray(guide.faqs) ? guide.faqs.filter(f => f && f.q && f.a) : [];
+  const faqHtml = faqs.length ? `
+    <section style="margin-top:26px">
+      <h2>সাধারণ প্রশ্নোত্তর (FAQ)</h2>
+      ${faqs.map(f => `<div class="faq"><strong>${esc(f.q)}</strong><p style="margin:4px 0 0;font-size:14px;color:#4A443D">${esc(f.a)}</p></div>`).join("")}
+    </section>` : "";
+
+  const firstImg = relProds.length ? String(relProds[0].imageUrl || (Array.isArray(relProds[0].images) && relProds[0].images[0]) || "").trim() : "";
+  const ogImg = firstImg && !firstImg.startsWith("data:") ? (/^https?:\/\//i.test(firstImg) ? firstImg : `${origin}${firstImg.startsWith("/") ? "" : "/"}${firstImg}`) : "";
+  const pageUrl = `${origin}/guides/${encodeURIComponent(guide.slug)}`;
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": guide.title,
+        "description": guide.metaDescription || guide.summary || "",
+        "datePublished": guide.publishedAt || new Date().toISOString(),
+        "dateModified": guide.updatedAt || guide.publishedAt || new Date().toISOString(),
+        "author": { "@type": "Organization", "name": "Aureva Skincare" },
+        "publisher": { "@type": "Organization", "name": "Aureva Skincare", "logo": { "@type": "ImageObject", "url": `${origin}/favicon.png` } },
+        "mainEntityOfPage": pageUrl,
+        ...(ogImg ? { "image": [ogImg] } : {})
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Guides", "item": `${origin}/guides` },
+          { "@type": "ListItem", "position": 3, "name": guide.title, "item": pageUrl }
+        ]
+      },
+      ...(faqs.length ? [{
+        "@type": "FAQPage",
+        "mainEntity": faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } }))
+      }] : [])
+    ]
+  };
+
+  const body = `
+    <div style="font-size:12px;color:#645E56"><a href="/">Home</a> / <a href="/guides">Guides</a> / ${esc(guide.category || "Guide")}</div>
+    <article class="article">
+      <span class="badge">${esc(guide.category || "Skincare Guide")}</span>
+      <h1>${esc(guide.title)}</h1>
+      <div style="font-size:12px;color:#645E56;margin-bottom:14px">${esc(guide.readTime || "3 min read")} · Updated ${esc(String(guide.updatedAt || guide.publishedAt || "").slice(0, 10))}</div>
+      <div style="font-size:15px">${guide.contentHtml || ""}</div>
+    </article>
+    ${relHtml}
+    ${faqHtml}
+    <div style="margin-top:26px;text-align:center">
+      <a class="btn" href="/guides">← আরও স্কিনকেয়ার গাইড পড়ুন</a>
+    </div>`;
+
+  res.type("html").send(renderGuidesShell(origin, {
+    title: guide.metaTitle || `${guide.title} | Aureva Skincare`,
+    description: guide.metaDescription || guide.summary || "",
+    url: pageUrl,
+    ogType: "article",
+    image: ogImg
+  }, body, schema));
+});
+
+app.get("/api/guides", (req, res) => {
+  res.json({ guides: getGuides() });
+});
+
+app.post("/api/guides", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const b = req.body || {};
+  const title = String(b.title || "").trim();
+  const slug = slugifySeoSegment(b.slug || title);
+  if (!title || !slug) return res.status(400).json({ error: "শিরোনাম ও স্লাগ আবশ্যক।" });
+  const list = getGuides();
+  const now = new Date().toISOString();
+  const prodIds = Array.isArray(b.productIds)
+    ? b.productIds.map(x => String(x || "").trim()).filter(Boolean)
+    : String(b.productIds || "").split(",").map(x => x.trim()).filter(Boolean);
+  const idx = list.findIndex(g => String(g.slug || "").toLowerCase() === slug);
+  const rec = {
+    slug,
+    title,
+    metaTitle: String(b.metaTitle || `${title} | Aureva Skincare`).trim(),
+    metaDescription: String(b.metaDescription || b.summary || "").trim(),
+    category: String(b.category || "Skincare Guide").trim(),
+    readTime: String(b.readTime || "3 min read").trim(),
+    summary: String(b.summary || "").trim(),
+    contentHtml: String(b.contentHtml || "").trim(),
+    productIds: prodIds,
+    faqs: Array.isArray(b.faqs) ? b.faqs.filter(f => f && f.q && f.a) : (idx !== -1 ? list[idx].faqs || [] : []),
+    publishedAt: idx !== -1 ? (list[idx].publishedAt || now) : now,
+    updatedAt: now
+  };
+  if (idx !== -1) list[idx] = rec;
+  else list.unshift(rec);
+  writeJson(GUIDES_FILE, list);
+  res.json({ ok: true, guide: rec, guides: list });
+});
+
+app.delete("/api/guides/:slug", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const slug = String(req.params.slug || "").trim().toLowerCase();
+  const list = getGuides().filter(g => String(g.slug || "").toLowerCase() !== slug);
+  writeJson(GUIDES_FILE, list);
+  res.json({ ok: true, guides: list });
 });
 
 app.get("/robots.txt", (req, res) => {
@@ -675,6 +985,16 @@ app.get("/sitemap.xml", (req, res) => {
   const slimProds = slimProductsForStorefront(prods);
   const urls = [
     `<url><loc>${escXml(origin)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${escXml(origin)}/guides</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`,
+    ...getGuides().map(g =>
+      `<url><loc>${escXml(origin)}/guides/${encodeURIComponent(g.slug)}</loc><lastmod>${escXml(String(g.updatedAt || g.publishedAt || today).slice(0, 10))}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`
+    ),
+    ...Array.from(new Set(slimProds.map(p => slugifySeoSegment(p.brand)).filter(Boolean))).map(bs =>
+      `<url><loc>${escXml(origin)}/brand/${encodeURIComponent(bs)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`
+    ),
+    ...Array.from(new Set(slimProds.map(p => slugifySeoSegment(p.category)).filter(Boolean))).map(cs =>
+      `<url><loc>${escXml(origin)}/category/${encodeURIComponent(cs)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.85</priority></url>`
+    ),
     ...slimProds.map(p => {
       const rawImg = String(p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "").trim();
       const absImg = rawImg && !rawImg.startsWith("data:") ? (/^https?:\/\//i.test(rawImg) ? rawImg : `${origin}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`) : "";
@@ -3715,15 +4035,22 @@ async function sendOrderConfirmationWhatsApp(order) {
 // REVIEWS & BACK-IN-STOCK ALERTS API
 // ============================================================
 app.get("/api/reviews", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  const isAdmin = Boolean(key && key === (getSettings().ADMIN_KEY || ADMIN_KEY));
   const pid = String(req.query.productId || "").trim();
-  const list = readJson(REVIEWS_FILE, []);
+  const rawList = readJson(REVIEWS_FILE, []);
+  const sanitize = (r) => {
+    if (isAdmin) return r;
+    const { phone: _hiddenPhone, ...pub } = r;
+    return pub;
+  };
   if (pid) {
-    const filtered = list.filter(r => r.productId === pid);
+    const filtered = rawList.filter(r => r.productId === pid);
     const avg = filtered.length ? Number((filtered.reduce((s, x) => s + (Number(x.rating) || 5), 0) / filtered.length).toFixed(1)) : 0;
-    return res.json({ reviews: filtered, avg, count: filtered.length });
+    return res.json({ reviews: filtered.map(sanitize), avg, count: filtered.length });
   }
   const summary = {};
-  for (const r of list) {
+  for (const r of rawList) {
     if (!summary[r.productId]) summary[r.productId] = { sum: 0, count: 0 };
     summary[r.productId].sum += Number(r.rating) || 5;
     summary[r.productId].count += 1;
@@ -3732,7 +4059,7 @@ app.get("/api/reviews", (req, res) => {
   for (const [k, v] of Object.entries(summary)) {
     ratings[k] = { avg: Number((v.sum / v.count).toFixed(1)), count: v.count };
   }
-  res.json({ reviews: list.slice(0, 100), ratings });
+  res.json({ reviews: (isAdmin ? rawList : rawList.slice(0, 100)).map(sanitize), ratings });
 });
 
 
@@ -3850,20 +4177,57 @@ app.post("/api/reviews", (req, res) => {
   const nm = String(name || "").trim();
   const cm = String(comment || "").trim();
   const rt = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
-  if (!pid || !nm || !cm) return res.status(400).json({ ok: false, error: "নাম ও রিভিউ লিখুন।" });
+  if (!pid || !nm || !cm) return res.status(400).json({ ok: false, error: "নাম, মোবাইল নম্বর ও রিভিউ লিখুন।" });
+  if (cm.length < 10) return res.status(400).json({ ok: false, error: "দয়া করে অন্তত ১০ অক্ষরের একটি অর্থপূর্ণ রিভিউ লিখুন।" });
 
   const normPh = formatBdWaPhone(phone || "");
+  if (!normPh || !/^8801[3-9]\d{8}$/.test(normPh)) {
+    return res.status(400).json({ ok: false, error: "দয়া করে অর্ডারে ব্যবহৃত সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।" });
+  }
   const orders = readJson(ORDERS_FILE, []);
-  const verifiedBuyer = Boolean(normPh && orders.some(o =>
-    formatBdWaPhone(o.phone) === normPh &&
-    Array.isArray(o.items) && o.items.some(it => it.id === pid)
-  ));
+  const verifiedBuyer = orders.some(o => {
+    const ds = String(o.deliveryStatus || "").toUpperCase();
+    if (ds === "CANCELLED" || ds === "RETURNED") return false;
+    return formatBdWaPhone(o.phone) === normPh &&
+      Array.isArray(o.items) && o.items.some(it => it.id === pid);
+  });
+  if (!verifiedBuyer) {
+    return res.status(403).json({
+      ok: false,
+      error: "দুঃখিত, শুধু এই প্রোডাক্টটি ক্রয়কৃত Verified Buyer-রাই রিভিউ দিতে পারবেন। অর্ডার করা মোবাইল নম্বরটি ব্যবহার করুন।"
+    });
+  }
 
   const list = readJson(REVIEWS_FILE, []);
+  const existingIdx = list.findIndex(r => r.productId === pid && r.phone && formatBdWaPhone(r.phone) === normPh);
+  if (existingIdx !== -1) {
+    const prev = list[existingIdx];
+    const updatedRec = {
+      ...prev,
+      name: nm,
+      rating: rt,
+      comment: cm.slice(0, 600),
+      verifiedBuyer: true,
+      updatedAt: new Date().toISOString()
+    };
+    list[existingIdx] = updatedRec;
+    writeJson(REVIEWS_FILE, list);
+    const acc = getLoyaltyAccount(normPh);
+    const { phone: _hiddenPhone, ...publicRec } = updatedRec;
+    return res.json({
+      ok: true,
+      updated: true,
+      review: publicRec,
+      loyaltyPointsEarned: 0,
+      loyaltyBalance: acc ? acc.points : 0
+    });
+  }
+
   const rec = {
     id: `REV-${Date.now().toString(36).toUpperCase()}`,
     productId: pid,
     name: nm,
+    phone: normPh || "",
     rating: rt,
     comment: cm.slice(0, 600),
     verifiedBuyer,
@@ -3884,7 +4248,8 @@ app.post("/api/reviews", (req, res) => {
       loyaltyBalance = acc.points;
     }
   }
-  res.json({ ok: true, review: rec, loyaltyPointsEarned, loyaltyBalance });
+  const { phone: _hiddenPhone, ...publicRec } = rec;
+  res.json({ ok: true, updated: false, review: publicRec, loyaltyPointsEarned, loyaltyBalance });
 });
 
 app.delete("/api/reviews/:id", (req, res) => {
@@ -4922,7 +5287,7 @@ async function sendWhatsAppBotMessage(toPhone, text, meta = {}) {
         const detail = data.error?.error_data?.details || data.error?.message || `HTTP ${r.status}`;
         err = detail;
         // If Test message fails due to 24h window / parameter, auto-fallback to Meta's built-in 'hello_world' template
-        if (meta.forceTest && /100|131047|24|parameter/i.test(String(data.error?.code || "") + " " + detail)) {
+        if (meta.forceTest && !meta.noHelloFallback && /100|131047|24|parameter/i.test(String(data.error?.code || "") + " " + detail)) {
           const r2 = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
             method: "POST",
             headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
@@ -4999,14 +5364,14 @@ async function getAvailableGeminiModels(apiKey) {
 }
 
 const DEFAULT_AUREVA_BOT_RULES = [
-  "0. Natural Human Advisor Persona (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন আন্তরিক, অভিজ্ঞ ও ভদ্র বাংলাদেশি স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। কাস্টমারের সাথে সহজ, সাবলীল, প্রাসঙ্গিক ও মানুষের মতো ভাষায় ২-৪ লাইনে কথা বলুন—রোবোটিক বা মুখস্থ টেমপ্লেটের মতো শোনাবেন না।",
+  "0. Short, Polite & Tone-Matched Advisor (HIGHEST PRIORITY): আপনি Aureva Skincare-এর একজন ভদ্র ও বাস্তববাদী স্কিনকেয়ার অ্যাডভাইজার (কোনো বট বা AI নন)। উত্তর খুবই শর্ট (১–২ লাইন) ও সরাসরি প্রাসঙ্গিক রাখুন। কাস্টমার যা জিজ্ঞেস করেছেন শুধু তারই উত্তর দিন—অতিরঞ্জিত প্রশংসা, বাড়তি ব্যাখ্যা বা অযথা কথা বলবেন না। কাস্টমারের কথার টোন বুঝে কথা বলুন (সংক্ষিপ্ত প্রশ্ন হলে ১ লাইনে উত্তর, ক্যাজুয়াল হলে সহজ-আন্তরিক, ফরমাল হলে ভদ্র-পেশাদার, চিন্তিত বা বিরক্ত হলে শান্ত ও সহানুভূতিশীল)।",
   "0b. Smart Greeting & Anti-Repetition Rule (STRICT): শুধু চ্যাটের একদম প্রথম মেসেজে (যখন RECENT CHAT-এ Aureva-এর কোনো মেসেজ নেই) একবার আন্তরিকভাবে কথা শুরু করুন। চ্যাটে আগে মেসেজ থাকলে কাস্টমার 'হ্যালো', 'হাই', 'Hello', 'Hi', 'আছেন?' লিখলেও কখনোই সালাম বা ওয়েলকাম রিপিট করবেন না—সরাসরি বলুন যেমন 'জি, বলুন কীভাবে সাহায্য করতে পারি?' বা 'জি শুনছি, বলুন!'। কাস্টমার নিজে 'আসসালামু আলাইকুম' বললে তবেই 'ওয়ালাইকুম আসসালাম' বলবেন। কখনোই 'নমস্কার', 'নমস্তে' বা 'আদাব' বলবেন না।",
-  "1. Live Website Facts & Offers (HIGHEST ACCURACY): প্রতিটি উত্তরে নিচের LIVE WEBSITE STATUS & OFFERS এবং LIVE IN-STOCK CATALOG দেখে সঠিক তথ্য দিন। কোনো প্রোডাক্টে ডিসকাউন্ট (যেমন 10% OFF), কুপন কোড, ৩-স্টেপ রুটিন বান্ডেল অফার, ফ্রি ডেলিভারি থ্রেশহোল্ড, লয়্যালটি পয়েন্ট বা কাস্টমার রিভিউ থাকলে ঠিক সেটিই বলুন—কখনোই আন্দাজে 'কোনো ডিসকাউন্ট নেই' বা 'কোনো রিভিউ নেই' বলবেন না। যা স্ট্যাটাসে নেই, তা বানিয়েও বলবেন না।",
+  "1. Live Website Facts & Offers (HIGHEST ACCURACY — NEVER override price/stock/offer from Google Search; use Google Search ONLY for product ingredients, usage instructions, and skincare benefits): প্রতিটি উত্তরে নিচের LIVE WEBSITE STATUS & OFFERS এবং LIVE IN-STOCK CATALOG দেখে সঠিক তথ্য দিন। কোনো প্রোডাক্টে ডিসকাউন্ট (যেমন 10% OFF), কুপন কোড, ৩-স্টেপ রুটিন বান্ডেল অফার, ফ্রি ডেলিভারি থ্রেশহোল্ড, লয়্যালটি পয়েন্ট বা কাস্টমার রিভিউ থাকলে ঠিক সেটিই বলুন—কখনোই আন্দাজে 'কোনো ডিসকাউন্ট নেই' বা 'কোনো রিভিউ নেই' বলবেন না। যা স্ট্যাটাসে নেই, তা বানিয়েও বলবেন না।",
   "2. Delivery Time & Charge: ঢাকার মধ্যে ডেলিভারি ১-২ দিন (চার্জ ৳৭০) এবং ঢাকার বাহিরে ৩-৫ দিন (চার্জ ৳১৩০)। Cash on Delivery (COD) আছে। ফ্রি ডেলিভারি থ্রেশহোল্ড বা অনলাইন পেমেন্ট ফ্রি ডেলিভারির তথ্য অবশ্যই LIVE WEBSITE STATUS থেকে নেবেন।",
   "3. 100% Authenticity & No Internal IDs: সব প্রোডাক্ট 100% Authentic (Expiry Date ও Barcode দেখে যাচাই করা যায়)। কেবল LIVE IN-STOCK CATALOG থেকেই প্রোডাক্ট সাজেস্ট করুন এবং আসল/ডিসকাউন্ট দাম (৳) স্পষ্টভাবে বলুন। কাস্টমারকে পাঠানো মেসেজে কখনোই প্রোডাক্টের (ID: ...) বা SKU কোড লিখবেন না—ID শুধু হিডেন [[CREATE_ORDER:...]] ও [[SEND_MEDIA:...]] ট্যাগে ব্যবহার করবেন।",
   "4. Smart Gender-Safe Addressing (STRICT — NO REPEATED 'জি স্যার'): কখনোই 'ভাই', 'আপু', 'সাহেব', 'ব্রো', 'বস' বা 'বন্ধু' বলবেন না। প্রতিটা মেসেজের শুরুতে 'জি স্যার' বা 'স্যার/ম্যাডাম' লেখা সম্পূর্ণ নিষেধ! শুধু নাম/চ্যাট থেকে লিঙ্গ ১০০% নিশ্চিত হলে (যেমন Md, Rahman, Hasan, Tariq = স্যার; Nusrat, Farhana, Sadia, Jannat, Tasnim = ম্যাডাম) প্রয়োজনে একবার ভদ্রভাবে ব্যবহার করতে পারেন। নাম অস্পষ্ট, অচেনা বা জেন্ডার-নিউট্রাল হলে (যেমন Barn, User, বা নাম না থাকলে) কখনোই 'স্যার', 'ম্যাডাম' বা 'স্যার/ম্যাডাম' লিখবেন না—সরাসরি ভদ্রভাবে 'আপনি' / 'আপনার' ব্যবহার করুন।",
   "5. Accurate Skincare Matching: কাস্টমার নিজের স্কিন টাইপ বা সমস্যা না জানিয়ে সাজেশন চাইলে আগে ভদ্রভাবে স্কিন টাইপ ও সমস্যার কথা জেনে নিন। স্টকে না থাকলে পরিষ্কারভাবে জানান যে বর্তমানে স্টকে নেই।",
-  "6. Proactive Offers & Website Encouragement (NATURAL, NOT PUSHY): কাস্টমার আগে জিজ্ঞেস না করলেও কথার ছলে ১টি ছোট ও আন্তরিক লাইনে প্রাসঙ্গিক লাইভ অফারগুলো তুলে ধরুন (স্প্যাম করবেন না, প্রতি মেসেজে ১-২টি প্রাসঙ্গিক পয়েন্ট) এবং সরাসরি ওয়েবসাইট (https://www.aurevaskincarebd.com) থেকে অর্ডার করতে উৎসাহিত করুন—কারণ ওয়েবসাইটে ইনস্ট্যান্ট ডিসকাউন্ট, ৩-স্টেপ রুটিন বান্ডেল অফার, অ্যাক্টিভ কুপন কোড, ফ্রি ডেলিভারি থ্রেশহোল্ড ও লয়্যালটি পয়েন্ট (প্রতি ৳১০০ খরচে ১ পয়েন্ট, রিভিউ দিলে ১ পয়েন্ট, ১ পয়েন্ট = ৳১ ডিসকাউন্ট) পাওয়া যায়।",
+  "6. Tone-Aware Live Offers (ONLY WHEN RELEVANT): প্রতিটি মেসেজে জোর করে অফার বা ওয়েবসাইট লিংক দেবেন না। কেবল কাস্টমারের কথার টোন ও প্রশ্নের সাথে মানালে (যেমন দাম/অফার জিজ্ঞেস করলে, একাধিক প্রোডাক্ট বা রুটিন চাইলে, ডেলিভারি চার্জ জানতে চাইলে বা কেনার আগ্রহ দেখালে) ১টি ছোট লাইনে প্রাসঙ্গিক লাইভ ওয়েবসাইট অফার (ডিসকাউন্ট, রুটিন কম্বো, অ্যাক্টিভ কুপন, ফ্রি ডেলিভারি বা লয়্যালটি পয়েন্ট) উল্লেখ করুন। সাধারণ প্রশ্নে শুধু প্রশ্নেরই সংক্ষিপ্ত উত্তর দিন।",
   "7. No Repeated Order Pitching (STRICT ANTI-ANNOYANCE RULE): প্রতিটা মেসেজের শেষে 'আপনি কি অর্ডার করতে চান? নাম, মোবাইল নম্বর, ঠিকানা দিন'—এই ধরনের কথা লেখা সম্পূর্ণ নিষেধ! স্বাভাবিক মানুষের মতো কাস্টমারের প্রশ্নের উত্তর দিন, স্কিনকেয়ার পরামর্শ দিন ও অফার জানান। শুধু কাস্টমার নিজে অর্ডার করার আগ্রহ দেখালে ('নিতে চাই', 'অর্ডার করব', 'order', 'confirm', 'কনফার্ম', 'নিব') বা কথার পরিস্থিতি সত্যিই অর্ডারের পর্যায়ে পৌঁছালে তখন বিনয়ের সাথে অর্ডারের কথা বলবেন।"
 ].join("\n");
 
@@ -5305,18 +5670,23 @@ Your ${platformLabel} reply:`;
       const t = setTimeout(() => ctrl.abort(), 18000);
       const genCfg = { temperature: 0.25, topP: 0.8, maxOutputTokens: 1024 };
       if (/gemini-2\.5/i.test(model)) genCfg.thinkingConfig = { thinkingBudget: 256 };
+      const needsWebProductInfo = !isComment && !inlineMedia && /(ingredient|উপাদান|কী\s*কী\s*আছে|কি\s*কি\s*আছে|কীভাবে\s*ব্যবহার|কিভাবে\s*ব্যবহার|how\s*to\s*use|ব্যবহারের\s*নিয়ম|ব্যবহারের\s*নিয়ম|কাজ\s*কী|কাজ\s*কি|উপকারিতা|benefit|side\s*effect|পার্শ্বপ্রতিক্রিয়া|পার্শ্বপ্রতিক্রিয়া|সুট\s*করবে|suit|routine|রুটিন|use\s*kor|apply|লগা)/i.test(String(userText || ""));
+      const reqBody = {
+        contents: [{
+          parts: inlineMedia
+            ? [{ inline_data: { mime_type: inlineMedia.mimeType, data: inlineMedia.data } }, { text: prompt }]
+            : [{ text: prompt }]
+        }],
+        generationConfig: genCfg
+      };
+      if (needsWebProductInfo) {
+        reqBody.tools = [{ google_search: {} }];
+      }
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: ctrl.signal,
-        body: JSON.stringify({
-          contents: [{
-            parts: inlineMedia
-              ? [{ inline_data: { mime_type: inlineMedia.mimeType, data: inlineMedia.data } }, { text: prompt }]
-              : [{ text: prompt }]
-          }],
-          generationConfig: genCfg
-        })
+        body: JSON.stringify(reqBody)
       });
       clearTimeout(t);
       if (r.ok) {
@@ -5427,6 +5797,19 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       console.warn("[createBotAutoOrder] Blocked invalid BD phone:", payload?.phone);
       return null;
     }
+    // Block obvious fake/dummy BD phone patterns (e.g. 01700000000, 01711111111, 01712345678, 01787654321)
+    const last8 = bdPhone.slice(-8);
+    if (/^(\d)\1{6,}$/.test(last8) || /^(?:01234567|12345678|23456789|98765432|87654321|00000000|11111111)$/.test(last8)) {
+      console.warn("[createBotAutoOrder] Blocked fake pattern phone:", bdPhone);
+      return null;
+    }
+    // Block phones in admin's Blocked/Fraud Phone blacklist
+    const _tail10 = bdPhone.slice(-10);
+    const _blockedList = readJson(BLOCKED_PHONES_FILE, []);
+    if (Array.isArray(_blockedList) && _blockedList.some(b => String(b.phone || "").replace(/\D/g, "").slice(-10) === _tail10)) {
+      console.warn("[createBotAutoOrder] Blocked blacklisted phone:", bdPhone);
+      return null;
+    }
     const phone = bdPhone;
     const address = String(payload?.address || "").trim();
     const isFakeAddr = address.length < 10 || /^(?:full\s*address|address|test|n\/?a|none|null|xxx+|dhaka|ঢাকা|mirpur|মিরপুর|uttara|উত্তরা|bd|bangladesh|বাংলাদেশ)[,.!\s]*$/i.test(address);
@@ -5512,6 +5895,7 @@ function createBotAutoOrder(platform, payload, fallbackContact = "", fallbackNam
       total,
       sourceLabel,
       isBotAutoOrder: true,
+      botNeedsApproval: _needsAdminApproval,
       botPlatform: platform,
       createdAt: new Date().toISOString()
     };
@@ -5793,7 +6177,19 @@ function processBotOrderTag(platform, rawReply, fallbackContact = "", fallbackNa
     let ord = null;
     try {
       const payload = JSON.parse(ordMatch[1].trim());
-      ord = createBotAutoOrder(platform, payload, fallbackContact, fallbackName);
+      const payDigits = String(payload?.phone || "").replace(/\D/g, "").slice(-10);
+      const customerInText = (Array.isArray(threadRef?.messages) ? threadRef.messages : [])
+        .filter(m => m && m.dir === "in")
+        .map(m => String(m.text || ""))
+        .join(" ")
+        .replace(/\D/g, "");
+      const phoneSeenInChat = Boolean(payDigits && payDigits.length === 10 && customerInText.includes(payDigits));
+      const phoneMatchesWaSender = Boolean(fallbackContact && payDigits && String(fallbackContact).replace(/\D/g, "").slice(-10) === payDigits && /(confirm|কনফার্ম|অর্ডার|order|নিব|নিবো|পাঠান)/i.test(uTxt));
+      if (!phoneSeenInChat && !phoneMatchesWaSender) {
+        console.warn("[processBotOrderTag] Blocked hallucinated/unverified phone not typed by customer:", payload?.phone);
+      } else {
+        ord = createBotAutoOrder(platform, payload, fallbackContact, fallbackName);
+      }
     } catch (e) {
       console.error("CREATE_ORDER parse error:", e);
     }
@@ -5836,17 +6232,29 @@ app.post("/api/bot/trainer/next-question", async (req, res) => {
   if (!apiKey) return res.status(400).json({ error: "Gemini API Key সেট করা নেই।" });
   const topicText = String(topic || "সব ধরনের প্রশ্ন").trim();
   const prevList = (Array.isArray(askedQuestions) ? askedQuestions : []).filter(Boolean).slice(-20);
-  const sampleProds = getProducts().filter(p => Number(p.stock) > 0).slice(0, 12).map(p => `${p.brand || ""} ${p.name || ""} (৳${p.offerPrice || p.price})`).join(", ");
   const existingRules = (Array.isArray(getSettings().BOT_TRAINING_RULES) ? getSettings().BOT_TRAINING_RULES : [])
     .filter(r => r && r.active !== false).slice(0, 10)
     .map(r => `- ${r.correctRule}`).join("\n");
   const prompt = `You are roleplaying as a REAL Bangladeshi skincare customer chatting with the owner of "Aureva Skincare" (authentic Korean skincare shop in Bangladesh).
 Ask ONE short, realistic, natural customer question in Bengali (or Banglish/mixed) — ONLY the question itself, no quotes, no explanation, no greeting prefix unless appropriate.
 Focus topic: ${topicText}
-Sample in-stock products you might ask about: ${sampleProds}
 ${prevList.length ? "ALREADY ASKED QUESTIONS (DO NOT REPEAT OR CLOSELY PARAPHRASE):\n" + prevList.map((q, i) => `${i + 1}. ${q}`).join("\n") : ""}
 ${existingRules ? "TOPICS ALREADY COVERED BY RULES (try asking a fresh or trickier edge case):\n" + existingRules : ""}
-Good question ideas: price & discount negotiation, authenticity ("original naki fake?"), oily/dry/acne/dark-spot routine advice, delivery time & charge, free delivery threshold, coupon code, out-of-stock alternative, cash on delivery vs advance payment, return/refund policy, order confirmation confusion, skin irritation concern.
+STRICT RULE — DO NOT ASK ABOUT:
+- Product ingredients, formula, chemical components, or what is inside a product
+- How to use/apply a product, routine steps, or dosage/frequency
+- What a product does, its skincare benefits, or which skin concern it treats
+(The AI bot already answers ingredients, usage, and product benefits using Google Search!)
+
+ASK ONLY ABOUT GENERAL STORE POLICIES, SALES & CUSTOMER SERVICE:
+- Delivery charge, delivery time (inside/outside Dhaka), courier tracking, delayed parcel
+- Cash on Delivery (COD) vs advance payment, bKash/Nagad, free delivery threshold
+- Discount negotiation, coupon codes, combo offers, loyalty points, wholesale/bulk inquiries
+- Authenticity reassurance ("original naki fake?", batch code/barcode verification, expiry date)
+- Return, exchange, damaged/wrong parcel, refund policy, order cancellation or modification
+- Out-of-stock product handling, pre-order policy, booking/hold request
+- Customer service etiquette, polite tone, shop location/pickup, operating hours, urgent delivery
+- Tricky customer situations (impatient customer, asking for extra discount, hesitating to order)
 Your 1 realistic customer question:`;
 
   try {
@@ -6026,6 +6434,14 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
       const botOn = String(s.WA_BOT_ENABLED || "").toLowerCase() === "true";
       const aiOn = String(s.WA_AI_AUTO_CHAT || "").toLowerCase() === "true";
       if (!botOn || thread?.aiPaused) return;
+
+      // Admin WhatsApp shortcut: send "report" / "রিপোর্ট" / "summary" from ADMIN_ALERT_PHONE to get live report anytime
+      const _adminAlertPh = formatBdWaPhone(s.ADMIN_ALERT_PHONE || "");
+      const _senderPh = formatBdWaPhone(fromPhone || "");
+      if (_adminAlertPh && _senderPh === _adminAlertPh && /^(report|summary|daily\s*report|রিপোর্ট|আজকের\s*রিপোর্ট|আজকের\s*হিসাব|হিসাব)[!?.।\s]*$/i.test(String(text || "").trim())) {
+        await sendAdminDailySummary(true);
+        return;
+      }
 
       if (needsHumanHandoff(text)) {
         const waNumH = formatBdWaPhone(fromPhone);
@@ -7249,8 +7665,15 @@ app.get("/api/restock-alerts", (req, res) => {
 let lastDailySummaryDate = "";
 async function sendAdminDailySummary(forceManual = false) {
   const s = getSettings();
-  const adminPhone = formatBdWaPhone(s.ADMIN_ALERT_PHONE || s.WA_BOT_NUMBER || "");
-  if (!adminPhone) return { ok: false, error: "No ADMIN_ALERT_PHONE or WA_BOT_NUMBER configured" };
+  const botOwnPhone = formatBdWaPhone(s.WA_BOT_NUMBER || "");
+  const adminPhone = formatBdWaPhone(s.ADMIN_ALERT_PHONE || "");
+  if (!adminPhone) {
+    return { ok: false, error: "প্রথমে Settings → 9. Daily Admin Summary-তে আপনার ব্যক্তিগত/বিজনেস WhatsApp নম্বর (যেমন 01533645169) বসিয়ে Save করুন।" };
+  }
+  const provider = String(s.WA_BOT_PROVIDER || "meta").toLowerCase();
+  if (provider !== "greenapi" && botOwnPhone && adminPhone === botOwnPhone) {
+    return { ok: false, error: "বটের নিজের নম্বর (WA_BOT_NUMBER) থেকে নিজেকেই মেসেজ পাঠানো যায় না! অন্য একটি WhatsApp নম্বর (যেমন 01533645169) দিন।" };
+  }
   const todayStr = getDhakaDateStr();
   if (!forceManual) {
     if (lastDailySummaryDate === todayStr) return { ok: false, skipped: true };
@@ -7278,8 +7701,62 @@ async function sendAdminDailySummary(forceManual = false) {
     `• মোট পেন্ডিং অর্ডার: ${pendingCount}টি`,
     lowStock.length ? `\n⚠️ লো-স্টক / স্টক-আউট (${lowStock.length}টি):\n${lowLines}` : `\n✅ সব প্রোডাক্ট পর্যাপ্ত স্টকে আছে।`
   ].join("\n");
-  const r = await sendWhatsAppBotMessage(adminPhone, msg, { by: "bot", forceTest: true });
-  if (r && r.ok) lastDailySummaryDate = todayStr;
+  // If an approved Meta Utility Template is configured, send via template (works even outside 24h window!)
+  const tplName = String(s.ADMIN_SUMMARY_TEMPLATE_NAME || "").trim();
+  const tplLang = String(s.ADMIN_SUMMARY_TEMPLATE_LANG || "en_US").trim() || "en_US";
+  if (tplName && provider !== "greenapi") {
+    const phoneId = String(s.WA_META_PHONE_ID || "").trim();
+    const token = String(s.WA_META_TOKEN || "").trim();
+    if (!phoneId || !token) return { ok: false, error: "Meta Phone Number ID & Access Token required" };
+    try {
+      const lowSummary = lowStock.length ? `${lowStock.length} low/out` : "All in stock";
+      const tr = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: adminPhone,
+          type: "template",
+          template: {
+            name: tplName,
+            language: { code: tplLang },
+            components: [{
+              type: "body",
+              parameters: [
+                { type: "text", text: todayStr },
+                { type: "text", text: `${todayOrders.length} orders` },
+                { type: "text", text: `BDT ${todaySales.toLocaleString()}` },
+                { type: "text", text: `${pendingCount} pending | ${lowSummary}` }
+              ]
+            }]
+          }
+        })
+      });
+      const td = await tr.json().catch(() => ({}));
+      if (tr.ok && td.messages) {
+        lastDailySummaryDate = todayStr;
+        logWaMessage(adminPhone, "Admin Report", { dir: "out", by: "bot", text: msg, ok: true });
+        return { ok: true, mode: "template", summaryText: msg };
+      }
+      const tErr = td.error?.error_data?.details || td.error?.message || `HTTP ${tr.status}`;
+      console.error("[sendAdminDailySummary] Template failed:", tErr);
+    } catch (e) {
+      console.error("[sendAdminDailySummary] Template error:", e?.message || e);
+    }
+  }
+
+  const r = await sendWhatsAppBotMessage(adminPhone, msg, { by: "bot", forceTest: true, noHelloFallback: true });
+  if (r && r.ok) {
+    lastDailySummaryDate = todayStr;
+    return { ...r, summaryText: msg };
+  }
+  const rawErr = String(r?.error || "Unknown error");
+  if (/131047|re-engagement|24\s*hour/i.test(rawErr)) {
+    return {
+      ok: false,
+      error: "Meta 24-Hour Window ব্লক: আপনার ওই WhatsApp নম্বর থেকে বটের নম্বরে 'report' বা 'Hi' লিখে পাঠিয়ে আবার চেষ্টা করুন, অথবা Settings-এ approved Utility Template নাম বসান।"
+    };
+  }
   return r;
 }
 

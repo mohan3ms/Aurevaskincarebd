@@ -80,6 +80,8 @@
         <button data-tab="visitorsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Visitor Counter</button>
         <button data-tab="couponsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Coupons</button>
         <button data-tab="customersTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Customers</button>
+        <button data-tab="reviewsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">⭐ Reviews</button>
+        <button data-tab="guidesTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">📝 Guides</button>
         <button data-tab="followupsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Follow-Ups &amp; Carts</button>
         <button data-tab="settingsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Payment &amp; Courier Setup</button>
         <a href="/" class="px-3 py-1.5 rounded-full border border-[#4A443C] hover:bg-[#2E2A25]">View Store</a>
@@ -139,6 +141,7 @@
         <div>
           <p class="text-xs uppercase tracking-wider text-[#E6DEC8] font-semibold">🤖 AI Bot Sales &amp; Performance</p>
           <p class="text-[11px] text-[#D8CEBC] mt-0.5">WhatsApp, Messenger ও Instagram AI চ্যাট থেকে আসা অর্ডার ও বিক্রি (ক্যানসেলড অর্ডার বাদে)</p>
+          <button id="quickSendDailyReportBtn" type="button" class="mt-2 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">📊 Send Report to WhatsApp</button>
         </div>
         <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-center">
           <div>
@@ -2437,13 +2440,13 @@
           </div>
           <div class="flex flex-wrap gap-2 text-xs items-center">
             <select id="trainerTopicSel" class="px-3 py-2 rounded-xl border border-[#A5B4FC] bg-white">
-              <option value="সব ধরনের প্রশ্ন">সব ধরনের প্রশ্ন (Mix)</option>
+              <option value="সাধারণ পলিসি ও কাস্টমার সার্ভিস (Mix)">সব সাধারণ বিষয় (Mix)</option>
               <option value="দাম, ডিসকাউন্ট ও কুপন অফার">দাম, ডিসকাউন্ট ও অফার</option>
-              <option value="স্কিনকেয়ার পরামর্শ ও রুটিন সাজেশন">স্কিনকেয়ার পরামর্শ ও রুটিন</option>
               <option value="অর্ডার পদ্ধতি, ডেলিভারি চার্জ ও সময়">অর্ডার ও ডেলিভারি</option>
               <option value="আসল নাকি নকল ও বিশ্বাসযোগ্যতা">আসল নাকি নকল ও বিশ্বাস</option>
-              <option value="রিফান্ড, রিটার্ন ও অভিযোগ">রিফান্ড, রিটার্ন ও অভিযোগ</option>
-              <option value="স্টক আউট প্রোডাক্ট ও বিকল্প সাজেশন">স্টক আউট ও বিকল্প</option>
+              <option value="রিফান্ড, রিটার্ন ও ড্যামেজ পলিসি">রিফান্ড, রিটার্ন ও অভিযোগ</option>
+              <option value="সাধারণ কাস্টমার সার্ভিস, টোন ও কঠিন কাস্টমার">টোন ও কঠিন কাস্টমার</option>
+              <option value="স্টক আউট, প্রি-অর্ডার ও অর্ডার বাতিল">স্টক আউট ও অর্ডার বাতিল</option>
             </select>
             <button id="trainerNextQBtn" type="button" class="px-4 py-2 rounded-full bg-indigo-700 text-white font-semibold hover:bg-indigo-800">🎯 নতুন প্রশ্ন আনুন</button>
             <button id="trainerClearLogBtn" type="button" class="px-3 py-2 rounded-full bg-white border border-[#A5B4FC] text-indigo-800 font-semibold hover:bg-indigo-50">সেশন ক্লিয়ার</button>
@@ -2536,6 +2539,92 @@
       </section>
 
       <!-- TAB 4: SETTINGS -->
+      <!-- Customer Reviews Tab (v1.0.262) -->
+      <section id="reviewsTab" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[#1F1D1A]">⭐ Customer Reviews (কাস্টমার রিভিউ)</h2>
+              <p class="text-xs text-[#645E56]">কাস্টমারদের দেওয়া সব রিভিউ ও রেটিং এখানে দেখুন। ফোন নম্বর শুধু এই কন্ট্রোল প্যানেলেই দেখা যাবে (পাবলিক ওয়েবসাইটে লুকানো থাকে)।</p>
+            </div>
+            <button id="refreshReviewsBtn" type="button" class="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-xs font-semibold hover:bg-[#EFE8DB]">🔄 Refresh</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#E6DEC8]">
+              <div class="text-[#645E56]">মোট রিভিউ</div>
+              <div id="revStatTotal" class="text-xl font-bold text-[#1F1D1A] mt-0.5">0</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+              <div class="text-amber-800">গড় রেটিং</div>
+              <div id="revStatAvg" class="text-xl font-bold text-amber-900 mt-0.5">0.0 ★</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-emerald-800">Verified Buyers</div>
+              <div id="revStatVerified" class="text-xl font-bold text-emerald-900 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 items-center">
+            <input id="revSearchInput" type="text" placeholder="নাম, ফোন নম্বর, প্রোডাক্ট বা রিভিউ লিখে খুঁজুন..." class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-[#DFD5C3] text-xs bg-[#FAF7F2] focus:bg-white focus:outline-none" />
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-[#E6DEC8]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#FAF7F2] text-[#645E56] border-b border-[#E6DEC8]">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">তারিখ</th>
+                  <th class="px-3 py-2.5 font-semibold">প্রোডাক্ট</th>
+                  <th class="px-3 py-2.5 font-semibold">কাস্টমার ও ফোন</th>
+                  <th class="px-3 py-2.5 font-semibold">রেটিং</th>
+                  <th class="px-3 py-2.5 font-semibold">রিভিউ</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminReviewsTableBody" class="divide-y divide-[#EFE8DB] bg-white">
+                <tr><td colspan="6" class="px-4 py-8 text-center text-[#645E56]">রিভিউ লোড করতে Refresh ক্লিক করুন।</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Skincare Guides / SEO Blog Tab (v1.0.272) -->
+      <section id="guidesTab" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-[#1F1D1A]">📝 Skincare Guides (SEO Blog)</h2>
+              <p class="text-xs text-[#645E56]">Google-এ দ্রুত র‍্যাংক করার জন্য গাইড আর্টিকেলগুলো এখানে ম্যানেজ করুন। প্রতিটি আর্টিকেল স্বয়ংক্রিয়ভাবে <code>/sitemap.xml</code>-এ যুক্ত হয়।</p>
+            </div>
+            <div class="flex gap-2">
+              <a href="/guides" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-full bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">↗ View /guides</a>
+              <button id="refreshGuidesBtn" type="button" class="px-3.5 py-2 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-xs font-semibold">🔄 Refresh</button>
+            </div>
+          </div>
+
+          <form id="guideEditorForm" class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] space-y-2.5 text-xs">
+            <div class="font-bold text-sm text-[#1F1D1A]">নতুন গাইড লিখুন / এডিট করুন</div>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              <input id="gTitle" required placeholder="শিরোনাম (যেমন: Oily Skin এর জন্য সেরা সানস্ক্রিন)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              <input id="gSlug" placeholder="URL slug (ফাঁকা রাখলে শিরোনাম থেকে হবে)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              <input id="gCategory" placeholder="ক্যাটাগরি (যেমন: Sunscreen Guide)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+              <input id="gProductIds" placeholder="Related Product IDs (কমা দিয়ে, যেমন: AUR-BOJ-010, AUR-SKI-011)" class="px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+            </div>
+            <input id="gSummary" placeholder="সংক্ষিপ্ত সারাংশ / Meta Description" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+            <textarea id="gContentHtml" rows="5" placeholder="আর্টিকেলের মূল লেখা (HTML বা সাধারণ প্যারাগ্রাফ)..." class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-mono"></textarea>
+            <div class="flex gap-2">
+              <button type="submit" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#3A332C]">💾 Save Guide</button>
+              <button id="gResetBtn" type="button" class="px-3 py-2 rounded-full bg-white border border-[#DFD5C3] font-semibold">Clear</button>
+            </div>
+          </form>
+
+          <div id="adminGuidesList" class="space-y-2.5 text-xs">
+            <div class="text-center text-[#645E56] py-6">গাইড লোড করতে Refresh ক্লিক করুন।</div>
+          </div>
+        </div>
+      </section>
+
       <section id="settingsTab" class="tab-panel hidden bg-white rounded-2xl border border-[#E6DEC8] p-6 space-y-6">
         <div>
           <h2 class="font-semibold text-base">Payment Gateway &amp; Courier Setup</h2>
@@ -2617,7 +2706,9 @@
             <div class="flex flex-wrap items-end gap-3">
               <div>
                 <label class="block text-[#645E56] mb-1">Admin WhatsApp Number (যেমন: 8801XXXXXXXXX)</label>
-                <input name="ADMIN_ALERT_PHONE" type="text" placeholder="8801911100441" class="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <input name="ADMIN_ALERT_PHONE" type="text" placeholder="8801533645169 (বটের নম্বর নয়)" class="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <input name="ADMIN_SUMMARY_TEMPLATE_NAME" type="text" placeholder="Template নাম (ঐচ্ছিক, যেমন: aureva_daily_summary)" class="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+                <input name="ADMIN_SUMMARY_TEMPLATE_LANG" type="text" placeholder="en_US" class="w-24 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
               </div>
               <button id="sendTestDailySummaryBtn" type="button" class="px-4 py-2 rounded-full bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">Send Test Summary</button>
               <span id="sendTestDailySummaryStatus" class="text-xs font-medium hidden"></span>
@@ -7630,6 +7721,22 @@ ${typed}`)
       } finally { if (btn) { btn.disabled = false; btn.textContent = "Send Product"; } }
     });
 
+
+    document.getElementById("quickSendDailyReportBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("quickSendDailyReportBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+      try {
+        const r = await fetch(`/api/admin/send-daily-summary?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+        const d = await r.json().catch(() => ({}));
+        if (d.ok) showToast("✅ আজকের রিপোর্ট WhatsApp-এ পাঠানো হয়েছে!");
+        else showToast(d.error || "রিপোর্ট পাঠানো যায়নি!");
+      } catch {
+        showToast("সার্ভার এরর!");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "📊 Send Report to WhatsApp"; }
+      }
+    });
+
     document.getElementById("sendTestDailySummaryBtn")?.addEventListener("click", async () => {
       const btn = document.getElementById("sendTestDailySummaryBtn");
       const stEl = document.getElementById("sendTestDailySummaryStatus");
@@ -7778,6 +7885,192 @@ ${typed}`)
       const btn = document.getElementById("trainerNextQBtn");
       if (btn) btn.textContent = "🎯 নতুন প্রশ্ন আনুন";
     });
+  })();
+  </script>
+
+  <script>
+  (function() {
+    let adminReviewsData = [];
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "—";
+      try {
+        return d.toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+      } catch {
+        return d.toISOString().slice(0, 16).replace("T", " ");
+      }
+    }
+    function getProdName(pid) {
+      if (typeof productsData !== "undefined" && Array.isArray(productsData)) {
+        const p = productsData.find(x => x.id === pid);
+        if (p) return `${p.brand ? p.brand + " " : ""}${p.name || ""}`.trim();
+      }
+      return pid || "—";
+    }
+    function renderAdminReviews() {
+      const tbody = document.getElementById("adminReviewsTableBody");
+      if (!tbody) return;
+      const totalEl = document.getElementById("revStatTotal");
+      const avgEl = document.getElementById("revStatAvg");
+      const verEl = document.getElementById("revStatVerified");
+      const total = adminReviewsData.length;
+      const avg = total ? (adminReviewsData.reduce((s, r) => s + (Number(r.rating) || 5), 0) / total).toFixed(1) : "0.0";
+      const ver = adminReviewsData.filter(r => r.verifiedBuyer).length;
+      if (totalEl) totalEl.textContent = String(total);
+      if (avgEl) avgEl.textContent = `${avg} ★`;
+      if (verEl) verEl.textContent = String(ver);
+
+      const q = (document.getElementById("revSearchInput")?.value || "").trim().toLowerCase();
+      const rows = !q ? adminReviewsData : adminReviewsData.filter(r => {
+        const pn = getProdName(r.productId).toLowerCase();
+        return `${r.name || ""} ${r.phone || ""} ${r.comment || ""} ${pn} ${r.productId || ""}`.toLowerCase().includes(q);
+      });
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-[#645E56]">এখনো কোনো রিভিউ পাওয়া যায়নি।</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const rating = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 5)));
+        const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+        const ph = String(r.phone || "").trim();
+        const waPh = ph ? ph.replace(/[^0-9]/g, "") : "";
+        const phHtml = ph
+          ? `<div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]"><a href="tel:${esc(ph)}" class="text-blue-700 font-semibold hover:underline">📞 ${esc(ph)}</a>${waPh ? `<a href="https://wa.me/${esc(waPh.startsWith('88') ? waPh : '88' + waPh)}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">WA</a>` : ""}</div>`
+          : `<div class="text-[10px] text-gray-400 mt-0.5">ফোন দেওয়া/সেভ হয়নি</div>`;
+        const verBadge = r.verifiedBuyer ? `<span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold">✓ Verified</span>` : "";
+        return `
+          <tr class="hover:bg-[#FAF7F2]/60 align-top">
+            <td class="px-3 py-2.5 whitespace-nowrap text-[11px] text-[#645E56]">${esc(fmtTime(r.createdAt))}${r.updatedAt ? `<div class="text-[9px] text-indigo-700 font-semibold mt-0.5">✏️ Edited: ${esc(fmtTime(r.updatedAt))}</div>` : ""}</td>
+            <td class="px-3 py-2.5 font-medium text-[#1F1D1A] min-w-[140px]">${esc(getProdName(r.productId))}</td>
+            <td class="px-3 py-2.5 min-w-[145px]">
+              <div class="font-semibold text-[#1F1D1A]">${esc(r.name || "Customer")}${verBadge}</div>
+              ${phHtml}
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-amber-500 font-bold tracking-tight" title="${rating}/5">${stars}</td>
+            <td class="px-3 py-2.5 text-[#1F1D1A] max-w-[320px] whitespace-pre-wrap leading-relaxed">${esc(r.comment || "")}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <button type="button" onclick="window.__deleteAdminReview('${esc(r.id)}')" class="px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold text-[11px]">Delete</button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+    async function loadAdminReviews() {
+      if (!adminKey) return;
+      const tbody = document.getElementById("adminReviewsTableBody");
+      if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-[#645E56]">লোড হচ্ছে...</td></tr>';
+      try {
+        const r = await fetch(`/api/reviews?key=${encodeURIComponent(adminKey)}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        adminReviewsData = Array.isArray(d.reviews) ? d.reviews : [];
+        renderAdminReviews();
+      } catch (e) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-600">লোড ব্যর্থ: ${esc(e?.message || e)}</td></tr>`;
+      }
+    }
+    window.__deleteAdminReview = async (id) => {
+      if (!id || !adminKey) return;
+      if (!confirm("এই রিভিউটি ডিলিট করতে চান?")) return;
+      try {
+        const r = await fetch(`/api/reviews/${encodeURIComponent(id)}?key=${encodeURIComponent(adminKey)}`, { method: "DELETE" });
+        if (!r.ok) return showToast("ডিলিট করা যায়নি!");
+        adminReviewsData = adminReviewsData.filter(x => x.id !== id);
+        renderAdminReviews();
+        showToast("রিভিউ ডিলিট হয়েছে!");
+      } catch {
+        showToast("সার্ভার এরর!");
+      }
+    };
+    document.querySelector('[data-tab="reviewsTab"]')?.addEventListener("click", () => setTimeout(loadAdminReviews, 100));
+    document.getElementById("refreshReviewsBtn")?.addEventListener("click", loadAdminReviews);
+    document.getElementById("revSearchInput")?.addEventListener("input", renderAdminReviews);
+    window.__loadAdminReviews = loadAdminReviews;
+  })();
+  </script>
+
+  <script>
+  (function() {
+    let adminGuidesData = [];
+    function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+    function renderGuidesAdmin() {
+      const box = document.getElementById("adminGuidesList");
+      if (!box) return;
+      if (!adminGuidesData.length) {
+        box.innerHTML = '<div class="text-center text-[#645E56] py-6">কোনো গাইড পাওয়া যায়নি।</div>';
+        return;
+      }
+      box.innerHTML = adminGuidesData.map(g => `
+        <div class="p-3.5 rounded-xl bg-[#FAF7F2]/60 border border-[#E6DEC8] flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-[200px] flex-1">
+            <div class="font-bold text-sm text-[#1F1D1A]">${esc(g.title)}</div>
+            <div class="text-[11px] text-[#645E56] mt-0.5">${esc(g.category || "Guide")} · <code>/guides/${esc(g.slug)}</code> · ${(g.productIds || []).length} products</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <a href="/guides/${encodeURIComponent(g.slug)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[11px]">↗ View</a>
+            <button type="button" onclick="window.__editAdminGuide('${esc(g.slug)}')" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-semibold text-[11px]">Edit</button>
+            <button type="button" onclick="window.__deleteAdminGuide('${esc(g.slug)}')" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold text-[11px]">Delete</button>
+          </div>
+        </div>`).join("");
+    }
+    async function loadAdminGuides() {
+      try {
+        const r = await fetch("/api/guides");
+        const d = await r.json();
+        adminGuidesData = Array.isArray(d.guides) ? d.guides : [];
+        renderGuidesAdmin();
+      } catch {
+        showToast("Guides load failed");
+      }
+    }
+    window.__editAdminGuide = (slug) => {
+      const g = adminGuidesData.find(x => x.slug === slug);
+      if (!g) return;
+      document.getElementById("gTitle").value = g.title || "";
+      document.getElementById("gSlug").value = g.slug || "";
+      document.getElementById("gCategory").value = g.category || "";
+      document.getElementById("gProductIds").value = (g.productIds || []).join(", ");
+      document.getElementById("gSummary").value = g.summary || g.metaDescription || "";
+      document.getElementById("gContentHtml").value = g.contentHtml || "";
+      document.getElementById("guideEditorForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.__deleteAdminGuide = async (slug) => {
+      if (!adminKey || !confirm("এই গাইডটি ডিলিট করতে চান?")) return;
+      const r = await fetch(`/api/guides/${encodeURIComponent(slug)}?key=${encodeURIComponent(adminKey)}`, { method: "DELETE" });
+      if (r.ok) { const d = await r.json(); adminGuidesData = d.guides || []; renderGuidesAdmin(); showToast("Guide deleted!"); }
+    };
+    document.getElementById("guideEditorForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!adminKey) return showToast("আগে লগইন করুন!");
+      const payload = {
+        title: document.getElementById("gTitle").value.trim(),
+        slug: document.getElementById("gSlug").value.trim(),
+        category: document.getElementById("gCategory").value.trim(),
+        productIds: document.getElementById("gProductIds").value.trim(),
+        summary: document.getElementById("gSummary").value.trim(),
+        metaDescription: document.getElementById("gSummary").value.trim(),
+        contentHtml: document.getElementById("gContentHtml").value.trim()
+      };
+      const r = await fetch(`/api/guides?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        adminGuidesData = d.guides || [];
+        renderGuidesAdmin();
+        showToast("✅ গাইড সেভ হয়েছে ও সাইটম্যাপে যুক্ত হয়েছে!");
+      } else {
+        showToast(d.error || "Save failed");
+      }
+    });
+    document.getElementById("gResetBtn")?.addEventListener("click", () => document.getElementById("guideEditorForm")?.reset());
+    document.getElementById("refreshGuidesBtn")?.addEventListener("click", loadAdminGuides);
+    document.querySelector('[data-tab="guidesTab"]')?.addEventListener("click", () => setTimeout(loadAdminGuides, 100));
   })();
   </script>
 </body>

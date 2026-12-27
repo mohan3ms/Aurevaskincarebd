@@ -74,6 +74,7 @@
         <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-[#4A453E]">
           <a href="#shop" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_shop">Shop All</a>
           <a href="#routine" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
+          <a href="/guides" class="hover:text-[#1F1D1A] transition-colors">Guides</a>
           <a href="#authenticity" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
           <a href="#contact" class="hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
           <button type="button" class="open-track-order-btn hover:text-[#1F1D1A] transition-colors">Track Order</button>
@@ -102,6 +103,7 @@
       <nav class="flex md:hidden items-center justify-between gap-2 pb-2.5 pt-1.5 border-t border-[#E6DEC8]/70 text-xs font-medium text-[#4A453E] overflow-x-auto no-scrollbar">
         <a href="#shop" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_shop">Shop All</a>
         <a href="#routine" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_routine">Routine Finder</a>
+        <a href="/guides" class="shrink-0 hover:text-[#1F1D1A] transition-colors">Guides</a>
         <a href="#authenticity" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_auth">Authenticity</a>
         <a href="#contact" class="shrink-0 hover:text-[#1F1D1A] transition-colors" data-i18n="nav_consult">Free Counseling</a>
         <button type="button" class="open-track-order-btn shrink-0 hover:text-[#1F1D1A] transition-colors">Track Order</button>
@@ -318,7 +320,7 @@
         <form id="pdReviewForm" class="lg:col-span-5 space-y-2.5 p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DEC8] text-xs h-fit">
           <p class="font-bold text-sm text-[#171311]">আপনার অভিজ্ঞতা শেয়ার করুন</p>
           <input id="revName" type="text" required placeholder="আপনার নাম *" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
-          <input id="revPhone" type="tel" placeholder="মোবাইল নম্বর দিন (+1 Loyalty Point = ৳1 ও Verified Buyer)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
+          <input id="revPhone" type="tel" required placeholder="অর্ডার করা মোবাইল নম্বর * (শুধু Verified Buyer, +1 Point)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]" />
           <select id="revRating" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFD5C3] font-semibold">
             <option value="5">★★★★★ (5/5 - চমৎকার)</option>
             <option value="4">★★★★☆ (4/5 - ভালো)</option>
@@ -704,6 +706,7 @@
             <ul class="space-y-2.5 text-[#E8ECE7]">
               <li><a href="#shop" class="hover:text-white transition-colors" data-i18n="nav_shop">Shop All</a></li>
               <li><a href="#routine" class="hover:text-white transition-colors" data-i18n="nav_routine">Routine Finder</a></li>
+              <li><a href="/guides" class="hover:text-white transition-colors">Skincare Guides</a></li>
               <li><a href="#authenticity" class="hover:text-white transition-colors" data-i18n="nav_auth">Authenticity</a></li>
               <li><a href="#contact" class="hover:text-white transition-colors" data-i18n="nav_consult">Free Counseling</a></li>
             </ul>
@@ -4667,7 +4670,7 @@
           const d = await r.json();
           if (!r.ok || !d.ok) throw new Error(d.error || "Failed");
           e.target.reset();
-          showToast(d.loyaltyPointsEarned > 0 ? `ধন্যবাদ! আপনার রিভিউটি যোগ হয়েছে ও +${d.loyaltyPointsEarned} Loyalty Point (৳${d.loyaltyPointsEarned}) যুক্ত হয়েছে!` : "ধন্যবাদ! আপনার রিভিউটি যোগ করা হয়েছে।");
+          showToast(d.updated ? "আপনার আগের রিভিউটি সফলভাবে আপডেট হয়েছে! (দ্বিতীয়বার পয়েন্ট যুক্ত হয়নি)" : (d.loyaltyPointsEarned > 0 ? `ধন্যবাদ! আপনার রিভিউটি যোগ হয়েছে ও +${d.loyaltyPointsEarned} Loyalty Point (৳${d.loyaltyPointsEarned}) যুক্ত হয়েছে!` : "ধন্যবাদ! আপনার রিভিউটি যোগ করা হয়েছে।"));
           loadProductReviews(pid);
         } catch (err) {
           showToast(err.message || "রিভিউ সেভ করা যায়নি");
@@ -5652,6 +5655,39 @@
         modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
       }
     })();
+  </script>
+
+  <script>
+  (function initV271SeoCollectionRouter() {
+    const presetBrand = String(window.__INITIAL_BRAND__ || "").trim();
+    const presetCat = String(window.__INITIAL_CATEGORY__ || "").trim();
+    if (!presetBrand && !presetCat) return;
+    let tries = 0;
+    const apply = () => {
+      tries++;
+      if (typeof state === "undefined" || typeof renderProducts !== "function") {
+        if (tries < 30) return setTimeout(apply, 120);
+        return;
+      }
+      if (presetBrand) {
+        state.brand = presetBrand;
+        const sel = document.getElementById("brandFilter");
+        if (sel) sel.value = presetBrand;
+      }
+      if (presetCat) {
+        state.category = presetCat;
+      }
+      if (typeof renderCategoryPills === "function") renderCategoryPills();
+      renderProducts();
+      const shopEl = document.getElementById("shop");
+      if (shopEl) setTimeout(() => shopEl.scrollIntoView({ behavior: "smooth", block: "start" }), 180);
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => setTimeout(apply, 120));
+    } else {
+      setTimeout(apply, 120);
+    }
+  })();
   </script>
 </body>
 </html>
