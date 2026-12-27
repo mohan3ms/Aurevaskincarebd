@@ -2612,7 +2612,7 @@
               </div>
               <input id="gAiNotes" placeholder="ঐচ্ছিক নির্দেশনা (যেমন: তুলনা টেবিল বা নির্দিষ্ট কোনো প্রোডাক্ট নিয়ে লিখুন)" class="w-full px-3 py-1.5 rounded-xl bg-white/90 border border-indigo-200 text-[11px]" />
               <details id="gAiIdeasWrap" open class="pt-1.5">
-                <summary class="cursor-pointer text-[11px] font-bold text-indigo-800 select-none">💡 রেডি SEO গাইড আইডিয়া (১২টি) — ক্লিক করে বসান বা সরাসরি জেনারেট করুন</summary>
+                <summary class="cursor-pointer text-[11px] font-bold text-indigo-800 select-none">💡 রেডি SEO গাইড আইডিয়া (২৪টি) — ক্লিক করে বসান বা সরাসরি জেনারেট করুন</summary>
                 <div id="gAiIdeasGrid" class="mt-2 grid sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1"></div>
               </details>
             </div>
@@ -8124,9 +8124,13 @@ ${typed}`)
       if (r.ok && d.ok) {
         adminGuidesData = d.guides || [];
         renderGuidesAdmin();
-        showToast("✅ গাইড সেভ হয়েছে ও সাইটম্যাপে যুক্ত হয়েছে!");
+        const savedSlug = d.guide?.slug || "";
+        if (savedSlug && document.getElementById("gSlug")) document.getElementById("gSlug").value = savedSlug;
+        showToast("✅ গাইড লাইভ হয়েছে! (/guides/" + savedSlug + ")");
       } else {
-        showToast(d.error || "Save failed");
+        const msg = d.error || ("Save failed (HTTP " + r.status + ")");
+        showToast(msg);
+        alert("গাইড সেভ হয়নি: " + msg);
       }
     });
     document.getElementById("gResetBtn")?.addEventListener("click", () => {
@@ -8340,6 +8344,90 @@ ${typed}`)
         topic: "কম বাজেটে কোরিয়ান স্কিনকেয়ার ট্রাই করুন: Mini Size প্রোডাক্ট গাইড (15ml, 30ml, 50g)",
         notes: "নতুনরা ফুল সাইজ কেনার আগে কীভাবে মিনি সাইজ (COSRX Snail 92 Mini, SKIN1004 Sun Serum Mini, Cleansing Oil Mini, Dr. Althea 15ml) নিয়ে নিজের স্কিনে স্যুট করে কিনা টেস্ট করবেন—তা লিখুন।",
         keys: ["mini size", "মিনি সাইজ"]
+      },
+      {
+        category: "Authenticity",
+        title: "SKIN1004 Sunscreen ও Ampoule আসল-নকল চেনার উপায়",
+        topic: "SKIN1004 Centella Sunscreen ও Ampoule আসল নাকি নকল চেনার সহজ উপায় (Bangladesh)",
+        notes: "বক্সের প্রিন্ট, ব্যাচ কোড ও এক্সপায়ারি, বোতলের ড্রপার/ক্যাপ কোয়ালিটি, টেক্সচার ও গন্ধ দেখে কীভাবে আসল ও নকল SKIN1004 আলাদা করবেন—বাস্তবসম্মত চেকলিস্টসহ লিখুন।",
+        keys: ["skin1004", "আসল নাকি নকল"]
+      },
+      {
+        category: "Authenticity",
+        title: "Beauty of Joseon Aqua-fresh আসল-নকল চেনার উপায়",
+        topic: "Beauty of Joseon Sunscreen (Relief Sun Aqua-fresh) আসল-নকল চেনার উপায় ও ব্যবহার",
+        notes: "প্যাকেজিংয়ের ফন্ট, বারকোড, টিউবের সিল, ক্রিমের টেক্সচার ও ফিনিশ দেখে আসল-নকল যাচাইয়ের ধাপগুলো এবং বাংলাদেশের গরমে ব্যবহারের সঠিক পরিমাণ লিখুন।",
+        keys: ["aqua-fresh", "joseon"]
+      },
+      {
+        category: "Authenticity",
+        title: "ANUA Rice Milky Toner ও Serum আসল-নকল চেনার ৫টি লক্ষণ",
+        topic: "ANUA Rice Milky Toner ও Serum আসল-নকল চেনার ৫টি লক্ষণ",
+        notes: "বোতলের লেবেল, প্রোডাক্টের রঙ ও দুধেল টেক্সচার, ড্রপার ও ব্যাচ কোড কীভাবে যাচাই করবেন এবং অনলাইনে অর্ডার করার আগে কী দেখে নেবেন লিখুন।",
+        keys: ["anua", "আসল-নকল"]
+      },
+      {
+        category: "Buying Guide",
+        title: "কোরিয়ান স্কিনকেয়ার কেনার আগে যে ৫টি ভুল এড়ানো উচিত",
+        topic: "বাংলাদেশে কোরিয়ান স্কিনকেয়ার প্রোডাক্ট কেনার আগে যে ৫টি ভুল এড়ানো উচিত",
+        notes: "অতিরিক্ত কম দামের ফাঁদ, স্কিন টাইপ না জেনে অ্যাক্টিভ সিরাম নেওয়া, ফেক পেজ থেকে কেনা, একসাথে সব নতুন প্রোডাক্ট শুরু করা এবং সানস্ক্রিন বাদ দেওয়ার ক্ষতি সহজ বাংলায় লিখুন।",
+        keys: ["ভুল এড়ানো", "কেনার আগে"]
+      },
+      {
+        category: "Safety",
+        title: "গর্ভাবস্থায় ও ব্রেস্টফিডিংয়ে নিরাপদ কোরিয়ান স্কিনকেয়ার",
+        topic: "গর্ভাবস্থায় ও ব্রেস্টফিডিংয়ে কোন কোরিয়ান স্কিনকেয়ার প্রোডাক্ট নিরাপদ? (Niacinamide, Snail Mucin, Azelaic Acid)",
+        notes: "কোন উপাদানগুলো সাধারণত নিরাপদ ধরা হয়, কোনগুলো এড়িয়ে চলা ভালো (যেমন রেটিনয়েড/উচ্চ শতাংশ স্যালিসাইলিক অ্যাসিড) এবং কেন ডাক্তারের পরামর্শ নেওয়া জরুরি—দায়িত্বশীল ও পরিষ্কার বাংলায় লিখুন।",
+        keys: ["গর্ভাবস্থায়", "ব্রেস্টফিডিং"]
+      },
+      {
+        category: "Safety",
+        title: "Snail Mucin ব্যবহার করলে কি ব্রণ ওঠে?",
+        topic: "Snail Mucin ব্যবহার করলে কি ব্রণ ওঠে? (COSRX Snail 96 ও 92 ব্যবহারের সতর্কতা)",
+        notes: "পার্জিং বনাম অ্যালার্জি/রিঅ্যাকশন কীভাবে বুঝবেন, ডাস্ট মাইট বা শেলফিশ অ্যালার্জি থাকলে সতর্কতা, ভেজা ত্বকে লাগানোর নিয়ম এবং কখন ব্যবহার বন্ধ করা উচিত লিখুন।",
+        keys: ["ব্রণ ওঠে", "snail mucin"]
+      },
+      {
+        category: "Layering",
+        title: "Active Ingredients: কোনটার সাথে কোনটা লাগাবেন না?",
+        topic: "Salicylic Acid, Vitamin C, Niacinamide ও Azelaic Acid — কোনটার সাথে কোনটা লাগাবেন না?",
+        notes: "কোন অ্যাক্টিভগুলো একসাথে ব্যবহার করলে ইরিটেশন বাড়ে, সকাল-রাত ভাগ করে কীভাবে রুটিন সাজাবেন এবং নতুনদের জন্য সহজ সাপ্তাহিক রুটিন টেবিল দিন।",
+        keys: ["একসাথে", "লাগাবেন না"]
+      },
+      {
+        category: "Expectation",
+        title: "Korean Skincare কত দিনে কাজ করে? (Timeline)",
+        topic: "Korean Skincare কত দিনে কাজ করে? (Realistic Timeline: 2 সপ্তাহ থেকে 3 মাস)",
+        notes: "হাইড্রেশন, ব্রণ কমা, কালো দাগ হালকা হওয়া ও স্কিন ব্যারিয়ার ঠিক হতে সাধারণত কত সময় লাগে—বাস্তবসম্মত টাইমলাইন ও ধৈর্য ধরে রুটিন চালানোর টিপস দিন।",
+        keys: ["কত দিনে কাজ", "timeline"]
+      },
+      {
+        category: "Weather",
+        title: "গরম ও ঘামে চিটচিটে ত্বকের জন্য সেরা রুটিন",
+        topic: "গরম ও ঘামে মুখ চিটচিটে হলে কোন ক্লিনজার, টোনার ও সানস্ক্রিন ব্যবহার করবেন?",
+        notes: "বাংলাদেশের গরম ও বর্ষায় হালকা ও ওয়াটার-বেসড কোরিয়ান প্রোডাক্ট (COSRX Low pH, ANUA Rice Milky, BOJ Aqua-fresh বা SKIN1004 Sun Serum) দিয়ে সহজ নন-গ্রিজি রুটিন লিখুন।",
+        keys: ["চিটচিটে", "গরম ও ঘামে"]
+      },
+      {
+        category: "Men's Care",
+        title: "ছেলেদের জন্য সহজ ৩-স্টেপ কোরিয়ান স্কিনকেয়ার রুটিন",
+        topic: "ছেলেদের জন্য সহজ ৩-স্টেপ কোরিয়ান স্কিনকেয়ার রুটিন (অয়েলি ও রোদে পোড়া ত্বক)",
+        notes: "ছেলেরা যেন ঝামেলা ছাড়া শুধু ক্লিনজার, হালকা ময়েশ্চারাইজার ও সানস্ক্রিন দিয়েই তেলতেলে ভাব ও রোদে পোড়া দাগ কমাতে পারে—সংক্ষিপ্ত ও বাস্তবসম্মত গাইড লিখুন।",
+        keys: ["ছেলেদের", "men"]
+      },
+      {
+        category: "Comparison",
+        title: "ডার্ক স্পটে Niacinamide + TXA নাকি Vitamin C?",
+        topic: "ইউজুয়াল ডার্ক স্পট ও মেছতা কমাতে Niacinamide + TXA নাকি Vitamin C — কোনটা আগে নেবেন?",
+        notes: "ব্রণের দাগ, সান-স্পট ও আনইভেন টোনে দুটির কাজের ধরন, সেনসিটিভ স্কিনে কোনটা বেশি মানানসই এবং সকালে/রাতে কীভাবে ব্যবহার করবেন লিখুন।",
+        keys: ["মেছতা", "txa নাকি vitamin c"]
+      },
+      {
+        category: "Sunscreen",
+        title: "হিজাব ও মেকআপের নিচে সেরা কোরিয়ান সানস্ক্রিন",
+        topic: "সাদা কাস্ট ছাড়া ও হিজাব বা মেকআপের নিচে সেরা কোরিয়ান সানস্ক্রিন কোনটি?",
+        notes: "সাদা কাস্ট ও পিলিং এড়াতে কোন ফিনিশের সানস্ক্রিন ভালো (SKIN1004 Hyalu-Cica ও BOJ Aqua-fresh), মেকআপের কত মিনিট আগে লাগাবেন এবং বাইরে থাকলে রি-অ্যাপ্লাই করার সহজ উপায় লিখুন।",
+        keys: ["হিজাব", "সাদা কাস্ট"]
       }
     ];
     function isGuideIdeaPublished(idea) {

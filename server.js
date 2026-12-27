@@ -966,6 +966,7 @@ function renderGuidesShell(origin, meta, bodyHtml, schemaObj) {
 }
 
 app.get("/guides", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://www.aurevaskincarebd.com")).replace(/\/+$/, "");
   const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const guides = getGuides();
@@ -999,6 +1000,7 @@ app.get("/guides", (req, res) => {
 });
 
 app.get("/guides/:slug", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   const origin = (req.headers["x-forwarded-proto"] ? `${req.headers["x-forwarded-proto"].split(",")[0]}://${req.get("host")}` : (BASE_URL || "https://www.aurevaskincarebd.com")).replace(/\/+$/, "");
   const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const slug = String(req.params.slug || "").trim().toLowerCase();
@@ -1098,6 +1100,7 @@ app.get("/guides/:slug", (req, res) => {
 });
 
 app.get("/api/guides", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   res.json({ guides: getGuides() });
 });
 
@@ -1106,8 +1109,9 @@ app.post("/api/guides", (req, res) => {
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const b = req.body || {};
   const title = String(b.title || "").trim();
-  const slug = slugifySeoSegment(b.slug || title);
-  if (!title || !slug) return res.status(400).json({ error: "শিরোনাম ও স্লাগ আবশ্যক।" });
+  let slug = slugifySeoSegment(b.slug || title);
+  if (!title) return res.status(400).json({ error: "শিরোনাম আবশ্যক।" });
+  if (!slug) slug = "guide-" + Date.now();
   const list = getGuides();
   const now = new Date().toISOString();
   const prodIds = Array.isArray(b.productIds)
