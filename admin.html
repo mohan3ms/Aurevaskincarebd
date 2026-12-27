@@ -8058,14 +8058,28 @@ ${typed}`)
           </div>
         </div>`).join("");
     }
-    async function loadAdminGuides() {
+    async function loadAdminGuides(showFeedback = false) {
+      const btn = document.getElementById("refreshGuidesBtn");
+      if (btn && showFeedback) { btn.disabled = true; btn.textContent = "⏳ Refreshing..."; }
       try {
-        const r = await fetch("/api/guides");
+        const r = await fetch("/api/guides?t=" + Date.now(), { cache: "no-store" });
         const d = await r.json();
         adminGuidesData = Array.isArray(d.guides) ? d.guides : [];
         renderGuidesAdmin();
+        if (typeof productsData !== "undefined" && (!Array.isArray(productsData) || !productsData.length)) {
+          try {
+            const pr = await fetch("/api/products?t=" + Date.now(), { cache: "no-store" });
+            const pd = await pr.json();
+            if (Array.isArray(pd.products) && pd.products.length) productsData = pd.products;
+            else if (Array.isArray(pd) && pd.length) productsData = pd;
+          } catch {}
+        }
+        renderGuideSkuPicker();
+        if (showFeedback) showToast("✅ গাইড লিস্ট রিফ্রেশ হয়েছে! (" + adminGuidesData.length + "টি)");
       } catch {
         showToast("Guides load failed");
+      } finally {
+        if (btn && showFeedback) { btn.disabled = false; btn.textContent = "🔄 Refresh"; }
       }
     }
     window.__editAdminGuide = (slug) => {
@@ -8350,21 +8364,21 @@ ${typed}`)
         title: "SKIN1004 Sunscreen ও Ampoule আসল-নকল চেনার উপায়",
         topic: "SKIN1004 Centella Sunscreen ও Ampoule আসল নাকি নকল চেনার সহজ উপায় (Bangladesh)",
         notes: "বক্সের প্রিন্ট, ব্যাচ কোড ও এক্সপায়ারি, বোতলের ড্রপার/ক্যাপ কোয়ালিটি, টেক্সচার ও গন্ধ দেখে কীভাবে আসল ও নকল SKIN1004 আলাদা করবেন—বাস্তবসম্মত চেকলিস্টসহ লিখুন।",
-        keys: ["skin1004", "আসল নাকি নকল"]
+        keys: ["skin1004-authentic", "skin1004-ampoule-fake", "skin1004 centella sunscreen ও ampoule আসল"]
       },
       {
         category: "Authenticity",
         title: "Beauty of Joseon Aqua-fresh আসল-নকল চেনার উপায়",
         topic: "Beauty of Joseon Sunscreen (Relief Sun Aqua-fresh) আসল-নকল চেনার উপায় ও ব্যবহার",
         notes: "প্যাকেজিংয়ের ফন্ট, বারকোড, টিউবের সিল, ক্রিমের টেক্সচার ও ফিনিশ দেখে আসল-নকল যাচাইয়ের ধাপগুলো এবং বাংলাদেশের গরমে ব্যবহারের সঠিক পরিমাণ লিখুন।",
-        keys: ["aqua-fresh", "joseon"]
+        keys: ["aqua-fresh-authenticity", "aqua-fresh আসল-নকল", "relief-sun-aqua-fresh-authenticity"]
       },
       {
         category: "Authenticity",
         title: "ANUA Rice Milky Toner ও Serum আসল-নকল চেনার ৫টি লক্ষণ",
         topic: "ANUA Rice Milky Toner ও Serum আসল-নকল চেনার ৫টি লক্ষণ",
         notes: "বোতলের লেবেল, প্রোডাক্টের রঙ ও দুধেল টেক্সচার, ড্রপার ও ব্যাচ কোড কীভাবে যাচাই করবেন এবং অনলাইনে অর্ডার করার আগে কী দেখে নেবেন লিখুন।",
-        keys: ["anua", "আসল-নকল"]
+        keys: ["anua-authentic", "anua-fake", "anua rice milky toner ও serum আসল"]
       },
       {
         category: "Buying Guide",
@@ -8505,7 +8519,7 @@ ${typed}`)
         if (btn) { btn.disabled = false; btn.textContent = "✨ AI দিয়ে লিখুন"; }
       }
     });
-    document.getElementById("refreshGuidesBtn")?.addEventListener("click", () => { loadAdminGuides(); renderGuideSkuPicker(); });
+    document.getElementById("refreshGuidesBtn")?.addEventListener("click", () => { loadAdminGuides(true); });
     document.querySelector('[data-tab="guidesTab"]')?.addEventListener("click", () => setTimeout(() => { loadAdminGuides(); renderGuideSkuPicker(); }, 100));
   })();
   </script>
