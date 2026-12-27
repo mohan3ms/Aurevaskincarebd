@@ -730,9 +730,25 @@ app.get(["/privacy-policy", "/privacy"], (req, res) => {
 });
 
 
+const BUNDLED_GUIDES_PATH = path.join(__dirname, "data", "guides.json");
+function loadBundledGuides() {
+  try {
+    if (fs.existsSync(BUNDLED_GUIDES_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(BUNDLED_GUIDES_PATH, "utf8"));
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch {}
+  return [];
+}
 function getGuides() {
   const list = readJson(GUIDES_FILE, []);
-  return Array.isArray(list) ? list : [];
+  if (Array.isArray(list) && list.length > 0) return list;
+  const seed = loadBundledGuides();
+  if (seed.length > 0) {
+    try { writeJson(GUIDES_FILE, seed); } catch {}
+    return seed;
+  }
+  return [];
 }
 
 function renderGuidesShell(origin, meta, bodyHtml, schemaObj) {
@@ -838,7 +854,13 @@ app.get("/guides/:slug", (req, res) => {
 
   const allProds = getProducts();
   const relIds = Array.isArray(guide.productIds) ? guide.productIds : [];
-  const relProds = relIds.map(id => allProds.find(p => p.id === id)).filter(Boolean);
+  const relProds = relIds.map(rid => {
+    const k = String(rid || "").trim().toUpperCase();
+    return allProds.find(p =>
+      String(p.id || "").trim().toUpperCase() === k ||
+      String(p.sku || "").trim().toUpperCase() === k
+    );
+  }).filter(Boolean);
   const relHtml = relProds.length ? `
     <section style="margin-top:26px">
       <h2>এই গাইডে উল্লেখিত প্রোডাক্টসমূহ</h2>
